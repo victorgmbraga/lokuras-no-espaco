@@ -22,6 +22,7 @@ SDL_Rect optionRect(int i)
 	r.h = 45;
 	return r;
 }
+SDL_Rect hangarRect = {61, 529, 590, 39};
 SDL_Rect startRect = {61, 461, 590, 57};
 }
 
@@ -30,8 +31,7 @@ void StateMenu::load(int stack)
 	// Recordes, contadores e conquistas salvos de partidas anteriores.
 	PlayStats::load();
 
-	previewShip = new Sprite(SpaceArt::ship());
-	previewShip->rotoZoom(-48, 1.7f, 1.7f);
+	hangarButton.reset(new Text(UI_FONT,"",16,0,{128,230,254}));
 	title = new Text("ttf/SpaceAge.ttf", "LOKURAS NO ESPAÇO", 54, 0, {229, 249, 255}, 53, 50);
 	pressEnter = new Text(UI_FONT, "ENTER     /     INICIAR VOO", 20, 0, {7, 23, 47}, 0, 477);
 	pressEnter->setPos(356 - pressEnter->getWidth()/2, 477);
@@ -84,6 +84,11 @@ void StateMenu::refreshTexts()
 	int mode = GameSettings::gameMode();
 	shownDifficulty = diff;
 	shownMode = mode;
+	const auto &h = PlayStats::hangar();
+	previewShip.reset(new Sprite(SpaceArt::ship(h.active(Hangar::HULL),h.active(Hangar::PAINT))));
+	previewShip->rotoZoom(-48,1.7f,1.7f);
+	hangarButton->setText("G     /     HANGAR         "+std::to_string(h.scrap)+" sucata");
+	hangarButton->setPos(356-hangarButton->getWidth()/2,538);
 
 	for(int i = 0; i < 6; ++i)
 	{
@@ -158,7 +163,6 @@ void StateMenu::refreshTexts()
 
 int StateMenu::unload()
 {
-	delete(previewShip);
 	delete(pressEnter);
 	delete(title);
 	for(auto option : options) delete option;
@@ -186,6 +190,21 @@ int StateMenu::update(int dt)
 	menuTime += dt;
 
 	InputManager &im = InputManager::getInstance();
+
+	if(im.quitGame()) return STATE_QUIT;
+	if(inHangar)
+	{
+		updateHangar();
+		return returnState;
+	}
+	if(im.isKeyDown(SDLK_g) || (im.isMouseDown(1) && im.isMouseInside(&hangarRect)))
+	{
+		inHangar = true;
+		section = Hangar::HULL;
+		cursor = PlayStats::hangar().equipped[section];
+		refreshHangar();
+		return returnState;
+	}
 
 	// 1/2/3 escolhem a dificuldade; os textos refletem a mudanca na hora.
 	if(im.isKeyDown(SDLK_1) && GameSettings::difficulty() != DIF_FACIL)
@@ -239,6 +258,7 @@ void StateMenu::render()
 {
 	float drift = sinf(menuTime * .0012f);
 	SpaceArt::background(140 + drift*40, 650);
+	if(inHangar) { renderHangar(); return; }
 	previewShip->render(965+drift*9, 199-drift*11);
 	title->render();
 	SDLBase::drawRect(42, 141, 628, 280, 0x081429);
@@ -257,6 +277,9 @@ void StateMenu::render()
 	SDLBase::drawRect(startRect.x, startRect.y, startRect.w, startRect.h,
 	                  InputManager::getInstance().isMouseInside(&startRect) ? 0xA7F4FF : 0x5ADEF1);
 	pressEnter->render();
+	SDLBase::drawRect(hangarRect.x,hangarRect.y,hangarRect.w,hangarRect.h,
+	                  InputManager::getInstance().isMouseInside(&hangarRect) ? 0x23465F : 0x10304B);
+	hangarButton->render();
 	achTitle->render();
 	itemsTitle->render();
 	modeDescText->render();

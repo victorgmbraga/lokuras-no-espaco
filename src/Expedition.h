@@ -13,7 +13,7 @@ struct Expedition
 {
 	enum Tech { MAGNET, WARP, CLONE, KINETIC, WELL, RECYCLE, UNSTABLE, TECH_COUNT };
 	enum Route { SAFE, UNKNOWN, DANGER, START };
-	enum Event { STATION, HITCHHIKER, WORMHOLE, STALKER, TRADER, NONE };
+	enum Event { STATION, HITCHHIKER, WORMHOLE, STALKER, TRADER, RELAY, SALVAGE, NONE };
 	enum Panel { FLIGHT, TECHNOLOGY, ROUTE, ENCOUNTER };
 	static constexpr int LAST = 6;
 	static const char *sectorName(int sector);
@@ -24,7 +24,7 @@ struct Expedition
 
 	unsigned seed = 0;
 	int sector = 0, elapsed = 0, charge = 0;
-	int acquired = 0;
+	int acquired = 0, hull = 0, contract = 0;
 	Route route = START;
 	Event event = NONE;
 	Panel panel = FLIGHT;

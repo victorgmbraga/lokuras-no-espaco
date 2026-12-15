@@ -37,6 +37,7 @@ class HUD
 		int life;
 		int fuel;           // 0..100
 		int bossLife, bossMax, bossWave;
+		string bossType;
 		int pulseMs;        // tempo da partida (para as piscadas de alerta)
 		float comboMult;
 		int comboStreak;
@@ -52,7 +53,7 @@ class HUD
 		void setFlight(const AccObject &ship);
 		void setLife(int life);
 		void setFuel(int fuel);
-		void setBossLife(int life, int max, int wave = 1);
+		void setBossLife(int life, int max, int wave = 1, const char *type = "");
 		void toggleHints(); // H: esconde ou reexibe as dicas por 15 s
 };
 

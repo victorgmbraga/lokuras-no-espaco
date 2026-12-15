@@ -4,6 +4,7 @@
 #include "StateMenu.h"
 #include <cmath>
 #include <cassert>
+#include <algorithm>
 #include <cstdio>
 
 static void snapshot(State &state, const char *name)
@@ -366,6 +367,13 @@ static void testJourney()
 	g.checkCollision(0);
 	assert(g.returnState == STATE);
 	g.run.charge = g.run.required();
+	assert(g.attack.kind == StateGame::REGENT && g.update(16) == STATE && !g.run.ready);
+	g.ufo->hp = 2;
+	g.run.targetX = g.ship->x+g.ship->w/2;
+	g.run.targetY = g.ship->y+g.ship->h/2;
+	g.update(16);
+	assert(!g.ufo && !g.ufoRespawnTimer && g.run.panel == E::TECHNOLOGY && g.run.ready);
+	press(g,SDLK_1);
 	assert(g.update(16) == STATE_WINLOSE && g.returnStack == WIN);
 	assert(PlayStats::lastResult().find("Terra alcançada") == 0);
 	int finalScore = PlayStats::lastScore();
@@ -454,6 +462,159 @@ static void testModules()
 	}
 }
 
+static void testFleet()
+{
+	GameSettings::gameMode() = MODE_JOURNEY;
+	StateGame g;
+	g.load();
+	assert(g.attack.kind == StateGame::SCOUT);
+	g.travel(Expedition::UNKNOWN);
+	if(g.run.panel == Expedition::ENCOUNTER) press(g,SDLK_2);
+	float x = g.ship->x+47, y = g.ship->y+50;
+	g.ufo->x = x+420-g.ufo->w/2;
+	g.ufo->y = y-230-g.ufo->h/2;
+	g.attack.cooldown = 1;
+	g.updateUfoBehavior(16);
+	assert(g.attack.kind == StateGame::LANCER && g.attack.warning == 1100);
+	float dir = g.attack.dx, ox = g.ufo->x;
+	snapshot(g,"ariete");
+	g.specialAttack(1100,x+700,y);
+	assert(g.attack.dash && g.ufo->x == ox && g.attack.dx == dir);
+	g.specialAttack(200,x+700,y);
+	assert(g.ufo->x < ox-100 && g.ufo->y > y-200);
+
+	g.travel(Expedition::SAFE);
+	assert(g.attack.kind == StateGame::HIVE && g.drones.empty() && !g.attack.dash);
+	g.ufo->x = x+300;
+	g.ufo->y = g.ship->y-220;
+	g.attack.cooldown = 1;
+	g.updateUfoBehavior(16);
+	assert(g.drones.size() == 1 && g.drones[0].gunner);
+	auto d = g.drones[0];
+	assert(g.hitDrone(d.x,d.y) && g.drones[0].hp == 1);
+	assert(g.hitDrone(d.x,d.y) && g.drones.empty() && g.score == 40);
+	y = g.ship->y+50;
+	g.ship->setShield(1);
+	g.ship->update(16);
+	g.launchDrone(x+90,y,false);
+	g.updateDrones(16);
+	assert(g.drones[0].timer > 0 && g.ship->hp == 100);
+	g.updateDrones(950);
+	assert(g.drones.empty() && g.ship->hp == 92);
+	for(int n = 0; n < 3; ++n) g.travel(Expedition::DANGER);
+	assert(g.attack.kind == StateGame::REGENT && g.drones.empty());
+	g.ufo->x = x+420;
+	g.ufo->y = g.ship->y-260;
+	g.attack.volley = 1;
+	g.ufo->hp = g.ufo->maxHp/2;
+	g.updateUfoBehavior(16);
+	assert(g.enemyShotsFired == 9 && g.drones.size() == 1);
+	g.launchDrone(x+220,g.ship->y-70,false);
+	g.drones[1].timer = 650;
+	g.updateBullets(440);
+	g.updatePanel();
+	snapshot(g,"regente");
+	g.unload();
+}
+
+static void testHangar()
+{
+	using H = Hangar;
+	GameSettings::gameMode() = MODE_JOURNEY;
+	GameSettings::daily() = false;
+	auto &h = PlayStats::hangar();
+	assert(h.logs == 7 && h.scrap >= 12);
+	assert(!PlayStats::equip(H::LOGS,1));
+	int balance = h.scrap;
+	StateMenu menu;
+	menu.load();
+	auto key = [&](int code) {
+		auto &im = InputManager::getInstance();
+		im.keyDown[code] = true;
+		assert(menu.update(16) == STATE);
+		im.keyDown[code] = false;
+	};
+	key(SDLK_g);
+	assert(menu.inHangar);
+	key(SDLK_DOWN);
+	snapshot(menu,"hangar");
+	key(SDLK_RETURN);
+	assert(h.active(H::HULL) == H::VESPER && h.scrap == balance-12);
+	key(SDLK_UP);
+	key(SDLK_RETURN);
+	key(SDLK_DOWN);
+	key(SDLK_RETURN);
+	assert(h.scrap == balance-12);
+	key(SDLK_6);
+	snapshot(menu,"diario");
+	key(SDLK_ESCAPE);
+	assert(!menu.inHangar);
+	menu.unload();
+	h = Hangar();
+	PlayStats::load();
+	assert(h.active(H::HULL) == H::VESPER && h.scrap == balance-12 && h.logs == 7);
+	h.scrap = 0;
+	assert(!PlayStats::equip(H::HULL,H::ATLAS) && h.active(H::HULL) == H::VESPER);
+	h.scrap = 60;
+	for(int i = H::STARTER; i <= H::CONTRACT; ++i) assert(PlayStats::equip(i,1));
+	StateGame g;
+	g.load();
+	g.updateModules(16);
+	assert(g.ship->engine > 1 && g.collisionCost(10) == 13 && g.effects.paint == 1);
+	assert(g.fuel == 80 && g.run.level[Expedition::MAGNET] == 1);
+	assert(std::count(g.run.events.begin(),g.run.events.end(),Expedition::RELAY)==1);
+	g.patrolTimer = 1;
+	g.updateDrones(16);
+	assert(!g.drones.empty());
+	g.run.events[0] = Expedition::RELAY;
+	g.travel(Expedition::UNKNOWN);
+	press(g,SDLK_1);
+	assert(g.run.percent()==50 && g.ship->hp==85 && g.run.hull == H::VESPER);
+	g.unload();
+
+	for(int i = H::HULL; i <= H::CONTRACT; ++i) assert(PlayStats::equip(i,2));
+	StateGame heavy;
+	heavy.load();
+	heavy.updateModules(16);
+	assert(heavy.ship->engine < 1 && heavy.collisionCost(10) == 7);
+	assert(heavy.run.level[Expedition::WARP] && heavy.run.contract == H::VACUUM);
+	heavy.updateFuel(1000);
+	assert(fabsf(heavy.fuel-78.8f)<.01f);
+	heavy.ship->hp = 60;
+	heavy.run.events[0] = Expedition::SALVAGE;
+	heavy.travel(Expedition::UNKNOWN);
+	press(heavy,SDLK_1);
+	assert(heavy.ship->hp == 95 && fabsf(heavy.fuel-58.8f)<.01f);
+	balance = h.scrap;
+	heavy.endGame(false);
+	heavy.endGame(false);
+	assert(PlayStats::lastScrap() == 4 && h.scrap == balance+4);
+	heavy.unload();
+
+	GameSettings::daily() = true;
+	StateGame daily;
+	daily.load();
+	assert(daily.run.hull == 0 && daily.run.contract == 0 && !daily.run.acquired);
+	assert(daily.fuel == 100 && daily.effects.paint == 2);
+	assert(std::count(daily.run.events.begin(),daily.run.events.end(),Expedition::SALVAGE)==0);
+	daily.unload();
+	GameSettings::daily() = false;
+	GameSettings::gameMode() = MODE_TRAV;
+	assert(h.active(H::HULL)==0 && h.active(H::STARTER)==0);
+	FILE *legacy = fopen(PLAYSTATS_FILE,"w");
+	assert(legacy);
+	fputs("best0_1=994\nufos=9\n",legacy);
+	fclose(legacy);
+	PlayStats::load();
+	assert(!h.scrap && !h.owned && !h.equipped[0] && PlayStats::bestScore(1)==994);
+	h.equipped = {{-1,500,3,1,2}};
+	h.scrap = -10;
+	h.validate();
+	for(auto slot : h.equipped) assert(slot == 0);
+	assert(h.scrap == 0);
+	assert(PlayStats::totalUfos()==9);
+}
+
 static void testDaily()
 {
 	assert(PlayStats::todayKey(3*3600 - 1) == "19691231");
@@ -493,7 +654,9 @@ int main()
 	testArcade();
 	testJourney();
 	testModules();
+	testFleet();
 	testDaily();
+	testHangar();
 	SDLBase::unloadSDL();
-	puts("OK: jornada, setores, rotas, eventos, tecnologias, voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas e recordes.");
+	puts("OK: frota, chefes, hangar, sucata, diario, jornada, setores, rotas, eventos, tecnologias, voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas e recordes.");
 }

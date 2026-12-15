@@ -11,7 +11,7 @@ namespace SpaceArt
 	enum Light { CYAN, AMBER, VIOLET };
 	void glow(int x, int y, Light light);
 	void release();
-	SDL_Surface *ship();
+	SDL_Surface *ship(int hull = 0, int paint = 0);
 	SDL_Surface *panels();
 }
 

@@ -24,15 +24,27 @@ A rota desconhecida sorteia os eventos sem repetição. O jogo mostra o custo an
 | Planeta perseguidor | 800 pontos na saída | Um planeta segue a nave e causa dano por contato |
 | Mercador espacial | Uma escolha de tecnologia | 30% do tanque |
 
+### Adversários e escolhas de pilotagem
+
+A partir do segundo setor, o drone de ruptura ameaça uma área fixa após chegar perto e o atirador tenta manter distância enquanto orbita o alvo. O clone desvia a atenção dos dois, e o vórtice os desloca. Uma patrulha chega a cada 15 s na rota desconhecida. A rota segura limita a dois drones simultâneos e as demais, a quatro. O contrato Cerco dobra a frequência e antecipa a primeira patrulha para o setor 1.
+
+O Aríete exige uma esquiva lateral. A Colmeia cria alvos secundários que dão pontos e podem deixar suprimentos. O Regente exige a derrota do chefe para liberar o pouso. Seus nove disparos formam um anel com uma abertura voltada para o alvo. Com metade da vida, passa a invocar drones e acelera os ataques. As balizas continuam disponíveis até a derrota dele, mesmo com a carga completa.
+
+### Economia do hangar
+
+Uma partida concluída rende uma unidade de sucata, mais uma a cada 30 segundos de voo (até 6), uma por UFO abatido (até 8) e três pela vitória. Na Jornada, cada salto vale mais duas e chegar à Terra acrescenta outras cinco. O bônus de 50% do contrato é aplicado uma vez ao total, arredondado para baixo. Cada uma das 13 vitórias simuladas rendeu 33 de sucata, o suficiente para comprar as duas naves e uma tecnologia inicial. Os atributos têm contrapartidas e a dificuldade padrão continua acessível desde o início.
+
+Os sinais equipados substituem uma única carta da rota desconhecida por uma destas propostas. O relé orbital custa 15 de vida por 50% de carga e as docas de resgate cobram 20% do tanque para reparar até 35 de vida. A semente determina a posição da carta. O desafio diário ignora sinais, tecnologias de largada, contratos e atributos das naves.
+
 ### Simulação da Jornada no Normal
 
-O piloto usa as sementes de 1 a 5, mantém a mesma rota nos cinco saltos, aceita os eventos quando pode pagar e escolhe sempre a primeira carta. Corrige a direção a cada 16 ms mirando na baliza, no portal ou na Terra. Procura combustível abaixo de 22%, mantém o disparo e usa impulso em linha reta. Conhece a posição exata dos objetivos e ignora ameaças, inclusive na névoa.
+O piloto usa a Hyperion sem equipamentos extras e as sementes de 1 a 5, mantém a mesma rota nos cinco saltos, aceita os eventos quando pode pagar e escolhe sempre a primeira carta. Corrige a direção a cada 16 ms mirando na baliza, no portal ou na Terra. Procura combustível abaixo de 22%, mantém o disparo e usa impulso em linha reta. Conhece a posição exata dos objetivos e ignora ameaças, inclusive na névoa.
 
 | Rota | Chegadas à Terra | Mediana de voo nas vitórias | UFOs abatidos nas vitórias |
 | --- | ---: | ---: | ---: |
-| Segura | 5/5 | 8 min 04 s | 15–16 |
-| Desconhecida | 5/5 | 7 min 37 s | 14–15 |
-| Perigosa | 3/5 | 7 min 46 s | 15–16 |
+| Segura | 5/5 | 8 min 07 s | 14 |
+| Desconhecida | 5/5 | 7 min 38 s | 12–13 |
+| Perigosa | 3/5 | 7 min 37 s | 12–14 |
 
 Essas 15 tentativas verificam o percurso. O tempo exclui a leitura das cartas. A duração de uma partida humana e a dificuldade ainda precisam de testes com jogadores. Vale observar quando entendem que a baliza ataca, o que os leva a mudar de rota e se as últimas melhorias ainda mudam a forma de pilotar.
 
@@ -53,7 +65,7 @@ O primeiro protótipo do desvio colocava o portal longe demais. Só 6 das 30 ten
 
 Nenhuma das 174 simulações saiu do mundo. Segurar apenas W em Pontos resultou em derrota nas nove tentativas, incluindo as três no Fácil que antes chegavam ao fim. O mesmo conjunto de números de semente foi usado nas duas versões. A geometria e o gerador mudaram, portanto essa comparação é entre estratégias e regras, sem equivalência exata de cenários.
 
-Os testes isolados cobrem deriva, freio, rasante, impulso, recarga durante a pausa, zoom, efeitos, navegação do menu, ré e turbo nas quatro bordas, chegada antes do portal, repetição do mapa, proteção, combustível, combo, pontuação do UFO, conquistas, virada do dia e persistência de recordes.
+Os testes isolados cobrem ataques dos chefes e drones, bloqueio do pouso, compras, saldo, troca de equipamentos, migração de saves, regras do desafio diário, deriva, freio, rasante, impulso, recarga durante a pausa, zoom, efeitos, navegação do menu, ré e turbo nas quatro bordas, chegada antes do portal, repetição do mapa, proteção, combustível, combo, pontuação do UFO, conquistas, virada do dia e persistência de recordes.
 
 ## Diagnóstico original
 

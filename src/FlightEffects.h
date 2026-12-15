@@ -17,6 +17,7 @@ class FlightEffects
 	int exhaustMs = 0;
 	void emit(float x, float y, float vx, float vy, int life, int size, int color);
 	public:
+		int paint = 0;
 		int scatter() { return int(random()%90)-45; }
 		void update(int dt, const AccObject &ship);
 		void burst(float x, float y, int count, int color);

@@ -235,6 +235,22 @@ try {
     await devtools.enviar("Runtime.evaluate", {
       expression: "document.getElementById('comecar').click()",
     });
+    // Abrir o hangar, inspecionar outra nave e voltar ao menu.
+    const tocar = async (key, code, vk) => {
+      for (const type of ["rawKeyDown", "keyUp"]) {
+        await devtools.enviar("Input.dispatchKeyEvent", {
+          type, key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk,
+        });
+      }
+      await dormir(180);
+    };
+    await tocar("g", "KeyG", 71);
+    await tocar("ArrowDown", "ArrowDown", 40);
+    if (screenshotPath) {
+      const hangar = await devtools.enviar("Page.captureScreenshot", { format: "png" });
+      await writeFile(screenshotPath.replace(/\.png$/i, "-hangar.png"), Buffer.from(hangar.data, "base64"));
+    }
+    await tocar("Escape", "Escape", 27);
     const tecla = {
       key: "Enter",
       code: "Enter",

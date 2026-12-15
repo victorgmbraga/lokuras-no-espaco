@@ -26,7 +26,7 @@ void centered(Text &text, const string &value, int y)
 int StateGame::bossHP() const
 {
 	if(run.sector)
-		return GameSettings::ufoBaseHp()/2 + run.sector - 1;
+		return GameSettings::ufoBaseHp()/2 + run.sector - 1 + (attack.kind == REGENT ? 9 : 0);
 	return GameSettings::ufoBaseHp() + (wave-1)*GameSettings::ufoHpPerWave();
 }
 
@@ -46,8 +46,9 @@ void StateGame::choose(int slot)
 	if(run.panel == E::ENCOUNTER)
 	{
 		bool accept = slot == 0;
-		int cost = run.event == E::WORMHOLE ? 25 : run.event == E::TRADER ? 30 : 0;
-		if(accept && ((run.event == E::STATION && ship->hp <= 10) || fuel < cost))
+		int cost = run.event == E::WORMHOLE ? 25 : run.event == E::TRADER ? 30 : run.event == E::SALVAGE ? 20 : 0;
+		bool lethal = (run.event == E::STATION && ship->hp <= 10) || (run.event == E::RELAY && ship->hp <= 15);
+		if(accept && (lethal || fuel < cost))
 		{
 			// Nunca cobre vida letal nem aceite uma troca sem saldo.
 			choices.insufficient();
@@ -62,6 +63,8 @@ void StateGame::choose(int slot)
 			case E::HITCHHIKER: run.passenger = true; break;
 			case E::WORMHOLE: run.charge = run.required()*35/100; break;
 			case E::TRADER: run.draft(); openChoice(); break;
+			case E::RELAY: damageShip(15,"Relé orbital"); run.charge = run.required()/2; break;
+			case E::SALVAGE: ship->hp = (std::min)(100,ship->hp+35); break;
 			default: break;
 		}
 		toast(E::briefing(run.sector));
@@ -96,6 +99,7 @@ void StateGame::travel(E::Route route)
 	shipSprite->restore();
 	ship->setShield(4000);
 	effects = FlightEffects();
+	effects.paint = PlayStats::hangar().active(Hangar::PAINT);
 	for(auto &f : floaters) f.active = false;
 	invulnTime = shakeTime = shootCooldown = comboTimer = comboStreak = 0;
 	comboMult = 1;
@@ -207,7 +211,7 @@ void StateGame::updateJourney(int dt)
 		addFloater(fast ? "RÁPIDA +100" : "+50",x,y,{104,255,219},false,900);
 		if(run.charge < run.required()) newBeacon();
 	}
-	if(run.charge >= run.required())
+	if(run.charge >= run.required() && !(earth && ufo))
 	{
 		run.ready = gatePassed = true;
 		if(!earth)
@@ -221,6 +225,8 @@ void StateGame::updateJourney(int dt)
 
 int StateGame::collisionCost(int damage)
 {
+	if(run.hull == Hangar::VESPER) damage = (damage*13+5)/10;
+	if(run.hull == Hangar::ATLAS) damage = (damage*7+5)/10;
 	int rank = run.level[E::KINETIC];
 	if(!rank) return damage;
 	ship->rechargeDash();
@@ -253,7 +259,7 @@ void StateGame::updateModules(int dt)
 	run.retreatMs = (std::max)(0, run.retreatMs-dt);
 	int engine = run.level[E::UNSTABLE];
 	float factor = engine ? 1 + (100-ship->hp)*(15+10*engine)*.0001f : 1;
-	ship->setEngine(factor);
+	ship->setEngine(factor * (run.hull == Hangar::VESPER ? 1.18f : run.hull == Hangar::ATLAS ? .86f : 1.f));
 	int magnet = run.level[E::MAGNET];
 	if(magnet)
 		for(PowerUp *item : powerUpArray)
@@ -273,6 +279,7 @@ void StateGame::updateModules(int dt)
 	for(auto *m : mineArray) attract(m);
 	for(auto *a : asteroidArray) attract(a);
 	if(ufo) attract(ufo);
+	for(auto &d : drones) pull(d.x,d.y,echo.x-d.x,echo.y-d.y,190+70*well,.29f*dt);
 	for(auto &b : bulletArray)
 		if(b.enemy) pull(b.x,b.y,echo.x-b.x,echo.y-b.y,190+70*well,.39f*dt);
 }
@@ -282,10 +289,15 @@ void StateGame::updatePanel()
 	hud->setLife(ship->hp);
 	hud->setFuel((int)ceilf(fuel));
 	hud->setFlight(*ship);
-	hud->setBossLife(ufo ? ufo->hp : 0, ufo ? ufo->maxHp : 0, wave);
+	hud->setBossLife(ufo ? ufo->hp : 0, ufo ? ufo->maxHp : 0, wave, bossName());
 	hud->update(gameTimeMs, destroyedCount, score, comboMult, comboStreak, comboTimer, gatePassed);
 	if(run.sector)
-		hud->setSector(run.sector, run.percent(), run.ready ? (earth ? "Pouse na Terra" : "Cruze o portal") : E::sectorName(run.sector));
+	{
+		const char *objective = E::sectorName(run.sector);
+		if(earth && ufo) objective = "Derrote o Regente";
+		if(run.ready) objective = earth ? "Pouse na Terra" : "Cruze o portal";
+		hud->setSector(run.sector, run.percent(), objective);
+	}
 }
 
 void StateGame::updatePause()
@@ -293,7 +305,9 @@ void StateGame::updatePause()
 	if(run.sector)
 	{
 		string route = run.event != E::NONE ? E::eventName(run.event) : E::routeName(run.route);
-		centered(*sectorTip, route + "    /    " + E::briefing(run.sector), 490);
+		centered(*loadout, string(Hangar::shipName(run.hull)) + "    /    " +
+		         Hangar::contractName(run.contract) + "    /    " + route, 348);
+		centered(*sectorTip, E::briefing(run.sector), 490);
 	}
 	string rows[2];
 	int count = 0;

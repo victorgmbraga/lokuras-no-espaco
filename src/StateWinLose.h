@@ -25,7 +25,7 @@ class StateWinLose: public State
 		Text *txt;
 		Text *statsText;   // tempo, planetas e pontos da partida
 		Text *resultText;
-		Text *waveText;    // UFOs destruidos e melhor sequencia de combo
+		Text *waveText, *scrapText;    // UFOs destruidos e melhor sequencia de combo
 		Text *recordText;  // "NOVO RECORDE!" quando for o caso (NULL senao)
 		Text *pressEnter;
 		Audio *music;

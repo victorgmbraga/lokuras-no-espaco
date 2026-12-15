@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 #include "GameSettings.h"
+#include "Hangar.h"
 
 // No build WebAssembly o recorde vai para /save (IDBFS, montado e sincronizado
 // com o IndexedDB pela pagina web/shell.html); no desktop continua sendo um
@@ -65,6 +66,16 @@ class PlayStats
 		static int& bestScore(int diff)
 		{
 			return bestScoreM(MODE_TRAV, diff);
+		}
+
+		static Hangar& hangar() { static Hangar h; return h; }
+		static bool& newLog() { static bool v = false; return v; }
+		static int& lastScrap() { static int v = 0; return v; }
+		static bool equip(int category, int item)
+		{
+			if(!hangar().equip(category,item)) return false;
+			writeFile();
+			return true;
 		}
 
 		static int& lastScore()     { static int v = 0; return v; }
@@ -163,6 +174,7 @@ class PlayStats
 				return;
 
 			char line[64];
+			Hangar profile;
 			bool sawKey = false;
 			int legacy = -1;
 
@@ -182,7 +194,12 @@ class PlayStats
 				int v = atoi(eq + 1);
 				sawKey = true;
 
-				if (!strcmp(key, "best0"))
+				if (!strcmp(key, "scrap")) profile.scrap = v;
+				else if (!strcmp(key, "owned")) profile.owned = v;
+				else if (!strcmp(key, "logs")) profile.logs = v;
+				else if (!strncmp(key,"equip",5) && strlen(key)==6 && key[5]>='0' && key[5]<'0'+Hangar::LOGS)
+					profile.equipped[key[5]-'0'] = v;
+				else if (!strcmp(key, "best0"))
 					bestScore(DIF_FACIL) = v;
 				else if (!strcmp(key, "best1"))
 					bestScore(DIF_NORMAL) = v;
@@ -216,6 +233,8 @@ class PlayStats
 				}
 			}
 			fclose(f);
+			profile.validate();
+			hangar() = profile;
 
 			// Formato antigo: um inteiro solto = recorde da dificuldade normal.
 			if (!sawKey && legacy >= 0 && bestScore(DIF_NORMAL) < 0)
@@ -225,8 +244,11 @@ class PlayStats
 		// Fecha uma partida: acumula contadores, atualiza o recorde do
 		// modo e dificuldade atuais e persiste tudo. Define beatRecord().
 		// No desafio diario (?daily=1) tambem guarda a melhor do dia.
-		static void saveRun(int score, int destroyedThisRun, int ufosKilledThisRun, bool won)
+		static void saveRun(int score, int destroyedThisRun, int ufosKilledThisRun, bool won, int sector = 0)
 		{
+			int oldLogs = hangar().logs;
+			lastScrap() = hangar().reward(sector,ufosKilledThisRun,won,lastTimeMs()/1000);
+			newLog() = oldLogs != hangar().logs;
 			totalPlanets() += destroyedThisRun;
 			totalUfos()    += ufosKilledThisRun;
 
@@ -346,6 +368,7 @@ class PlayStats
 			for(int m = 0; m < MODE_COUNT; ++m)
 				for(int d = 0; d < 3; ++d)
 					fprintf(f, "best%d_%d=%d\n", m, d, bestScoreM(m, d));
+			hangar().write(f);
 			fprintf(f, "planets=%d\n", totalPlanets());
 			fprintf(f, "ufos=%d\n", totalUfos());
 			fprintf(f, "ach=");

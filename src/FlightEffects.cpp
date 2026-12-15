@@ -45,6 +45,8 @@ void FlightEffects::update(int dt, const AccObject &ship)
 	float dx = sinf(angle), dy = cosf(angle);
 	float direction = ship.thrust() < 0 && !ship.dashing() ? -1 : 1;
 	int color = (ship.dashing() || ship.slingshot()) ? 0xC3A1FF : (ship.boosted() ? 0xFFAD48 : 0x38D9FF);
+	if(paint == 1) color = ship.dashing() ? 0xFFF064 : 0xFF7952;
+	if(paint == 2) color = ship.dashing() ? 0xFF85E8 : 0x6DFFBC;
 	int interval = GameSettings::reduceFlash() ? 26 : 10;
 	exhaustMs += dt;
 	// Distribui a emissao entre os bocais ao longo do frame, inclusive em

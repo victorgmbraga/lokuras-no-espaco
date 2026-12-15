@@ -262,15 +262,29 @@ void SpaceArt::release()
 
 // Meia fuselagem, do eixo central para a ponta da asa. Cada pixel ocupa
 // 4 x 4 unidades. O centro e o tamanho coincidem com a caixa da nave.
-SDL_Surface *SpaceArt::ship()
+SDL_Surface *SpaceArt::ship(int hull, int paint)
 {
-	static const char *rows[] = {
+	static const char *hyperion[] = {
 		"k", "wK", "wK", "wsK", "wsK", "wbK", "bcsk", "cfgk",
 		"cggk", "bgsk", "bssk  k", "wskk  sk", "wsskk wk", "wwsbkkwk",
 		"wwsbgkwsK", "wssbgkwssk", "wsskkbwoosk", "wsbbsswoosk",
 		"sbkkwwwwssk", "bkgkssskbbsk", "kkckbbk  ksk", " kfk      kk",
 		" kgk", " kk", ""
 	};
+	static const char *vesper[] = {
+		"k","cK","wK","wK","wsk","wgk","cgk","cgsk","bgsk","bssk     k",
+		"wbsk     ck","wwbk    wbk","wsbsk   wsk","bsbsk  wbsk","wbbgsk wgsk",
+		"wswwsgkwgsk","bsswwswwgsk","kbbsswwoobk"," cgkbssbbk"," cfk  bsk",
+		" cgk  bsk","  k   bk","      ck","      k",""
+	};
+	static const char *atlas[] = {
+		"kkk","wwsk","wssk   kk","ssbbk  wok","bggbk  wsk","gccgbkkwwsk",
+		"cccgbswwsbk","gggbsswssbk","bbbsbbwsbbk","wwwssbgssbk","wwsssbgsobk",
+		"bbbsbbgsobk","wswwbsgssbk","wswwbswssbk","ssbbsswbssk","bbggbbswwbk",
+		"wswwssbbbsk","ssbbssgggsk","bkggkbbbbbk","kkcckk  ck"," kgck   fk",
+		" kbbk   ck","  kk    k","", ""
+	};
+	const char *const *rows = hull == 1 ? vesper : hull == 2 ? atlas : hyperion;
 	SDL_Surface *s = canvas(94,100,true);
 	for(int i = 0; i < 25; ++i)
 		for(int j = 0; rows[i][j]; ++j)
@@ -287,6 +301,13 @@ SDL_Surface *SpaceArt::ship()
 				case 'f': color = 0xCEFFFF; break;
 				case 'o': color = 0xFF8055; break;
 				default: color = 0x0B1635;
+			}
+			if(paint)
+			{
+				if(rows[i][j] == 'w') color = paint == 1 ? 0xFFCE79 : 0x92FAD6;
+				if(rows[i][j] == 's') color = paint == 1 ? 0xCD573B : 0x7B62CF;
+				if(rows[i][j] == 'g') color = paint == 1 ? 0xFB823A : 0x42CCA0;
+				if(rows[i][j] == 'c') color = paint == 1 ? 0xFFF780 : 0xFF85E8;
 			}
 			for(int sign : {-1,1})
 				block(s,45+sign*4*j,4*i,4,4,color);

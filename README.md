@@ -11,11 +11,11 @@ Este repositório reconstrói todo o **fluxo de desenvolvimento da disciplina** 
 
 ## O jogo
 
-Você pilota a nave **Hyperion**, perdida no espaço e caçada por alienígenas. Sua única esperança é voltar para a **Terra** — mas o caminho é cheio de planetas, torretas automáticas, uma lua indesejável e um UFO teimosamente em seu encalço.
+Você começa pilotando a **Hyperion**, perdida no espaço e caçada por alienígenas. Sua única esperança é voltar para a **Terra** — mas o caminho é cheio de planetas, torretas automáticas, uma lua indesejável e um UFO teimosamente em seu encalço.
 
 ### Jornada de volta à Terra (`6`, modo inicial)
 
-Siga o indicador verde e cruze as **balizas**. Cada uma repara a nave, dá um escudo breve e dispara um pulso que tira 2 de vida do UFO. O salto carrega com o tempo, as balizas e os abates. A 100%, cruze o portal dourado. No último setor, pouse na Terra.
+Siga o indicador verde e cruze as **balizas**. Cada uma repara a nave, dá um escudo breve e dispara um pulso que tira 2 de vida do UFO. O salto carrega com o tempo, as balizas e os abates. A 100%, cruze o portal dourado. No último setor, derrote o Regente e pouse na Terra.
 
 | Setor | O que muda |
 | --- | --- |
@@ -24,11 +24,38 @@ Siga o indicador verde e cruze as **balizas**. Cada uma repara a nave, dá um es
 | 3 · Nebulosa elétrica | A névoa reduz a visão. Saia da faixa violeta antes da descarga. |
 | 4 · Campo gravitacional | Dois poços puxam a nave. Guarde o impulso para escapar do centro. |
 | 5 · Colônia alienígena | Há mais torres e o UFO já começa atirando. |
-| 6 · Sistema Solar | Complete a carga de aproximação, desvie da Lua e alcance a Terra. |
+| 6 · Sistema Solar | Derrube o Regente, complete a carga de aproximação e desvie da Lua. |
 
 A cada salto, escolha a próxima rota. A **segura** repara 20 de vida e reduz as ameaças e os itens. A **perigosa** traz mais ameaças e suprimentos, dobra os pontos dos abates e reduz a proteção das balizas. A **desconhecida** oferece uma decisão extra. Você pode recusar a proposta e seguir viagem.
 
 Vida, combustível, pontos e melhorias acompanham a nave entre setores. O combo e os efeitos temporários acabam no salto. Repetir o mapa com `Enter` reinicia a nave e preserva a semente. Repita as mesmas rotas para reencontrar os mesmos mapas.
+
+### A frota inimiga
+
+O **Batedor** persegue você no primeiro setor. A partir do segundo, patrulhas entram pela borda do mapa. O drone violeta orbita a nave e atira quando tem visão livre. Derrube-o com dois tiros. O laranja para perto de você e explode após 0,95 s. Saia do círculo ou acerte um tiro antes da explosão. O clone holográfico distrai os dois.
+
+- **Aríete** nos setores 2 e 4. Ao ver a linha laranja, vire e use o impulso para sair da trajetória. O chefe trava a direção por 1,1 s antes de avançar.
+- **Colmeia** nos setores 3 e 5. Lança drones com mais frequência quando perde metade da vida. Na Colônia, já começa atirando.
+- **Regente** no Sistema Solar. Combina investidas com um anel de projéteis e chama reforços na segunda metade da luta. Procure a abertura no anel. Se a carga chegar a 100% antes da vitória, continue cruzando as balizas para atingi-lo.
+
+### Hangar e progresso permanente
+
+Pressione **`G` no menu** ou clique em **Hangar**. Use `1` a `6` ou ← e → para trocar de categoria. Use ↑ e ↓ para inspecionar cada opção. Confirme a compra com `Enter` ou clique no botão de compra. Depois de desbloquear um item, você pode equipá-lo de graça. Volte com `Esc` ou `G`.
+
+![Hangar com prévia da Vesper e comparação das três naves](docs/hangar.png)
+
+Toda vitória ou derrota rende sucata. Abandonar a partida pelo menu não rende sucata. O saldo, as compras, o equipamento e os registros da tripulação ficam no mesmo arquivo dos recordes. No navegador, ficam no armazenamento local do site.
+
+| Categoria | Opções | Sucata por opção |
+| --- | --- | ---: |
+| Naves | Vesper ganha 18% de aceleração e velocidade, com 30% mais dano de colisão. Atlas perde 14% de aceleração e velocidade, com 30% menos dano de colisão. A Hyperion continua gratuita. | 12 |
+| Tecnologia inicial | Comece com ímã gravitacional ou motor de dobra no nível 1 e 80% do tanque. | 8 |
+| Pintura e motor | Solar e Aurora mudam as cores do casco, do rastro e do impulso. | 5 |
+| Sinais | Relé orbital ou docas de resgate substituem uma das cinco propostas da rota desconhecida. | 6 |
+| Contratos | Cerco antecipa e dobra a frequência das patrulhas. Vácuo aumenta o consumo em 50%. Cada contrato concede 50% de sucata extra, arredondada para baixo. | 4 |
+| Diário de bordo | Receba mensagens de Lia, Nilo e Íris ao derrubar um UFO, alcançar o setor 3 e vencer a Jornada. | Grátis |
+
+**Travessia, Pontos e o desafio diário** usam a Hyperion com o tanque cheio e as regras padrão. A pintura escolhida vale em todos os modos. Na Jornada comum, confira nave, rota, contrato e módulos com `Esc`.
 
 ### Tecnologias alienígenas
 
@@ -56,12 +83,12 @@ Combine **clone e buraco negro** para manter a distração e o vórtice por mais
 - **Travessia (`4`)**. Cruze um dos dois portais e depois alcance a Terra. O **Atalho** laranja passa por uma torre. O desvio **Escudo** azul garante pelo menos 4 s de proteção na saída. O indicador amarelo aponta para a Terra após o portal. Vencer sem dano rende a conquista INTACTO.
 - **Medalhas da Travessia**. Ouro exige até 5,50 s sem dano. Prata exige até 9 s ou uma chegada sem dano. As demais chegadas valem bronze. O jogo salva o melhor tempo de cada mapa por dificuldade e exibe centésimos no cronômetro.
 - **Pontos (`5`)**. Sobreviva por 3 minutos sem Terra ou Lua. A gravidade dos planetas móveis continua ativa. O relógio mostra quanto falta e há um aviso nos últimos 30 s. Para mirar no UFO enquanto foge, vire o bico para ele e segure `S` e `ESPAÇO`.
-- **UFO (chefe em ondas):** caça a nave **sozinho** e acelera com o tempo (mas nunca passa da velocidade base da nave, para a fuga ser sempre possível). Tem **barra de vida própria** no HUD e muda de fase conforme apanha:
+- **UFO nos modos curtos**. Persegue a nave e acelera com o tempo até 330 px/s. A barra de vida indica a passagem por três fases.
   - **Fase 1** (mais de 2/3 da vida): apenas persegue;
   - **Fase 2** (entre 1/3 e 2/3): passa a **atirar** projéteis na direção da nave (dano 6/8/10 no fácil/normal/difícil);
   - **Fase 3** (menos de 1/3): ainda mais rápido, atira em **leque de 3** e invoca planetas extras.
 
-  O UFO derrotado deixa combustível e escudo no local. Na Travessia e em Pontos, o próximo chega em 6,5 s, mais forte a cada onda, e a colisão tem dano base de 30. Na Jornada, o próximo chega em 13 s, a vida depende do setor e a colisão tem dano base de 12. Na Colônia, o UFO já começa na segunda fase. O X vermelho aponta para o perseguidor fora da tela.
+  O UFO derrotado deixa combustível e escudo no local. Na Travessia e em Pontos, o próximo chega em 6,5 s, mais forte a cada onda, e a colisão tem dano base de 30. Na Jornada, exceto pelo Regente, o próximo chega em 13 s, a vida depende do setor e a colisão tem dano base de 12. Na Colônia, o UFO já começa na segunda fase. O X vermelho aponta para o perseguidor fora da tela.
 - **Tiro:** `ESPAÇO` ou **Mouse 1** disparam na direção do bico da nave (cadência de ~4,5 tiros/s; uma linha curta no bico mostra a direção). Cada planeta vermelho cai com **2 tiros**; os tiros são **bloqueados pelos painéis da estação** — use-os como cobertura (a face atingida fica em destaque).
 - **Mapa aleatório**. Cada lado tem 22 a 26 blocos de 75 px na Jornada e na Travessia e 18 a 22 em Pontos. A nave desliza nas bordas do mundo e atravessa os painéis internos. Os planetas ricocheteiam nos painéis sólidos. Os tiros dos dois lados param ali e a face atingida ganha um breve destaque.
 - **Início da partida:** a nave começa com **3 s de escudo** (anel visível) para ninguém morrer nos primeiros segundos; o mapa já começa com **2 a 4 planetas** e **14 a 18 asteroides pequenos** espalhados. A **Terra** e o **UFO** surgem em posições aleatórias, sempre longe da nave e um do outro.
@@ -83,8 +110,8 @@ Combine **clone e buraco negro** para manter a distração e o vórtice por mais
 - **Dificuldade (teclas 1/2/3 no menu):** FÁCIL / NORMAL / DIFÍCIL ajustam o ritmo dos spawns, a vida e a velocidade do chefe, a cadência **e o dano** dos tiros inimigos (6/8/10), o número de torretas, o dano recebido e o dreno do combustível. O menu mostra o resumo do que cada nível muda.
 - **Conquistas (salvas):** ATERRISSAGEM, CACADOR DE UFO, EXTERMINADOR (50 planetas somando todas as partidas), INTACTO (chegar à Terra sem dano), SOBREVIVENTE (1 min em Pontos), EM CHAMA (combo ×3 no 9º abate) e RESISTENCIA (vencer no modo pontos) — a lista aparece no menu e cada nova conquista é anunciada na hora.
 - **Desafio do dia**. Use `?daily=1` ou `--daily`. A data da largada em Brasília (UTC−3) determina o mapa e o registro. A melhor pontuação fica separada por modo e dificuldade para as sete datas mais recentes com partidas. Recordes antigos sem categoria continuam no arquivo.
-- **Semente fixa**. Use `?seed=N` ou `--seed N` com o número exibido no resultado. Para comparar tentativas, escolha o mesmo modo e dificuldade. O gerador mudou nesta versão, então sementes antigas podem criar mapas diferentes. Se ambos os parâmetros forem usados, vale o desafio do dia.
-- **Gravidade da Terra**. A gravidade ajuda na aproximação após o portal da Travessia ou ao completar a carga no Sistema Solar.
+- **Semente fixa**. Use `?seed=N` ou `--seed N` com o número exibido no resultado. Para comparar tentativas, mantenha o modo, a dificuldade, o equipamento e as rotas. O gerador mudou nesta versão, então sementes antigas podem criar mapas diferentes. Se ambos os parâmetros forem usados, vale o desafio do dia.
+- **Gravidade da Terra**. A gravidade ajuda na aproximação após o portal da Travessia ou quando o pouso é liberado no Sistema Solar.
 - **Recorde por modo e dificuldade:** a pontuação da partida (combo + sobrevivência + bônus de vitória) é salva em `lokuras.rec` no navegador/PC, com contadores acumulados e conquistas; o menu mostra o recorde do modo e dificuldade selecionados.
 - **Câmera**. Antecipa o deslocamento e amplia o campo de visão com a velocidade. O tamanho do painel e dos textos fica fixo. A nave parte com 100 de vida em uma área livre, de frente para o interior do mapa.
 
@@ -94,6 +121,7 @@ Veja a [análise de game design](docs/game-design.md) com os resultados antes e 
 
 | Entrada | Ação |
 | --- | --- |
+| `G` no menu | Abrir o hangar para comprar, equipar e ler o diário |
 | `ENTER` | Iniciar no menu ou repetir diretamente o mapa na tela final |
 | `1` / `2` / `3` (no menu) | Dificuldade: fácil / normal / difícil (o recorde é salvo por modo e dificuldade) |
 | `4` / `5` / `6` (no menu) | Travessia / Pontos / Jornada |

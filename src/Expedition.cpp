@@ -1,6 +1,7 @@
 #include "Expedition.h"
 #include "InputManager.h"
 #include "SpaceArt.h"
+#include "PlayStats.h"
 #include <algorithm>
 
 const char *Expedition::sectorName(int n)
@@ -13,11 +14,11 @@ const char *Expedition::sectorName(int n)
 const char *Expedition::briefing(int n)
 {
 	static const char *tips[] = {"", "Balizas carregam o salto e atingem o UFO. Derrube-o para ganhar tecnologia.",
-		"A 320 px/s, cada baliza rende o dobro de carga e pontos.",
-		"Visibilidade baixa. Saia da faixa violeta antes da descarga.",
+		"Desvie da linha do Aríete. Balizas valem o dobro a 320 px/s.",
+		"A Colmeia solta drones. Saia da faixa violeta antes da descarga.",
 		"Evite o centro dos poços de gravidade. Use o impulso para escapar.",
 		"A patrulha atira desde o primeiro contato. Use os painéis como cobertura.",
-		"Carregue a aproximação e pouse na Terra. Cuidado com a Lua."};
+		"Derrube o Regente com balizas ou tiros e complete a carga para pousar."};
 	return tips[n];
 }
 
@@ -38,7 +39,7 @@ const char *Expedition::routeName(Route r)
 const char *Expedition::eventName(Event e)
 {
 	static const char *names[] = {"Posto clandestino", "Carona alienígena", "Buraco de minhoca",
-		"Planeta perseguidor", "Mercador espacial", ""};
+		"Planeta perseguidor", "Mercador espacial", "Relé orbital", "Docas de resgate", ""};
 	return names[e];
 }
 
@@ -51,7 +52,20 @@ void Expedition::begin(unsigned mapSeed)
 	for(int i = 4; i > 0; --i)
 		std::swap(events[i], events[navigation() % (i+1)]);
 	if(GameSettings::gameMode() == MODE_JOURNEY)
+	{
+		const Hangar &profile = PlayStats::hangar();
+		hull = profile.active(Hangar::HULL);
+		contract = profile.active(Hangar::CONTRACT);
+		int starter = profile.active(Hangar::STARTER);
+		if(starter)
+		{
+			level[starter == 1 ? MAGNET : WARP] = 1;
+			acquired = 1;
+		}
+		int signal = profile.active(Hangar::SIGNAL);
+		if(signal) events[navigation()%events.size()] = signal == 1 ? RELAY : SALVAGE;
 		next(START);
+	}
 }
 
 void Expedition::next(Route choice)
@@ -172,9 +186,9 @@ void ChoicePanel::open(const Expedition &r, int hp, int fuel)
 		title = E::eventName(r.event);
 		sub = string(E::sectorName(r.sector)) + "    /    Vida " + to_string(hp) + "    /    Combustível " + to_string(fuel) + "%";
 		static const char *gain[] = {"Encha o tanque.", "+600 pontos na saída.", "Comece com 35% de carga.",
-			"+800 pontos na saída.", "Escolha uma tecnologia extra."};
+			"+800 pontos na saída.", "Escolha uma tecnologia extra.", "Comece com 50% de carga.", "Repare até 35 de vida."};
 		static const char *cost[] = {"Custa 10 de vida", "Consumo de combustível +40%", "Gaste 25% do tanque",
-			"Um planeta seguirá sua nave", "Entregue 30% do tanque"};
+			"Um planeta seguirá sua nave", "Entregue 30% do tanque", "Custa 15 de vida", "Gaste 20% do tanque"};
 		card(0, E::WARP, 0xFFBF64, "Aceitar", "ACORDO", gain[r.event], cost[r.event]);
 		card(1, E::KINETIC, 0x62E5EE, "Passar direto", "SEM TROCA", "Mantenha seus recursos.", "Siga para o próximo setor");
 	}

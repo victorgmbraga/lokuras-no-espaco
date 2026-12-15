@@ -217,23 +217,26 @@ void HUD::setFuel(int value)
 	fuelCounter->setText("COMB  " + std::to_string(fuel) + "%");
 }
 
-void HUD::setBossLife(int life, int max, int wave)
+void HUD::setBossLife(int life, int max, int wave, const char *type)
 {
 	if(life < 0)
 		life = 0;
 	if(max < 0)
 		max = 0;
 
-	if(life == bossLife && max == bossMax && wave == bossWave)
+	if(life == bossLife && max == bossMax && wave == bossWave && bossType == type)
 		return;
 
 	bossLife = life;
 	bossMax = max;
 	bossWave = wave;
+	bossType = type;
 
 	if(max > 0 && life > 0)
 	{
-		if(wave > 1)
+		if(!bossType.empty())
+			bossLabel->setText(bossType + " " + std::to_string(life) + "/" + std::to_string(max));
+		else if(wave > 1)
 			bossLabel->setText("UFO  " + std::to_string(wave) + " " + std::to_string(life) + "/" + std::to_string(max));
 		else
 			bossLabel->setText("UFO " + std::to_string(life) + "/" + std::to_string(max));

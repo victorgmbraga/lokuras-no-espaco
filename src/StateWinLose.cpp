@@ -83,6 +83,11 @@ void StateWinLose::load(int stack)
 	recordText = new Text(UI_FONT, record, 17, 0, {130, 255, 160});
 	recordText->setPos((SCREEN_W - recordText->getWidth())/2, SCREEN_H/2 + 90);
 
+	scrapText = new Text(UI_FONT, "+" + std::to_string(PlayStats::lastScrap()) + " sucata    /    Saldo " +
+	                     std::to_string(PlayStats::hangar().scrap) +
+	                     (PlayStats::newLog() ? "    /    Novo registro no diário do hangar!" : "    /    G no menu abre o hangar"),
+	                     16, 0, {255,199,121});
+	scrapText->setPos((SCREEN_W-scrapText->getWidth())/2,482);
 	pressEnter = new Text(UI_FONT, "ENTER repetir mapa    |    ESC menu", 21, 0, {255, 255, 255}, 0, 0);
 	textPosX = SCREEN_W/2 - pressEnter->getWidth()/2;
 	textPosY = (SCREEN_H/4) * 3;
@@ -95,6 +100,7 @@ int StateWinLose::unload()
 	delete(resultText);
 	delete(statsText);
 	delete(waveText);
+	delete(scrapText);
 	delete(recordText);
 	delete(music);
 	delete(pressEnter);
@@ -131,6 +137,7 @@ void StateWinLose::render()
 	resultText->render();
 	statsText->render();
 	waveText->render();
+	scrapText->render();
 
 	recordText->render();
 

@@ -85,6 +85,28 @@ class StateGame: public State
 		int ufoShootTimer;        // cadencia de tiros do chefe (fase 2+)
 		int ufoSummonTimer;       // invocacao de planetas (fase 3)
 		int ufosKilledThisRun;
+		enum Boss { SCOUT, LANCER, HIVE, REGENT };
+		struct Attack
+		{
+			Boss kind = SCOUT;
+			int cooldown = 4200, warning = 0, dash = 0, volley = 3200;
+			float dx = 0, dy = 0;
+		} attack;
+		struct Drone
+		{
+			float x, y;
+			bool gunner;
+			int hp, timer, life;
+		};
+		std::vector<Drone> drones;
+		int patrolTimer, patrolIndex;
+		void prepareBoss();
+		const char *bossName() const;
+		bool specialAttack(int dt, float targetX, float targetY);
+		void launchDrone(float x, float y, bool gunner);
+		void updateDrones(int dt);
+		bool hitDrone(float x, float y);
+		void renderFleet(float cameraX, float cameraY);
 		// Explosao em cadeia quando o chefe morre (multiplos "booms")
 		int chainTimer, chainTick;
 		float chainX, chainY;
@@ -105,7 +127,7 @@ class StateGame: public State
 			void render(float, float) override {}
 			void update(int) override {}
 		} echo, wells[2], pursuer;
-		std::unique_ptr<Text> targetLabel, sectorTip;
+		std::unique_ptr<Text> targetLabel, sectorTip, loadout;
 		std::array<std::unique_ptr<Text>,2> modules;
 		void createSector(int health);
 		void clearSector();

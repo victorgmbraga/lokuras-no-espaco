@@ -14,6 +14,8 @@
 #include "Text.h"
 #include "Audio.h"
 #include "PlayStats.h"
+#include <memory>
+#include <vector>
 
 #define MENU_ACH_LINHAS 7
 #define MENU_LEG_LINHAS 4
@@ -21,7 +23,14 @@
 class StateMenu: public State
 {
 	private:
-		Sprite *previewShip;
+		std::unique_ptr<Sprite> previewShip, hangarShip;
+		std::unique_ptr<Text> hangarButton;
+		std::vector<std::unique_ptr<Text>> hangarText;
+		bool inHangar = false;
+		int section = 0, cursor = 0;
+		void refreshHangar();
+		void updateHangar();
+		void renderHangar();
 		Text *pressEnter;
 		Text *title;
 		Text *recordText;  // recorde do modo e dificuldade (NULL se ainda nao existe)

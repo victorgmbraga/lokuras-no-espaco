@@ -75,7 +75,9 @@ void StateGame::load(int stack)
 	// Os tiles da camada 1 continuam solidos para tiros e planetas, mas a
 	// nave atravessa os paineis (sem quique) para nao confundir o jogador.
 	tileSet = new TileSet(TILE_SIZE, TILE_SIZE, new Sprite(SpaceArt::panels()));
-	shipSprite = new Sprite(SpaceArt::ship());
+	const auto &profile = PlayStats::hangar();
+	shipSprite = new Sprite(SpaceArt::ship(profile.active(Hangar::HULL), profile.active(Hangar::PAINT)));
+	effects.paint = profile.active(Hangar::PAINT);
 	earthSprite = new Sprite("img/PlanetaTerra.png");
 	earthSprite->scale(3);
 	ufoSprite = new Sprite("img/ufo.png");
@@ -92,6 +94,7 @@ void StateGame::load(int stack)
 	createSector(100);
 	targetLabel.reset(new Text(UI_FONT, "BALIZA", 15, 0, {120,249,234}));
 	for(auto &line : modules) line.reset(new Text(UI_FONT, "", 15, 0, {140,226,250}));
+	loadout.reset(new Text(UI_FONT, "", 15, 0, {255,208,143}));
 	sectorTip.reset(new Text(UI_FONT, "", 15, 0, {207,222,248}));
 
 	// Explosao (one-shot: toca uma vez e congela no ultimo quadro)
@@ -136,7 +139,7 @@ void StateGame::load(int stack)
 	comboMult = 1.0f;
 	bestStreak = 0;
 	survivalTimer = 0;
-	fuel = 100.0f;
+	fuel = profile.active(Hangar::STARTER) ? 80.f : 100.f;
 	fuelDamageTimer = 0;
 	fuelAnnounced = false;
 	fuelLowAnnounced = false;
@@ -166,7 +169,7 @@ void StateGame::load(int stack)
 	// HUD
 	hud = new HUD();
 	hud->setLife(ship->hp);
-	hud->setBossLife(ufo->hp, ufo->maxHp, wave);
+	hud->setBossLife(ufo->hp, ufo->maxHp, wave, bossName());
 	hud->setFuel((int)ceilf(fuel));
 
 	// Cronometro da partida
@@ -211,7 +214,9 @@ void StateGame::createSector(int health)
 	bool arrival = GameSettings::gameMode() == MODE_TRAV || run.sector == Expedition::LAST;
 	earth = arrival ? new Earth(earthSprite, 0, 0, 100) : NULL;
 
-	// UFO perseguidor autonomo (chefe da onda 1)
+	drones.clear();
+	patrolTimer = 7500;
+	patrolIndex = 0;
 	ufo = new FollowerObject(ufoSprite, 0, 0);
 	// O PNG 32x32 escalado 3x tem margens transparentes em cima/embaixo;
 	// usa uma hitbox central menor, sem deslocar o desenho do UFO.
@@ -219,6 +224,7 @@ void StateGame::createSector(int health)
 	ufo->setAutonomous(true);
 	ufo->setChaseTarget(ship);
 	ufo->setChaseSpeed(0.22);
+	prepareBoss();
 	ufo->maxHp = bossHP();
 	ufo->hp = ufo->maxHp;
 
@@ -898,6 +904,9 @@ void StateGame::updateUfoBehavior(int dt)
 		chase = 0.33f;
 	bool distracted = run.echoMs > 0 && run.level[Expedition::CLONE];
 	ufo->setChaseTarget(distracted ? &echo : static_cast<GameObject*>(ship));
+	if(specialAttack(dt, distracted ? echo.x : ship->x + ship->w/2,
+	                     distracted ? echo.y : ship->y + ship->h/2))
+		return;
 	ufo->setChaseSpeed(run.retreatMs > 0 ? 0 : chase);
 	ufo->update(dt);
 
@@ -984,7 +993,7 @@ void StateGame::killUfo()
 	delete(ufo);
 	ufo = NULL;
 	hud->setBossLife(0, 0, wave);
-	ufoRespawnTimer = run.sector ? 13000 : 6500;
+	ufoRespawnTimer = attack.kind == REGENT ? 0 : (run.sector ? 13000 : 6500);
 	if(run.sector && !run.ready) run.charge += 8000;
 	run.draft();
 	openChoice();
@@ -999,6 +1008,7 @@ void StateGame::respawnUfo()
 	ufo->setHitbox(80, 48);
 	ufo->setAutonomous(true);
 	ufo->setChaseTarget(ship);
+	prepareBoss();
 	ufo->maxHp = bossHP();
 	ufo->hp = ufo->maxHp;
 
@@ -1058,9 +1068,10 @@ void StateGame::respawnUfo()
 
 	ufo->x = melhorCX - ufo->w/2;
 	ufo->y = melhorCY - ufo->h/2;
-	hud->setBossLife(ufo->hp, ufo->maxHp, wave);
+	hud->setBossLife(ufo->hp, ufo->maxHp, wave, bossName());
 
-	toast("ONDA " + std::to_string(wave) + ": o UFO voltou mais forte!");
+	if(run.sector) toast(string(bossName()) + " em aproximação!");
+	else toast("ONDA " + std::to_string(wave) + ": o UFO voltou mais forte!");
 }
 
 // -------------------------------------------------------------------- torres
@@ -1316,7 +1327,9 @@ void StateGame::supplyReserve()
 
 void StateGame::updateFuel(int dt)
 {
-	fuel = fmaxf(0, fuel - GameSettings::fuelDrainPerSec() * (run.passenger ? 1.4f : 1.f) * dt / 1000.0f);
+	float drain = GameSettings::fuelDrainPerSec() * (run.passenger ? 1.4f : 1.f);
+	if(run.contract == Hangar::VACUUM) drain *= 1.5f;
+	fuel = fmaxf(0, fuel - drain * dt / 1000.0f);
 	hud->setFuel((int)ceilf(fuel));
 	if(fuel <= 25)
 	{
@@ -1669,7 +1682,8 @@ void StateGame::checkCollision(int dt)
 			endGame(true);
 		else if(!earthWarning)
 		{
-			toast(run.sector ? "Carregue a aproximação antes de pousar!" : "Pouse depois de cruzar um portal!");
+			if(!run.sector) toast("Pouse depois de cruzar um portal!");
+			else toast(ufo ? "Derrote o Regente antes de pousar!" : "Carregue a aproximação antes de pousar!");
 			earthWarning = true;
 		}
 	}
@@ -1751,6 +1765,8 @@ void StateGame::updateBullets(int dt)
 			remove = true;
 		}
 
+		if(!remove && !it->enemy)
+			remove = hitDrone(it->x, it->y);
 		if(!remove && !it->enemy)
 		{
 			// Planetas: cada projetil tira 1 de vida (vermelho aguenta 2,
@@ -2106,7 +2122,7 @@ void StateGame::endGame(bool win)
 		                    (!tookDamage || gameTimeMs <= 9000 ? "PRATA" : "BRONZE");
 		PlayStats::lastResult() = medal + (tookDamage ? "" : "   |   INTACTO");
 	}
-	PlayStats::saveRun(scoreFinal, destroyedCount, ufosKilledThisRun, win);
+	PlayStats::saveRun(scoreFinal, destroyedCount, ufosKilledThisRun, win, run.sector);
 
 	ship->stop();
 	sfxEngine->setVolume(0);
@@ -2267,6 +2283,12 @@ int StateGame::update(int dt)
 
 	// Chefe: perseguidor com fases, tiros, invocacao e troca de ondas.
 	updateUfoBehavior(dt);
+	if(run.sector) updateDrones(dt);
+	if(ship->hp <= 0)
+	{
+		endGame(false);
+		return returnState;
+	}
 
 	// Torres de vigia.
 	updateTurrets(dt);
@@ -2611,7 +2633,8 @@ void StateGame::render()
 	}
 
 	// UFO (sem linhas de fila no modo perseguidor)
-	if(ufo)
+	renderFleet(cameraX, cameraY);
+	if(ufo && attack.kind == SCOUT)
 	{
 		if(!ufo->isAutonomous())
 			ufo->renderQueueLines(cameraX, cameraY);
@@ -2738,6 +2761,7 @@ void StateGame::render()
 		hud->renderPause();
 		for(auto &line : modules) line->render();
 		sectorTip->render();
+		loadout->render();
 	}
 	else if(run.panel != Expedition::FLIGHT && returnState == STATE)
 		choices.render();

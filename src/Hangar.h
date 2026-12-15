@@ -1,0 +1,82 @@
+#ifndef HANGAR_H
+#define HANGAR_H
+
+#include "GameSettings.h"
+#include <algorithm>
+#include <array>
+#include <cstdio>
+
+// Indices permanentes no save. Zero sempre indica o equipamento original.
+struct Hangar
+{
+	enum Category { HULL, STARTER, PAINT, SIGNAL, CONTRACT, LOGS };
+	enum Ship { HYPERION, VESPER, ATLAS };
+	enum Contract { STANDARD, SIEGE, VACUUM };
+	int scrap = 0, owned = 0, logs = 0;
+	static const char *shipName(int i)
+	{
+		static const char *names[] = {"Hyperion","Vesper","Atlas"};
+		return names[i];
+	}
+	static const char *contractName(int i)
+	{
+		static const char *names[] = {"Expedição livre","Cerco","Vácuo"};
+		return names[i];
+	}
+	std::array<int, LOGS> equipped{};
+	static int cost(int category, int item)
+	{
+		static const int prices[LOGS] = {12,8,5,6,4};
+		return item ? prices[category] : 0;
+	}
+	bool unlocked(int category, int item) const
+	{
+		if(category == LOGS) return logs & (1 << item);
+		return !item || (owned & (1 << (category*2+item-1)));
+	}
+	bool equip(int category, int item)
+	{
+		if(category < 0 || category >= LOGS || item < 0 || item > 2) return false;
+		if(!unlocked(category,item))
+		{
+			int price = cost(category,item);
+			if(scrap < price) return false;
+			scrap -= price;
+			owned |= 1 << (category*2+item-1);
+		}
+		equipped[category] = item;
+		return true;
+	}
+	int active(Category c) const
+	{
+		if(c == LOGS) return 0;
+		if(c != PAINT && (GameSettings::daily() || GameSettings::gameMode() != MODE_JOURNEY)) return 0;
+		return equipped[c];
+	}
+	int reward(int sector, int ufos, bool won, int seconds)
+	{
+		if(ufos) logs |= 1;
+		if(sector >= 3) logs |= 2;
+		if(sector && won) logs |= 4;
+		int earned = 1 + (std::min)(seconds/30,6) + (std::min)(ufos,8) + (won ? 3 : 0);
+		if(sector) earned += 2*(sector-1) + (won ? 5 : 0);
+		if(active(CONTRACT)) earned += earned/2;
+		earned = (std::min)(earned,999999-scrap);
+		scrap += earned;
+		return earned;
+	}
+	void write(FILE *f) const
+	{
+		fprintf(f,"scrap=%d\nowned=%d\nlogs=%d\n",scrap,owned,logs);
+		for(int i = 0; i < LOGS; ++i) fprintf(f,"equip%d=%d\n",i,equipped[i]);
+	}
+	void validate()
+	{
+		scrap = (std::max)(0,(std::min)(999999,scrap));
+		owned = (std::max)(0,owned) & ((1 << (LOGS*2))-1);
+		logs = (std::max)(0,logs) & 7;
+		for(int i = 0; i < LOGS; ++i)
+			if(equipped[i] < 0 || equipped[i] > 2 || !unlocked(i,equipped[i])) equipped[i] = 0;
+	}
+};
+#endif
