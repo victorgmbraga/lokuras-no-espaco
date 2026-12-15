@@ -163,8 +163,18 @@ void StateGame::load(int stack)
 
 	// Música e sons
 	sfx = new Audio("sfx/boom.wav", AUDIOTYPE_SOUND);
-	music = new Audio("sfx/stateGame.ogg", AUDIOTYPE_MUSIC);
-	music->play(-1);
+	music = NULL;
+	if(GameSettings::gameMode() == MODE_TRAV || !soundtrack.start())
+	{
+		music = new Audio("sfx/stateGame.ogg", AUDIOTYPE_MUSIC);
+		music->play(-1);
+	}
+	dashSound.reset(new Audio("sfx/dash.wav",AUDIOTYPE_SOUND));
+	installSound.reset(new Audio("sfx/install.wav",AUDIOTYPE_SOUND));
+	jumpSound.reset(new Audio("sfx/jump.wav",AUDIOTYPE_SOUND));
+	reserveSound.reset(new Audio("sfx/reserve.wav",AUDIOTYPE_SOUND));
+	radio.start();
+	radio.enter(run.sector);
 
 	// HUD
 	hud = new HUD();
@@ -964,6 +974,8 @@ void StateGame::killUfo()
 	addKillScore(300 * wave, ux, uy);
 	toast("UFO DESTRUÍDO!");
 	++ufosKilledThisRun;
+	if(attack.kind == REGENT) radio.react(FlightRadio::REGENT_DOWN);
+	else if(ufosKilledThisRun == 1) radio.react(FlightRadio::FIRST_UFO);
 	++wave;
 	tryAch(ACH_HUNT);
 
@@ -1335,7 +1347,10 @@ void StateGame::updateFuel(int dt)
 	{
 		supplyReserve();
 		if(!fuelLowAnnounced && fuel > 0)
+		{
 			toast("Reserva! Siga o losango amarelo");
+			reserveSound->play(0);
+		}
 		fuelLowAnnounced = true;
 	}
 	else
@@ -1436,6 +1451,12 @@ int StateGame::unload()
 	delete(gameTimer);
 	delete(sfxPickup);
 	delete(sfxEngine);
+	soundtrack.stop();
+	radio.stop();
+	dashSound.reset();
+	installSound.reset();
+	jumpSound.reset();
+	reserveSound.reset();
 	delete(music);
 	delete(sfx);
 
@@ -2157,9 +2178,34 @@ void StateGame::endGame(bool win)
 	returnState = 3;
 }
 
+int StateGame::dangerLevel() const
+{
+	float sx = ship->x+ship->w/2, sy = ship->y+ship->h/2;
+	if(ship->hp <= 25 || attack.warning > 0 || attack.dash > 0 ||
+	   (ufo && attack.kind == REGENT) ||
+	   (run.sector == 3 && run.stormX && run.stormClock < 2400 && fabsf(sx-run.stormX) < 115))
+		return 2;
+	for(const auto &d : drones)
+		if(!d.gunner && d.timer > 0 && hypotf(d.x-sx,d.y-sy) < 185) return 2;
+	for(const auto &b : bulletArray)
+		if(b.enemy && hypotf(b.x-sx,b.y-sy) < 200) return 2;
+	if(fuel <= 25 || ship->hp <= 50 || run.route == Expedition::DANGER ||
+	   (ufo && hypotf(ufo->x+ufo->w/2-sx,ufo->y+ufo->h/2-sy) < 570)) return 1;
+	return 0;
+}
+
 int StateGame::update(int dt)
 {
 	InputManager &im = InputManager::getInstance();
+
+	if(im.isKeyDown(SDLK_b))
+	{
+		PlayStats::toggleRadio();
+		radio.clear();
+		hud->refreshRadio();
+		if(!paused && run.panel == Expedition::FLIGHT)
+			toast(PlayStats::radioOn() ? "Rádio de bordo ligado" : "Rádio de bordo desligado");
+	}
 
 	// H mostra/esconde as dicas do rodape (que somem sozinhas aos 12 s).
 	if(im.isKeyDown(SDLK_h) && hud)
@@ -2180,6 +2226,8 @@ int StateGame::update(int dt)
 		sfxEngine->setVolume(0);
 	}
 
+	bool quiet = paused || run.panel != Expedition::FLIGHT;
+	if(!music) soundtrack.update(dt, quiet ? 0 : dangerLevel(), quiet);
 	if(paused)
 	{
 		if(im.quitGame())
@@ -2393,6 +2441,14 @@ int StateGame::update(int dt)
 	// Textos flutuantes e conquistas continuas.
 	updateFloaters(dt);
 	checkAchievements();
+	if(GameSettings::gameMode() != MODE_TRAV)
+	{
+		if(ship->hp <= 20) radio.react(FlightRadio::LOW_HP);
+		if(fuel > 0 && fuel <= 10) radio.react(FlightRadio::LOW_FUEL);
+		if(ship->slingshot()) radio.react(FlightRadio::FLYBY);
+		if(comboStreak >= 5) radio.react(FlightRadio::COMBO);
+		radio.update(dt,run.event);
+	}
 
 	// HUD (estatisticas + barra de vida do chefe)
 	updatePanel();
@@ -2409,7 +2465,7 @@ int StateGame::update(int dt)
 			"{\"t\":%d,\"st\":%d,\"p\":%d,\"x\":%.0f,\"y\":%.0f,\"r\":%.1f,"
 			"\"uh\":%d,\"um\":%d,\"ux\":%.0f,\"uy\":%.0f,\"w\":%d,\"k\":%d,"
 			"\"tp\":%d,\"tt\":%d,\"tm\":%d,\"es\":%d,\"f\":%.0f,\"sc\":%d,\"cb\":%d,"
-			"\"dash\":%d,\"assist\":%d,\"view\":%d,\"sector\":%d,\"modules\":%d}",
+			"\"dash\":%d,\"assist\":%d,\"view\":%d,\"sector\":%d,\"modules\":%d,\"radio\":%d,\"musicLayers\":%d}",
 			gameTimeMs, returnState, ship ? ship->hp : -1,
 			(double)(ship ? ship->x : -1.0f), (double)(ship ? ship->y : -1.0f),
 			(double)(ship ? ship->getRotation() : 0.0f),
@@ -2417,7 +2473,8 @@ int StateGame::update(int dt)
 			(double)(ufo ? ufo->x + ufo->w/2 : -1.0f), (double)(ufo ? ufo->y + ufo->h/2 : -1.0f),
 			wave, ufosKilledThisRun, (int)planetArray.size(), (int)turretArray.size(),
 			(int)mineArray.size(), enemyShotsFired, (double)fuel, score, comboStreak,
-			ship->dashCooldown(), (int)GameSettings::assist(), Camera::getInstance().width(), run.sector, run.acquired);
+			ship->dashCooldown(), (int)GameSettings::assist(), Camera::getInstance().width(), run.sector, run.acquired,
+			(int)PlayStats::radioOn(),music ? 0 : Mix_Playing(0)+Mix_Playing(1)+Mix_Playing(2));
 
 		EM_ASM({ window.__lokuras_debug = UTF8ToString($0); }, buf);
 
@@ -2563,6 +2620,8 @@ void StateGame::render()
 
 	SDLBase::beginWorld();
 	SpaceArt::background(cameraX, cameraY, run.sector);
+	if(ship && run.sector > 1 && !GameSettings::reduceFlash())
+		SpaceArt::arrival(ship->x+ship->w/2-cameraX,ship->y+ship->h/2-cameraY,run.elapsed);
 
 	// Tilemap
 	tileMap->render(cameraX, cameraY);
@@ -2753,7 +2812,10 @@ void StateGame::render()
 				x += 26;
 			}
 	}
-	hud->render(!ship || (ship->y + ship->h - cameraY)*Camera::getInstance().scale() < SCREEN_H - 70);
+	bool speaking = ship && !paused && run.panel == Expedition::FLIGHT && returnState == STATE && radio.visible();
+	float bottom = ship ? (ship->y + ship->h - cameraY)*Camera::getInstance().scale() : 0;
+	hud->render(!speaking && bottom < SCREEN_H - 70);
+	if(speaking) radio.render(bottom > SCREEN_H-126);
 
 	// Sombra da pausa
 	if(paused)

@@ -247,6 +247,47 @@ void SpaceArt::glow(int x, int y, Light light)
 	SDLBase::renderSurface(lights[light], NULL, &dst);
 }
 
+void SpaceArt::journeyPath(int sector, int y)
+{
+	int first = SCREEN_W/2 - 180;
+	for(int i = 1; i <= 6; ++i)
+	{
+		int x = first+(i-1)*72;
+		int color = i == sector ? 0xFFCD72 : i < sector ? 0x62F7DD : 0x547497;
+		if(i > 1) SDLBase::drawRect(x-60,y-1,48,2,i <= sector ? 0x45BBB4 : 0x304665);
+		if(i == sector)
+		{
+			glow(x,y,AMBER);
+			SDLBase::drawCircle(x,y,12,color);
+		}
+		if(i == 6)
+		{
+			SDLBase::drawCircle(x,y,8,color);
+			SDLBase::drawRect(x-4,y-4,5,4,color);
+			SDLBase::drawRect(x,y,4,5,color);
+		}
+		else
+		{
+			SDLBase::drawRect(x-5,y-5,10,10,color);
+			if(i > sector) SDLBase::drawRect(x-3,y-3,6,6,0x081326);
+		}
+	}
+}
+
+void SpaceArt::arrival(float x, float y, int elapsed)
+{
+	if(elapsed >= 680) return;
+	float t = elapsed/680.f;
+	for(int i = 0; i < 58; ++i)
+	{
+		float a = 6.283185f*noise(i,29);
+		float dx = cosf(a), dy = sinf(a);
+		float r = 82+noise(i,30)*420+t*570;
+		float end = r+(1-t)*(45+noise(i,31)*115);
+		SDLBase::drawLine(x+dx*r,y+dy*r,x+dx*end,y+dy*end,i%3 ? 0x477BA6 : 0x82EBFE,2);
+	}
+}
+
 void SpaceArt::release()
 {
 	for(auto &light : lights)

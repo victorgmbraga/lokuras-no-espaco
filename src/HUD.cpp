@@ -38,14 +38,22 @@ HUD::HUD()
 		"W  Acelerar       S  Frear e dar ré       A / D  Girar       SHIFT  Impulso       ESPAÇO / Mouse 1  Atirar",
 		15, 0, {228, 243, 255});
 	commandsText3 = new Text(UI_FONT,
-		"Painéis bloqueiam tiros      /      C  Assistência      /      H  Dicas      /      F  Menos efeitos      /      ESC  Pausa",
+		"Painéis bloqueiam tiros      /      C  Assistência      /      H  Dicas      /      B  Rádio      /      F  Menos efeitos      /      ESC  Pausa",
 		14, 0, {156, 189, 218});
 	commandsText->setPos((SCREEN_W - commandsText->getWidth())/2, SCREEN_H - 60);
 	commandsText3->setPos((SCREEN_W - commandsText3->getWidth())/2, SCREEN_H - 34);
 
 	pauseText = new Text(UI_FONT, "PAUSA", 42, 0, {144, 239, 255});
 	pauseText->setPos((SCREEN_W - pauseText->getWidth())/2, SCREEN_H/2 - 62);
-	pauseHint = new Text(UI_FONT, "ESC  Continuar       Q  Menu       +/-  Música       9/0  Efeitos       M  Mudo", 18, 0, {225, 240, 255});
+	pauseHint = new Text(UI_FONT, "", 16, 0, {225, 240, 255});
+	refreshRadio();
+}
+
+void HUD::refreshRadio()
+{
+	pauseHint->setText(string("ESC  Continuar     Q  Menu     B  Rádio ") +
+	                   (PlayStats::radioOn() ? "ligado" : "desligado") +
+	                   "     +/-  Música     9/0  Efeitos     M  Mudo");
 	pauseHint->setPos((SCREEN_W - pauseHint->getWidth())/2, SCREEN_H/2 + 18);
 }
 

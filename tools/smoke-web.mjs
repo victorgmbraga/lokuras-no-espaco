@@ -390,6 +390,19 @@ try {
       throw new Error("falha na Jornada ou na instalacao de tecnologia");
     console.log("OK: Jornada, escolha de tecnologia e retomada do voo");
 
+    if (progresso.musicLayers !== 3)
+      throw new Error("a trilha adaptativa nao iniciou os tres canais");
+    for (const estado of [0, 1]) {
+      await tocar("b", "KeyB", 66);
+      for (let i = 0; i < 30; ++i) {
+        progresso = JSON.parse(await avaliar("window.__lokuras_debug") || "{}");
+        if (progresso.radio === estado) break;
+        await dormir(75);
+      }
+      if (progresso.radio !== estado) throw new Error("a tecla B nao alternou o radio");
+    }
+    console.log("OK: radio de bordo e tres camadas da trilha");
+
     // O /save (IDBFS/IndexedDB) guarda o recorde: se a montagem falhou, o
     // navegador nao consegue persistir nada entre visitas.
     if (String(ultimo.save).startsWith("erro")) {

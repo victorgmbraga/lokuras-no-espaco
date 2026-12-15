@@ -8,6 +8,16 @@ O impulso de `Shift` soma 115,2 px de deslocamento em 160 ms. A direção fica d
 
 A câmera amplia a área visível de 1280 × 720 até 1440 × 810 conforme a velocidade e o espaço no mapa. Textos e indicadores continuam em resolução de tela. A nebulosa, as estrelas, a estação e os destroços se deslocam em planos distintos. Só os painéis que interceptam tiros aparecem como blocos. A opção `F` reduz os efeitos e desativa o tremor de tela. As partículas usam um gerador separado, com limite de 320 partículas simultâneas.
 
+## Rádio, narrativa e trilha adaptativa
+
+O desaparecimento do farol da Terra conecta os seis setores. Cada um tem duas transmissões principais, programadas a partir de 4,2 e 24,5 segundos de voo. A partir dos 40 segundos, uma proposta aceita na rota desconhecida também pode gerar um comentário. A cena final retoma o sinal do rádio. A tela de rota aponta o próximo setor e a de resultado mostra até onde o piloto chegou.
+
+Uma fala fica visível por 5,2 segundos. O intervalo normal entre inícios é de 14,5 segundos. As reações a manobras expiram após 3,5 segundos de espera e cada tipo aparece no máximo uma vez por tentativa. A derrota do Regente tem prioridade. A posição do painel acompanha a nave para deixar o voo visível. Durante a pausa ou uma escolha, o relógio das transmissões fica parado. As variações de texto usam bits da semente sem avançar o gerador de mapas.
+
+A música tem três camadas a 120 BPM. A base de 32 segundos segue tocando durante toda a partida. O arpejo e a percussão têm 16 segundos cada. A aproximação de um UFO, a reserva de combustível, a rota perigosa ou a perda de metade da vida trazem o arpejo. A percussão entra com o Regente, a investida do chefe, os disparos próximos, o drone armado, a tempestade sobre a nave ou a vida em 25% ou menos. A mixagem sustenta a intensidade por 1,8 segundo entre ameaças. Nas escolhas e na pausa, reduz o volume a 28% sem reiniciar a música.
+
+Os testes verificam mensagens, duração, pausa, preferência salva, separação de volume, liberação dos canais e a coleta única de cada baliza mesmo com a carga cheia no último setor. O teste web confirma os três canais em reprodução e a alternância do rádio. Para testar com pessoas, observe se o rádio desvia a atenção da pilotagem e se os avisos de perigo continuam audíveis com a trilha completa.
+
 ## Jornada e tecnologias
 
 O primeiro setor apresenta uma baliza visível. O piloto pode apontar para o UFO e atirar ou circular pelas balizas. No primeiro teste sem pulsos, seguir os objetivos atirando para a frente deixou o piloto sem uma única tecnologia por abate nas 15 partidas. Agora a baliza atinge o perseguidor mesmo fora da tela. Um abate abre três cartas, congela o voo e permite melhorar a nave sem perder tempo, combustível ou combo. Os [sete módulos e suas combinações](../README.md#tecnologias-alienígenas) valem nos três modos.

@@ -13,6 +13,7 @@
 void StateWinLose::load(int stack)
 {
 	txt = NULL;
+	epilogue = NULL;
 	statsText = NULL;
 	waveText = NULL;
 	recordText = NULL;
@@ -39,6 +40,20 @@ void StateWinLose::load(int stack)
 	}
 
 	music->play(-1);
+	if(PlayStats::lastSector() && PlayStats::radioOn())
+	{
+		static const char *lost[] = {"",
+			"BIA    /    A boa notícia é que já estávamos num cemitério orbital.",
+			"LIA    /    Encontrei a asa esquerda. Alguém viu o resto?",
+			"NILO    /    Perdi seu sinal. Vou deixar o rádio ligado.",
+			"BIA    /    Demos a volta completa. Infelizmente, por dentro.",
+			"LIA    /    Trouxe as peças. Da próxima vez, entramos pela cozinha.",
+			"ÍRIS    /    Vi seu rastro daqui. A pista continua acesa."};
+		const char *line = victory ? "ÍRIS    /    Farol aceso. Pode desligar o rádio. Agora dá pra ouvir o mar." :
+		                   lost[PlayStats::lastSector()];
+		epilogue = new Text(UI_FONT,line,17,0,{195,220,250});
+		epilogue->setPos((SCREEN_W-epilogue->getWidth())/2,293);
+	}
 
 	int textPosX = SCREEN_W/2 - txt->getWidth()/2;
 	int textPosY = (SCREEN_H/4) * 1;
@@ -57,7 +72,7 @@ void StateWinLose::load(int stack)
 	                           : PlayStats::formatTime(PlayStats::lastTimeMs());
 	statsText = new Text(UI_FONT,
 		"Tempo: " + elapsed +
-		"   |   Destruídos: " + std::to_string(PlayStats::lastDestroyed()) +
+		"   |   Alvos comuns: " + std::to_string(PlayStats::lastDestroyed()) +
 		"   |   Pontos: " + std::to_string(PlayStats::lastScore()),
 		21, 0, {255, 230, 130}, 0, 0);
 	textPosX = SCREEN_W/2 - statsText->getWidth()/2;
@@ -67,7 +82,8 @@ void StateWinLose::load(int stack)
 	// Onda do chefe alcancada e melhor sequência de combo da partida.
 	waveText = new Text(UI_FONT,
 		"UFOs destruídos: " + std::to_string(PlayStats::lastWave() - 1) +
-		"   |   Melhor sequência de combo: " + std::to_string(PlayStats::lastCombo()) + " abates",
+		"   |   Melhor sequência de combo: " + std::to_string(PlayStats::lastCombo()) +
+		(PlayStats::lastCombo() == 1 ? " abate" : " abates"),
 		17, 0, {180, 200, 230}, 0, 0);
 	textPosX = SCREEN_W/2 - waveText->getWidth()/2;
 	textPosY = SCREEN_H/2 - statsText->getHeight()/2 + statsText->getHeight() + 8;
@@ -97,6 +113,7 @@ void StateWinLose::load(int stack)
 int StateWinLose::unload()
 {
 	delete(txt);
+	delete(epilogue);
 	delete(resultText);
 	delete(statsText);
 	delete(waveText);
@@ -128,9 +145,14 @@ int StateWinLose::update(int dt)
 void StateWinLose::render()
 {
 	SpaceArt::background(250, 350);
-	SDLBase::drawRect(191, 139, 898, 468, 0x081427);
-	SDLBase::drawRect(191, 139, 898, 4, victory ? 0x51E1C5 : 0xFF7969);
-	SDLBase::drawRect(248, 298, 784, 2, 0x203754);
+	bool journey = PlayStats::lastSector() > 0;
+	int top = journey ? 105 : 139;
+	int left = journey ? 112 : 191;
+	SDLBase::drawRect(left, top, SCREEN_W-left*2, 607-top, 0x081427);
+	SDLBase::drawRect(left, top, SCREEN_W-left*2, 4, victory ? 0x51E1C5 : 0xFF7969);
+	if(journey) SpaceArt::journeyPath(PlayStats::lastSector(),143);
+	if(epilogue) epilogue->render();
+	else SDLBase::drawRect(248, 298, 784, 2, 0x203754);
 	SDLBase::drawRect(248, 511, 784, 2, 0x203754);
 
 	txt->render();

@@ -23,6 +23,7 @@ class StateWinLose: public State
 	private:
 		bool victory;
 		Text *txt;
+		Text *epilogue;
 		Text *statsText;   // tempo, planetas e pontos da partida
 		Text *resultText;
 		Text *waveText, *scrapText;    // UFOs destruidos e melhor sequencia de combo

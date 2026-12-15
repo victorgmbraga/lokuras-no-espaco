@@ -368,7 +368,13 @@ static void testJourney()
 	assert(g.returnState == STATE);
 	g.run.charge = g.run.required();
 	assert(g.attack.kind == StateGame::REGENT && g.update(16) == STATE && !g.run.ready);
-	g.ufo->hp = 2;
+	// A carga cheia nao deve repetir o pulso na mesma baliza.
+	g.ufo->hp = 4;
+	g.run.targetX = g.ship->x+g.ship->w/2;
+	g.run.targetY = g.ship->y+g.ship->h/2;
+	g.update(16);
+	g.update(16);
+	assert(g.ufo && g.ufo->hp == 2 && !g.run.ready);
 	g.run.targetX = g.ship->x+g.ship->w/2;
 	g.run.targetY = g.ship->y+g.ship->h/2;
 	g.update(16);
@@ -378,6 +384,11 @@ static void testJourney()
 	assert(PlayStats::lastResult().find("Terra alcançada") == 0);
 	int finalScore = PlayStats::lastScore();
 	g.unload();
+	StateWinLose ending;
+	ending.load(WIN);
+	assert(ending.epilogue && ending.epilogue->getWidth() < 900);
+	snapshot(ending,"final");
+	ending.unload();
 	PlayStats::bestScoreM(MODE_JOURNEY, DIF_NORMAL) = -1;
 	StateGame retry;
 	retry.load(RETRY_MAP);
@@ -615,6 +626,97 @@ static void testHangar()
 	assert(PlayStats::totalUfos()==9);
 }
 
+static void testRadio()
+{
+	GameSettings::gameMode() = MODE_JOURNEY;
+	GameSettings::daily() = false;
+	StateGame g;
+	g.load();
+	auto &radio = g.radio;
+	auto &score = g.soundtrack;
+	assert(g.dashSound->sound && g.installSound->sound && g.jumpSound->sound && g.reserveSound->sound);
+	assert(!g.music && Mix_Playing(0) && Mix_Playing(1) && Mix_Playing(2));
+	assert(g.sfxEngine->channel >= 3);
+	assert(score.volume[0] > 0 && !score.volume[1] && !score.volume[2]);
+	assert(g.dangerLevel() == 0);
+	g.ship->hp = 45;
+	assert(g.dangerLevel() == 1);
+	g.ship->hp = 15;
+	assert(g.dangerLevel() == 2);
+	for(int i=0;i<100;++i) score.update(16,g.dangerLevel(),false);
+	assert(score.volume[1] > 65 && score.volume[2] > 50);
+	for(int i=0;i<100;++i) score.update(16,0,true);
+	assert(score.volume[1] < 30 && score.volume[2] < 30);
+	for(int i=0;i<900;++i) score.update(16,0,false);
+	assert(!score.volume[1] && !score.volume[2]);
+	g.ship->hp = 100;
+
+	Audio::setSoundVolume(48);
+	Audio::setMusicVolume(80);
+	assert(Mix_Volume(1,-1) == 80 && Mix_Volume(g.sfxEngine->channel,-1) == 48);
+	Audio::toggleMute();
+	assert(!Mix_Volume(1,-1) && !Mix_Volume(g.sfxEngine->channel,-1));
+	Audio::setMusicVolume(64);
+	assert(!Audio::isMuted() && Mix_Volume(g.sfxEngine->channel,-1) == 48);
+	Audio::setSoundVolume(MIX_MAX_VOLUME);
+	Audio::setMusicVolume(MIX_MAX_VOLUME);
+
+	assert(PlayStats::radioOn());
+	radio.update(4199,Expedition::NONE);
+	assert(!radio.visible());
+	radio.update(1,Expedition::NONE);
+	assert(radio.visible() && radio.voice == FlightRadio::BIA);
+	snapshot(g,"bia");
+	int remaining = radio.remaining;
+	press(g,SDLK_ESCAPE);
+	g.update(500);
+	assert(g.paused && radio.remaining == remaining);
+	press(g,SDLK_b);
+	assert(!radio.visible() && !PlayStats::radioOn());
+	PlayStats::radioOn() = true;
+	PlayStats::load();
+	assert(!PlayStats::radioOn());
+	press(g,SDLK_b);
+	press(g,SDLK_ESCAPE);
+
+	for(int n = 1; n <= 6; ++n)
+	{
+		radio.enter(n);
+		for(int i=0;i<2;++i)
+		{
+			radio.update(i ? 21000 : 4200,Expedition::NONE);
+			assert(radio.visible() && radio.message->getWidth() < 1010);
+		}
+	}
+	for(int e=0; e<Expedition::NONE; ++e)
+	{
+		radio.enter(3);
+		auto event = static_cast<Expedition::Event>(e);
+		for(int ms : {4200,21000,15000}) radio.update(ms,event);
+		assert(radio.chapter == 3 && radio.message->getWidth() < 1010);
+	}
+	unsigned seed = PlayStats::runSeed();
+	for(unsigned sample : {0u,255u})
+	{
+		PlayStats::runSeed() = sample;
+		radio.heard.reset();
+		for(int i=0;i<FlightRadio::COUNT;++i)
+		{
+			radio.clear();
+			auto cue = static_cast<FlightRadio::Cue>(i);
+			radio.react(cue);
+			radio.update(16,Expedition::NONE);
+			assert(radio.visible() && radio.message->getWidth() < 1010);
+			radio.clear();
+			radio.react(cue);
+			assert(radio.pending == FlightRadio::COUNT);
+		}
+	}
+	PlayStats::runSeed() = seed;
+	g.unload();
+	assert(!Mix_Playing(0) && !Mix_Playing(1) && !Mix_Playing(2));
+}
+
 static void testDaily()
 {
 	assert(PlayStats::todayKey(3*3600 - 1) == "19691231");
@@ -655,8 +757,9 @@ int main()
 	testJourney();
 	testModules();
 	testFleet();
+	testRadio();
 	testDaily();
 	testHangar();
 	SDLBase::unloadSDL();
-	puts("OK: frota, chefes, hangar, sucata, diario, jornada, setores, rotas, eventos, tecnologias, voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas e recordes.");
+	puts("OK: radio, trilha, volume, frota, chefes, hangar, sucata, diario, jornada, setores, rotas, eventos, tecnologias, voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas e recordes.");
 }

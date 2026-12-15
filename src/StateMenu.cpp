@@ -97,7 +97,7 @@ void StateMenu::refreshTexts()
 	}
 	if(mode == MODE_JOURNEY)
 	{
-		modeDescText->setText("De volta à Terra   /   Cruze seis setores e escolha suas rotas.");
+		modeDescText->setText("O farol da Terra sumiu. Siga o sinal pelos seis setores.");
 		hintText->setText("Passe pelas balizas e derrube UFOs para roubar tecnologia.");
 	}
 	else if(mode == MODE_PTS)

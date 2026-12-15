@@ -7,6 +7,7 @@
 
 #include "SDLBase.h"
 #include "SpaceArt.h"
+#include "Audio.h"
 
 SDL_Surface* SDLBase::screen = NULL;
 SDL_Surface* SDLBase::display = NULL;
@@ -38,7 +39,8 @@ void SDLBase::loadSDL()
 		exit(1);
 	}
 	TTF_Init();
-	Mix_OpenAudio(MIX_DEFAULT_FREQUENCY, MIX_DEFAULT_FORMAT, MIX_DEFAULT_CHANNELS, 1024);
+	if(Mix_OpenAudio(MIX_DEFAULT_FREQUENCY, MIX_DEFAULT_FORMAT, MIX_DEFAULT_CHANNELS, 1024) == 0)
+		FlightScore::configureMixer();
 	SDL_WM_SetCaption(GAME_NAME, GAME_NAME);
 }
 

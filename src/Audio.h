@@ -12,6 +12,8 @@
 #define AUDIOTYPE_MUSIC 1
 
 #include "SDLBase.h"
+#include <array>
+#include <memory>
 
 class Audio
 {
@@ -20,6 +22,8 @@ class Audio
 		Mix_Chunk *sound;
 		Mix_Music *music;
 		int channel;
+		static void applyVolumes();
+		friend class FlightScore;
 
 		// Estado global de volume (compartilhado por todas as instancias e
 		// usado pelas teclas de volume do StateManager).
@@ -44,6 +48,20 @@ class Audio
 		static void toggleMute();
 		// Reexibe o titulo da janela com o nivel de volume atual.
 		static void refreshCaption();
+};
+
+// Os tres primeiros canais tocam a trilha no mesmo andamento.
+class FlightScore
+{
+	std::array<std::unique_ptr<Audio>,3> layers;
+	std::array<int,3> volume{};
+	float intensity = 0, gain = 1;
+	int hold = 0;
+public:
+	static void configureMixer();
+	bool start();
+	void update(int dt, int danger, bool quiet);
+	void stop();
 };
 
 #endif /* AUDIO_H_ */

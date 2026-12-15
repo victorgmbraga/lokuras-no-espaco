@@ -57,7 +57,7 @@ class ChoicePanel
 	};
 	std::array<Card,3> cards;
 	std::unique_ptr<Text> heading, caption, help;
-	int selected = 0, count = 3;
+	int selected = 0, count = 3, destination = 0;
 	void card(int slot, int icon, int color, string title, string subtitle, string detail, string extra);
 	SDL_Rect bounds(int slot) const;
 public:

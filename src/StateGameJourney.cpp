@@ -43,6 +43,7 @@ void StateGame::choose(int slot)
 		travel(static_cast<E::Route>(slot));
 		return;
 	}
+	bool installing = run.panel == E::TECHNOLOGY;
 	if(run.panel == E::ENCOUNTER)
 	{
 		bool accept = slot == 0;
@@ -83,7 +84,8 @@ void StateGame::choose(int slot)
 		else if(id == E::TECH_COUNT+1) fuel = fminf(100, fuel+40);
 		else score += 500;
 	}
-	sfxPickup->play(0);
+	if(installing) installSound->play(0);
+	else sfxPickup->play(0);
 	updatePanel();
 }
 
@@ -94,6 +96,8 @@ void StateGame::travel(E::Route route)
 	Camera::getInstance().unBind();
 	clearSector();
 	run.next(route);
+	radio.enter(run.sector);
+	jumpSound->play(0);
 	createSector(hp);
 	Camera::getInstance().bind(ship);
 	shipSprite->restore();
@@ -209,7 +213,7 @@ void StateGame::updateJourney(int dt)
 		effects.burst(run.targetX,run.targetY,30,0x57F5CA);
 		sfxPickup->play(0);
 		addFloater(fast ? "RÁPIDA +100" : "+50",x,y,{104,255,219},false,900);
-		if(run.charge < run.required()) newBeacon();
+		if(run.charge < run.required() || (earth && ufo)) newBeacon();
 	}
 	if(run.charge >= run.required() && !(earth && ufo))
 	{
@@ -236,6 +240,9 @@ int StateGame::collisionCost(int damage)
 
 void StateGame::dashModules(float x, float y)
 {
+	dashSound->play(0);
+	if(run.level[E::CLONE]) radio.react(FlightRadio::CLONE);
+	else if(run.level[E::WARP]) radio.react(FlightRadio::WARP);
 	int warp = run.level[E::WARP];
 	if(warp)
 	{

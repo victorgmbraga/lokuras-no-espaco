@@ -17,6 +17,11 @@ domínio público:
 - `img/NaveSheet.png`, `img/BoomSheet.png`, `img/Tileset.png`, `img/tileset/*`
 - `sfx/boom.wav`, `sfx/pickup.wav`, `sfx/engine.wav`
 
+Os retratos da tripulação são desenhados pelo [rádio de bordo](src/FlightRadio.cpp). A composição original **Frequência de Casa** e os efeitos novos são sintetizados com [make-score.py](tools/make-score.py), em Python 3 sem bibliotecas externas. Execute `python3 tools/make-score.py` para reproduzir os arquivos WAV.
+
+- `orbit.wav`, `pursuit.wav` e `surge.wav` formam a trilha adaptativa.
+- `radio.wav`, `install.wav`, `jump.wav`, `dash.wav` e `reserve.wav` sinalizam, respectivamente, uma transmissão, a instalação de tecnologia, um salto de setor, o impulso e a entrada na reserva.
+
 ## Músicas (CC0)
 
 | Arquivo | Obra | Autor | Origem |

@@ -68,6 +68,13 @@ class PlayStats
 			return bestScoreM(MODE_TRAV, diff);
 		}
 
+		static int& lastSector() { static int sector = 0; return sector; }
+		static bool& radioOn() { static bool enabled = true; return enabled; }
+		static void toggleRadio()
+		{
+			radioOn() = !radioOn();
+			writeFile();
+		}
 		static Hangar& hangar() { static Hangar h; return h; }
 		static bool& newLog() { static bool v = false; return v; }
 		static int& lastScrap() { static int v = 0; return v; }
@@ -194,7 +201,8 @@ class PlayStats
 				int v = atoi(eq + 1);
 				sawKey = true;
 
-				if (!strcmp(key, "scrap")) profile.scrap = v;
+				if (!strcmp(key, "radio")) radioOn() = v != 0;
+				else if (!strcmp(key, "scrap")) profile.scrap = v;
 				else if (!strcmp(key, "owned")) profile.owned = v;
 				else if (!strcmp(key, "logs")) profile.logs = v;
 				else if (!strncmp(key,"equip",5) && strlen(key)==6 && key[5]>='0' && key[5]<'0'+Hangar::LOGS)
@@ -246,6 +254,7 @@ class PlayStats
 		// No desafio diario (?daily=1) tambem guarda a melhor do dia.
 		static void saveRun(int score, int destroyedThisRun, int ufosKilledThisRun, bool won, int sector = 0)
 		{
+			lastSector() = sector;
 			int oldLogs = hangar().logs;
 			lastScrap() = hangar().reward(sector,ufosKilledThisRun,won,lastTimeMs()/1000);
 			newLog() = oldLogs != hangar().logs;
@@ -369,6 +378,7 @@ class PlayStats
 				for(int d = 0; d < 3; ++d)
 					fprintf(f, "best%d_%d=%d\n", m, d, bestScoreM(m, d));
 			hangar().write(f);
+			fprintf(f,"radio=%d\n",radioOn() ? 1 : 0);
 			fprintf(f, "planets=%d\n", totalPlanets());
 			fprintf(f, "ufos=%d\n", totalUfos());
 			fprintf(f, "ach=");

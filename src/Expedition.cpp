@@ -139,6 +139,7 @@ void ChoicePanel::open(const Expedition &r, int hp, int fuel)
 {
 	using E = Expedition;
 	selected = 0;
+	destination = r.panel == E::ROUTE ? r.sector+1 : 0;
 	count = r.panel == E::ENCOUNTER ? 2 : 3;
 	string title, sub;
 	if(r.panel == E::TECHNOLOGY)
@@ -239,6 +240,7 @@ void ChoicePanel::icon(int id, int x, int y, int color, int u)
 void ChoicePanel::render() const
 {
 	SDLBase::drawOverlay(198);
+	if(destination) SpaceArt::journeyPath(destination,79);
 	center(heading.get(),640,112);
 	center(caption.get(),640,172);
 	for(int i = 0; i < count; ++i)

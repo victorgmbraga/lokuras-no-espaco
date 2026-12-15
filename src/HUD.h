@@ -49,6 +49,7 @@ class HUD
 		void update(int timeMs, int destroyed, int score, float comboMult, int comboStreak, int comboTimer, bool gatePassed);
 		void render(bool roomForHints);
 		void setSector(int sector, int percent, const string &objective);
+		void refreshRadio();
 		void renderPause();
 		void setFlight(const AccObject &ship);
 		void setLife(int life);

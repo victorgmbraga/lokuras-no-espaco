@@ -15,7 +15,7 @@ Você começa pilotando a **Hyperion**, perdida no espaço e caçada por aliení
 
 ### Jornada de volta à Terra (`6`, modo inicial)
 
-Siga o indicador verde e cruze as **balizas**. Cada uma repara a nave, dá um escudo breve e dispara um pulso que tira 2 de vida do UFO. O salto carrega com o tempo, as balizas e os abates. A 100%, cruze o portal dourado. No último setor, derrote o Regente e pouse na Terra.
+O farol da Terra sumiu. Bia, a IA de bordo, detectou o sinal em um UFO. Siga o indicador verde e cruze as **balizas**. Cada uma repara a nave, dá um escudo breve e dispara um pulso que tira 2 de vida do UFO. O salto carrega com o tempo, as balizas e os abates. A 100%, cruze o portal dourado. No último setor, derrote o Regente e pouse na Terra.
 
 | Setor | O que muda |
 | --- | --- |
@@ -29,6 +29,16 @@ Siga o indicador verde e cruze as **balizas**. Cada uma repara a nave, dá um es
 A cada salto, escolha a próxima rota. A **segura** repara 20 de vida e reduz as ameaças e os itens. A **perigosa** traz mais ameaças e suprimentos, dobra os pontos dos abates e reduz a proteção das balizas. A **desconhecida** oferece uma decisão extra. Você pode recusar a proposta e seguir viagem.
 
 Vida, combustível, pontos e melhorias acompanham a nave entre setores. O combo e os efeitos temporários acabam no salto. Repetir o mapa com `Enter` reinicia a nave e preserva a semente. Repita as mesmas rotas para reencontrar os mesmos mapas.
+
+### Rádio de bordo e música
+
+Na Jornada, acompanhe o mistério do farol pelo rádio. Bia, Lia, Nilo e Íris aparecem em transmissões de texto com retratos em pixel art e um sinal sonoro curto. A tripulação também reage a manobras, tecnologias e apuros. Em Pontos, há comentários durante a sobrevivência. A Travessia mantém a corrida curta sem interrupções.
+
+Pressione **`B`** durante o voo ou a pausa para ligar ou desligar o rádio. A escolha fica salva. Os alertas de combustível e as instruções continuam visíveis com o rádio desligado. Use `F` para reduzir animações e flashes.
+
+![Bia encontra o sinal da Terra no primeiro setor](docs/radio.png)
+
+A trilha original **Frequência de Casa** acompanha a Jornada e o modo Pontos. Instrumentos entram conforme o perigo aumenta. A música abaixa durante a pausa e as escolhas. A Travessia mantém a trilha anterior. Ajuste a música com `+` e `-`, os efeitos com `9` e `0` e o mudo geral com `M`.
 
 ### A frota inimiga
 
@@ -133,6 +143,7 @@ Veja a [análise de game design](docs/game-design.md) com os resultados antes e 
 | Clique no menu | Escolher modo, dificuldade ou iniciar o voo |
 | `ESPAÇO` ou `Mouse 1` ou botão 0 do gamepad | Atirar na direção do bico da nave |
 | `ESC` | Pausar o jogo; no menu encerra; nas telas finais volta ao menu |
+| `B` | Ligar ou desligar o rádio de bordo, inclusive durante a pausa |
 | `H` | Mostrar/esconder as dicas do rodapé (somem sozinhas aos 12 s) |
 | `F` | Alternar flash reduzido (sem piscadas de alerta) |
 | `Q` (na pausa) | Voltar ao menu |

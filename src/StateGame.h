@@ -36,6 +36,7 @@
 #include "HUD.h"
 #include "Expedition.h"
 #include "FlightEffects.h"
+#include "FlightRadio.h"
 
 using namespace std;
 
@@ -205,6 +206,10 @@ class StateGame: public State
 
 		// Música e Sons
 		Audio *music;
+		FlightScore soundtrack;
+		FlightRadio radio;
+		int dangerLevel() const;
+		std::unique_ptr<Audio> dashSound, installSound, jumpSound, reserveSound;
 		Audio *sfx;
 		Audio *sfxPickup;
 		Audio *sfxEngine;

@@ -6,6 +6,14 @@
  */
 
 #include "Audio.h"
+#include <algorithm>
+#include <cmath>
+
+namespace
+{
+constexpr int STEMS = 3;
+constexpr int CHANNELS = 16;
+}
 
 int Audio::musicVolume = MIX_MAX_VOLUME;
 int Audio::soundVolume = MIX_MAX_VOLUME;
@@ -52,6 +60,8 @@ void Audio::play(int n)
 {
 	if(sound)
 	{
+		// Um disparo curto pode ter cedido seu canal a outro efeito.
+		if(channel >= 0 && Mix_GetChunk(channel) != sound) channel = -1;
 		channel = Mix_PlayChannel(channel, sound, n);
 		if (channel < 0)
 			channel = Mix_PlayChannel(-1, sound, n);
@@ -64,7 +74,7 @@ void Audio::stop()
 {
 	if(sound)
 	{
-		if (channel >= 0)
+		if (channel >= 0 && Mix_GetChunk(channel) == sound)
 			Mix_HaltChannel(channel);
 		channel = -1;
 	}
@@ -116,7 +126,7 @@ void Audio::setMusicVolume(int volume)
 	if (muted && volume > 0)
 		muted = false;
 
-	Mix_VolumeMusic(muted ? 0 : musicVolume);
+	applyVolumes();
 	captionActive = true;
 	refreshCaption();
 }
@@ -132,7 +142,7 @@ void Audio::setSoundVolume(int volume)
 	if (muted && volume > 0)
 		muted = false;
 
-	Mix_Volume(-1, muted ? 0 : soundVolume);
+	applyVolumes();
 	captionActive = true;
 	refreshCaption();
 }
@@ -140,8 +150,7 @@ void Audio::setSoundVolume(int volume)
 void Audio::toggleMute()
 {
 	muted = !muted;
-	Mix_VolumeMusic(muted ? 0 : musicVolume);
-	Mix_Volume(-1, muted ? 0 : soundVolume);
+	applyVolumes();
 	captionActive = true;
 	refreshCaption();
 }
@@ -157,4 +166,70 @@ void Audio::refreshCaption()
 		          " | SFX: " + std::to_string(soundVolume * 100 / MIX_MAX_VOLUME) + "% (9/0)";
 
 	SDL_WM_SetCaption(caption.c_str(), caption.c_str());
+}
+
+void Audio::applyVolumes()
+{
+	Mix_VolumeMusic(muted ? 0 : musicVolume);
+	for(int i = 0; i < CHANNELS; ++i)
+		Mix_Volume(i, muted ? 0 : (i < STEMS ? musicVolume : soundVolume));
+}
+
+void FlightScore::configureMixer()
+{
+	Mix_AllocateChannels(CHANNELS);
+	Mix_ReserveChannels(STEMS);
+	Audio::applyVolumes();
+}
+
+bool FlightScore::start()
+{
+	const char *paths[] = {"sfx/orbit.wav", "sfx/pursuit.wav", "sfx/surge.wav"};
+	intensity = 0;
+	hold = 0;
+	gain = 1;
+	volume = {{88,0,0}};
+	// Carrega antes de tocar para evitar que o tempo de leitura separe os pulsos.
+	for(int i = 0; i < STEMS; ++i)
+	{
+		layers[i].reset(new Audio(paths[i],AUDIOTYPE_SOUND));
+		layers[i]->setVolume(volume[i]);
+	}
+	for(int i = 0; i < STEMS; ++i)
+	{
+		Audio &layer = *layers[i];
+		if(!layer.sound || (layer.channel = Mix_PlayChannel(i,layer.sound,-1)) < 0)
+		{
+			stop();
+			return false;
+		}
+	}
+	return true;
+}
+
+void FlightScore::stop()
+{
+	for(auto &layer : layers) layer.reset();
+}
+
+void FlightScore::update(int dt, int danger, bool quiet)
+{
+	if(!layers[0]) return;
+	// Sustenta os acentos entre salvas e faz a trilha recuar nas escolhas.
+	if(!quiet)
+	{
+		if(danger >= intensity) hold = 1800;
+		else hold = (std::max)(0,hold-dt);
+		if(!hold || danger > intensity)
+			intensity += (danger-intensity)*fminf(1,dt/(danger > intensity ? 450.f : 1800.f));
+	}
+	gain += ((quiet ? .28f : 1.f)-gain)*fminf(1,dt/180.f);
+	float mix[] = {88-10*intensity, 86*fminf(1,intensity), 76*fmaxf(0,intensity-1)};
+	for(int i = 0; i < STEMS; ++i)
+	{
+		int v = int(roundf(mix[i]*gain));
+		if(v == volume[i]) continue;
+		volume[i] = v;
+		layers[i]->setVolume(v);
+	}
 }
