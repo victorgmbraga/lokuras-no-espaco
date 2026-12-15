@@ -282,6 +282,20 @@ try {
     });
     await dormir(800);
 
+    const feixe = { key: "e", code: "KeyE", windowsVirtualKeyCode: 69, nativeVirtualKeyCode: 69 };
+    await devtools.enviar("Input.dispatchKeyEvent", { type: "rawKeyDown", ...feixe });
+    await dormir(650);
+    const leituraFeixe = await devtools.enviar("Runtime.evaluate", {
+      expression: "window.__lokuras_debug", returnByValue: true,
+    });
+    await devtools.enviar("Input.dispatchKeyEvent", { type: "keyUp", ...feixe });
+    if (!(JSON.parse(leituraFeixe.result.value || "{}").heat > 0)) {
+      codigo = 1;
+      console.error("FALHOU: a tecla E nao ativou o feixe");
+    } else {
+      console.log("OK: feixe gravitacional");
+    }
+
     // A camera deve abrir durante o impulso, mesmo sem segurar W.
     for (const [key, code, vk] of [["c", "KeyC", 67], ["Shift", "ShiftLeft", 16]]) {
       for (const type of ["rawKeyDown", "keyUp"]) {

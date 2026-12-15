@@ -104,7 +104,9 @@ void drawMarker(float x, float y, float shipX, float shipY, int color,
 	}
 	if(label)
 	{
-		int top = visible ? cy - static_cast<int>(label->getHeight()) / 2 : cy + (dy > 0 ? -58 : 30);
+		int top = visible ? cy-static_cast<int>(label->getHeight())/2 : cy+(dy > 0 ? -58 : 30);
+		if(visible && GameSettings::gameMode() == MODE_JOURNEY)
+			top = cy > radius+100 ? cy-radius-23 : cy+radius+6;
 		int left = cx - static_cast<int>(label->getWidth()) / 2;
 		SDLBase::drawRect(left - 9, top - 3,
 		                  static_cast<int>(label->getWidth()) + 18,
@@ -147,7 +149,9 @@ void StateGame::load(int stack)
 	run.begin(PlayStats::runSeed());
 	createSector(100);
 
-	targetLabel.reset(new Text(UI_FONT, "BALIZA", 15, 0, {120, 249, 234, 255}));
+	beamLabel.reset(new Text(UI_FONT, "", 13, 0, {140,245,238,255}, 24, 113));
+	bonusLabel.reset(new Text(UI_FONT, "", 14, 0, {251,207,132,255}));
+	targetLabel.reset(new Text(UI_FONT, "", 15, 0, {120, 249, 234, 255}));
 	for(auto &line : modules) line.reset(new Text(UI_FONT, "", 15, 0, {140, 226, 250, 255}));
 	loadout.reset(new Text(UI_FONT, "", 15, 0, {255, 208, 143, 255}));
 	sectorTip.reset(new Text(UI_FONT, "", 15, 0, {207, 222, 248, 255}));
@@ -241,6 +245,7 @@ void StateGame::createSector(int health)
 	bool arrival = GameSettings::gameMode() == MODE_TRAV || run.sector == Expedition::LAST;
 	earth.reset(arrival ? new Earth(earthSprite.get(), 0, 0, 100) : NULL);
 
+	beam = TractorBeam();
 	fleet.resetSector();
 	ufo.reset(new FollowerObject(ufoSprite.get(), 0, 0));
 	ufo->setHitbox(80, 48);
@@ -285,12 +290,7 @@ void StateGame::createSector(int health)
 		}
 		pursuer.x = static_cast<float>(worldWidth - 180);
 		pursuer.y = worldHeight / 2.0f;
-		if(run.sector == 1)
-		{
-			run.targetX = 416;
-			run.targetY = static_cast<float>(worldHeight - 480);
-		}
-		else newBeacon();
+		nextObjective();
 	}
 }
 
@@ -366,7 +366,12 @@ void StateGame::addKillScore(int base, float x, float y)
 
 	if(run.level[Expedition::RECYCLE])
 		fuel = fminf(100, fuel + run.level[Expedition::RECYCLE]*2 + (run.level[Expedition::MAGNET] ? 2 : 0));
-	if(run.sector && !run.ready) run.charge += 2000;
+	if(run.sector)
+	{
+		if(!run.ready) run.charge += 2000;
+		if(beam.scrap.size() >= 16) beam.scrap.erase(beam.scrap.begin());
+		beam.scrap.push_back({x,y,12000});
+	}
 	int pontos = static_cast<int>(base * comboMult) * (run.route == Expedition::DANGER ? 2 : 1);
 	score += pontos;
 
@@ -790,6 +795,8 @@ int StateGame::unload()
 	boom.reset();
 	hud.reset();
 	targetLabel.reset();
+	beamLabel.reset();
+	bonusLabel.reset();
 	sectorTip.reset();
 	loadout.reset();
 	for(auto &m : modules) m.reset();
@@ -878,6 +885,13 @@ void StateGame::checkCollision(int /*dt*/)
 	{
 		if(b->enemy && ProjectileSystem::hitTest(*b, *ship))
 		{
+			if(ship->getShieldTime() <= 0 && beam.rocks)
+			{
+				--beam.rocks;
+				effects.burst(b->x,b->y,18,0xFBB77F);
+				b = bullets.erase(b);
+				continue;
+			}
 			if(ship->getShieldTime() > 0)
 			{
 				b = bullets.erase(b);
@@ -1007,7 +1021,7 @@ void StateGame::checkCollision(int /*dt*/)
 		else if(!earthWarning)
 		{
 			if(!run.sector) floaters.toast("Pouse depois de cruzar um portal!");
-			else floaters.toast(ufo ? "Derrote o Regente antes de pousar!" : "Carregue a aproximação antes de pousar!");
+			else floaters.toast(ufo ? "Derrote o Regente antes de pousar!" : "Intercepte os invasores antes de pousar!");
 			earthWarning = true;
 		}
 	}
@@ -1029,7 +1043,7 @@ void StateGame::updateBullets(int dt)
 					addKillScore(gunner ? 40 : 20, dx, dy);
 					spawnDrop(dx, dy, 35);
 					++destroyedCount;
-				});
+				}, it->damage);
 		}
 
 		if(!remove && !it->enemy)
@@ -1038,7 +1052,7 @@ void StateGame::updateBullets(int dt)
 			{
 				if(ProjectileSystem::hitTest(*it, **p))
 				{
-					(*p)->hp -= 1;
+					(*p)->hp -= it->damage;
 					if((*p)->hp <= 0)
 					{
 						PlanetRed *pr = p->get();
@@ -1063,7 +1077,7 @@ void StateGame::updateBullets(int dt)
 			{
 				if(ProjectileSystem::hitTest(*it, **t))
 				{
-					(*t)->hp -= 1;
+					(*t)->hp -= it->damage;
 					if((*t)->hp <= 0)
 					{
 						boomX = (*t)->x + (*t)->w/2;
@@ -1103,7 +1117,7 @@ void StateGame::updateBullets(int dt)
 		bool openedPanel = false;
 		if(!remove && !it->enemy && ufo && ProjectileSystem::hitTest(*it, *ufo))
 		{
-			ufo->hp -= 1;
+			ufo->hp -= it->damage;
 			if(ufo->hp <= 0)
 			{
 				killUfo();
@@ -1456,7 +1470,8 @@ int StateGame::update(int dt)
 	updateModules(dt);
 	if(run.sector)
 	{
-		updateJourney(dt);
+		updateBeam(dt);
+		if(run.panel == Expedition::FLIGHT) updateJourney(dt);
 		if(ship && ship->hp <= 0)
 		{
 			endGame(false);
@@ -1608,7 +1623,7 @@ int StateGame::update(int dt)
 			"{\"t\":%d,\"st\":%d,\"p\":%d,\"x\":%.0f,\"y\":%.0f,\"r\":%.1f,"
 			"\"uh\":%d,\"um\":%d,\"ux\":%.0f,\"uy\":%.0f,\"w\":%d,\"k\":%d,"
 			"\"tp\":%d,\"tt\":%d,\"tm\":%d,\"es\":%d,\"f\":%.0f,\"sc\":%d,\"cb\":%d,"
-			"\"dash\":%d,\"assist\":%d,\"view\":%d,\"sector\":%d,\"modules\":%d,\"radio\":%d,\"musicLayers\":%d}",
+			"\"dash\":%d,\"assist\":%d,\"view\":%d,\"sector\":%d,\"heat\":%d,\"modules\":%d,\"radio\":%d,\"musicLayers\":%d}",
 			gameTimeMs, returnState, ship ? ship->hp : -1,
 			static_cast<double>(ship ? ship->x : -1.0f), static_cast<double>(ship ? ship->y : -1.0f),
 			static_cast<double>(ship ? ship->getRotation() : 0.0f),
@@ -1619,7 +1634,7 @@ int StateGame::update(int dt)
 			static_cast<int>(turretArray.size()), static_cast<int>(mineArray.size()),
 			projectiles.enemyShotsFired(), static_cast<double>(fuel), score, comboStreak,
 			ship ? ship->dashCooldown() : 0, static_cast<int>(GameSettings::assist()),
-			Camera::getInstance().width(), run.sector, run.acquired,
+			Camera::getInstance().width(), run.sector, beam.heat, run.acquired,
 			static_cast<int>(PlayStats::radioOn()),
 			music ? 0 : Mix_Playing(0) + Mix_Playing(1) + Mix_Playing(2));
 
@@ -1649,7 +1664,25 @@ void StateGame::renderNavigation(float cameraX, float cameraY)
 	float sy = ship->y + ship->h/2 - cameraY;
 	if(ufo)
 		drawMarker(ufo->x + ufo->w/2 - cameraX, ufo->y + ufo->h/2 - cameraY, sx, sy, 0xFF5757, UFO_MARK);
-	if(run.sector && !(run.ready && earth))
+	if(run.sector == 3 && !run.ready && hypotf(run.targetX-cameraX-sx,run.targetY-cameraY-sy) > 380)
+	{
+		float a = atan2f(run.targetY-cameraY-sy,run.targetX-cameraX-sx);
+		float scale = Camera::getInstance().scale();
+		int px = static_cast<int>(sx*scale), py = static_cast<int>(sy*scale);
+		for(int j = 0; j < 3; ++j)
+		{
+			int r = 90+20*j;
+			int x = px+static_cast<int>(r*cosf(a)), y = py+static_cast<int>(r*sinf(a));
+			for(int side : {-1,1})
+				for(int k = -2; k <= 2; ++k)
+				{
+					int ox = x+static_cast<int>(k*cosf(a)), oy = y+static_cast<int>(k*sinf(a));
+					SDLBase::drawLine(ox,oy,ox-static_cast<int>(15*cosf(a+side*.65f)),
+					                  oy-static_cast<int>(15*sinf(a+side*.65f)),abs(k)==2 ? 0x231337 : 0xE7DAFF,1);
+				}
+		}
+	}
+	else if(run.sector && !(run.ready && earth))
 		drawMarker(run.targetX - cameraX, run.targetY - cameraY, sx, sy, run.ready ? 0xFFCD72 : 0x62F7DD,
 		           GATE_MARK, targetLabel.get(), gameTimeMs);
 	else if(earth && !gatePassed)
@@ -1741,6 +1774,11 @@ void StateGame::render()
 
 	projectiles.renderBullets(cameraX, cameraY);
 	renderModules(cameraX, cameraY);
+	if(run.sector && ship)
+	{
+		renderMission(cameraX, cameraY);
+		renderBeam(cameraX, cameraY);
+	}
 	effects.render(cameraX, cameraY);
 
 	if(ship)
@@ -1805,6 +1843,13 @@ void StateGame::render()
 				x += 26;
 			}
 	}
+	if(run.sector && ship)
+	{
+		SDLBase::drawRect(16,107,static_cast<int>(beamLabel->getWidth())+16,27,0x081326);
+		beamLabel->render();
+		SDLBase::drawRect(16,132,static_cast<int>((beamLabel->getWidth()+16)*beam.heat/TractorBeam::HEAT_LIMIT),3,
+		                  beam.overheated || beam.heat > 7500 ? 0xFF8160 : 0x63F5DE);
+	}
 	bool speaking = ship && !paused && run.panel == Expedition::FLIGHT && returnState == STATE && radio.visible();
 	float bottom = ship ? (ship->y + ship->h - cameraY) * Camera::getInstance().scale() : 0;
 	hud->render(!speaking && bottom < SCREEN_H - 70);
@@ -1815,6 +1860,7 @@ void StateGame::render()
 		hud->renderPause();
 		for(const auto &line : modules) line->render();
 		sectorTip->render();
+		if(run.sector) bonusLabel->render();
 		loadout->render();
 	}
 	else if(run.panel != Expedition::FLIGHT && returnState == STATE)

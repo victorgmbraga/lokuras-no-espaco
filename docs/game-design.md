@@ -4,25 +4,31 @@
 
 A nave mantém a velocidade ao girar, o que permite virar para o UFO enquanto se afasta. No voo assistido, a deriva perde força mais rápido e o motor corrige o desvio lateral ao acelerar. No livre, a nave conserva o movimento por mais tempo. A tecla `C` troca a assistência nos três modos.
 
-O impulso de `Shift` soma 115,2 px de deslocamento em 160 ms. A direção fica definida no toque e a recarga leva 2,2 s. A nave continua vulnerável. Nas rasantes, a velocidade tangencial precisa ultrapassar 260 px/s a uma distância de 88 a 175 px do centro de um planeta móvel. O limite de velocidade sobe em até 80 px/s e volta ao normal em 600 ms depois da passagem. A Terra só atrai a nave após o portal da Travessia ou com a carga completa no Sistema Solar.
+O impulso de `Shift` soma 115,2 px de deslocamento em 160 ms. A direção fica definida no toque e a recarga leva 2,2 s. Com o núcleo de fase, o impulso ativa um escudo breve. Nas rasantes, a velocidade tangencial precisa ultrapassar 260 px/s a uma distância de 88 a 175 px do centro de um planeta móvel. O limite de velocidade sobe em até 80 px/s e volta ao normal em 600 ms depois da passagem. A Terra só atrai a nave após o portal da Travessia ou após defender a Terra e derrotar o Regente.
 
 A câmera amplia a área visível de 1280 × 720 até 1440 × 810 conforme a velocidade e o espaço no mapa. Textos e indicadores continuam em resolução de tela. A nebulosa, as estrelas, a estação e os destroços se deslocam em planos distintos. Só os painéis que interceptam tiros aparecem como blocos. A opção `F` reduz os efeitos e desativa o tremor de tela. As partículas usam um gerador separado, com limite de 320 partículas simultâneas.
 
 ## Rádio, narrativa e trilha adaptativa
 
-O desaparecimento do farol da Terra conecta os seis setores. Cada um tem duas transmissões principais, programadas a partir de 4,2 e 24,5 segundos de voo. A partir dos 40 segundos, uma proposta aceita na rota desconhecida também pode gerar um comentário. A cena final retoma o sinal do rádio. A tela de rota aponta o próximo setor e a de resultado mostra até onde o piloto chegou.
+O desaparecimento do farol da Terra conecta os seis setores. Cada um tem duas transmissões principais, programadas a partir de 4,2 e 12,6 segundos de voo. A partir dos 21 segundos, uma proposta aceita na rota desconhecida também pode gerar um comentário. A cena final retoma o sinal do rádio. A tela de rota aponta o próximo setor e a de resultado mostra até onde o piloto chegou.
 
-Uma fala fica visível por 5,2 segundos. O intervalo normal entre inícios é de 14,5 segundos. As reações a manobras expiram após 3,5 segundos de espera e cada tipo aparece no máximo uma vez por tentativa. A derrota do Regente tem prioridade. A posição do painel acompanha a nave para deixar o voo visível. Durante a pausa ou uma escolha, o relógio das transmissões fica parado. As variações de texto usam bits da semente sem avançar o gerador de mapas.
+Uma fala fica visível por 5,2 segundos. O intervalo entre inícios é de 8,4 segundos na Jornada e 14,5 segundos em Pontos. As reações a manobras expiram após 3,5 segundos de espera e cada tipo aparece no máximo uma vez por tentativa. A derrota do Regente tem prioridade. A posição do painel acompanha a nave para deixar o voo visível. Durante a pausa ou uma escolha, o relógio das transmissões fica parado. As variações de texto usam bits da semente sem avançar o gerador de mapas.
 
 A música tem três camadas a 120 BPM. A base de 32 segundos segue tocando durante toda a partida. O arpejo e a percussão têm 16 segundos cada. A aproximação de um UFO, a reserva de combustível, a rota perigosa ou a perda de metade da vida trazem o arpejo. A percussão entra com o Regente, a investida do chefe, os disparos próximos, o drone armado, a tempestade sobre a nave ou a vida em 25% ou menos. A mixagem sustenta a intensidade por 1,8 segundo entre ameaças. Nas escolhas e na pausa, reduz o volume a 28% sem reiniciar a música.
 
-Os testes verificam mensagens, duração, pausa, preferência salva, separação de volume, liberação dos canais e a coleta única de cada baliza mesmo com a carga cheia no último setor. O teste web confirma os três canais em reprodução e a alternância do rádio. Para testar com pessoas, observe se o rádio desvia a atenção da pilotagem e se os avisos de perigo continuam audíveis com a trilha completa.
+Os testes verificam mensagens, duração, pausa, preferência salva, separação de volume, liberação dos canais e o bloqueio do pouso enquanto houver invasores ou o Regente estiver vivo. O teste web confirma os três canais em reprodução e a alternância do rádio e o acionamento do feixe. Para testar com pessoas, observe se o rádio desvia a atenção da pilotagem e se os avisos de perigo continuam audíveis com a trilha completa.
 
 ## Jornada e tecnologias
 
-O primeiro setor apresenta uma baliza visível. O piloto pode apontar para o UFO e atirar ou circular pelas balizas. No primeiro teste sem pulsos, seguir os objetivos atirando para a frente deixou o piloto sem uma única tecnologia por abate nas 15 partidas. Agora a baliza atinge o perseguidor mesmo fora da tela. Um abate abre três cartas, congela o voo e permite melhorar a nave sem perder tempo, combustível ou combo. Os [sete módulos e suas combinações](../README.md#tecnologias-alienígenas) valem nos três modos.
+A [abdução reversa](../README.md#abdução-reversa) oferece uma escolha entre defesa e ataque. O alcance é de 245 px e há 280 ms entre capturas comuns. Um UFO enfraquecido tem prioridade, seguido por drones, destroços e asteroides. Sem pedras o feixe aquece em 10 s. Com uma pedra a taxa triplica e com duas chega a cinco vezes a inicial. Ao soltar, a nave lança a carga e dissipa 40% do calor por segundo. Pedras, calor e aliados ficam no setor. Os núcleos de fase acompanham a nave até o fim da tentativa.
 
-O salto exige o equivalente a 110 s no Cemitério e 220 s nos demais setores. Um abate comum antecipa o salto em 2 s e o UFO, em 10 s. A baliza vale 3 s de carga e 50 pontos, em dobro no Cinturão a partir de 320 px/s. Também repara 5 de vida e protege por 1,25 s. Na rota perigosa, repara 3 e protege por 0,8 s. Cruzar o portal rende 250 pontos.
+As [seis missões](../README.md#missões-da-jornada) determinam o salto. A carga mede a potência do pulso. Cada etapa soma uma fração igual da carga, 50 pontos, 5 de vida e 1,25 s de proteção. Na rota perigosa o reparo cai para 3 e a proteção para 0,8 s. Um abate comum soma 2 mil unidades de carga e um UFO soma 10 mil, para um total de 110 mil no primeiro setor e 220 mil nos demais. O pulso tira 2 de vida do chefe, ou 4 no Sistema Solar. A carga cheia acrescenta 2 de dano. Completar o desafio opcional rende 300 pontos e até 15% do tanque uma única vez. Cruzar o portal rende 250 pontos.
+
+O Cinturão anuncia a brecha 3,4 s antes de a frente entrar. O piloto precisa estar a até 155 px da altura marcada quando ela passar pela nave. Na Nebulosa, o transmissor só aparece a até 380 px. A sintonia acumula 2,4 s no círculo mesmo se o piloto precisar sair para desviar. No Campo, os portais giram a 230 px dos poços. Na Colônia, cada terminal e o farol exigem 1,6 s de feixe a até 155 px. A estação lança um drone por terminal, respeitando o limite da rota.
+
+O Sistema Solar avisa cada chegada com 3,4 s de antecedência. A primeira aproximação dura até 14,5 s e as seguintes até 6,5 s. Três impactos na Terra encerram a tentativa. Mesmo que o piloto derrote o Regente cedo, precisa interceptar os cinco invasores. Se o chefe sobreviver, há pulsos extras de 4 de dano até a vitória. O pouso continua obrigatório.
+
+Um abate de UFO abre três cartas e congela o voo, inclusive calor, combustível e combo. Os [sete módulos e suas combinações](../README.md#tecnologias-alienígenas) valem nos três modos.
 
 A rota desconhecida sorteia os eventos sem repetição. O jogo mostra o custo antes de confirmar e impede trocas sem saldo ou que destruiriam a nave. Os efeitos terminam na saída do setor. A tecnologia adquirida no mercador continua até o fim da partida.
 
@@ -38,25 +44,25 @@ A rota desconhecida sorteia os eventos sem repetição. O jogo mostra o custo an
 
 A partir do segundo setor, o drone de ruptura ameaça uma área fixa após chegar perto e o atirador tenta manter distância enquanto orbita o alvo. O clone desvia a atenção dos dois, e o vórtice os desloca. Uma patrulha chega a cada 15 s na rota desconhecida. A rota segura limita a dois drones simultâneos e as demais, a quatro. O contrato Cerco dobra a frequência e antecipa a primeira patrulha para o setor 1.
 
-O Aríete exige uma esquiva lateral. A Colmeia cria alvos secundários que dão pontos e podem deixar suprimentos. O Regente exige a derrota do chefe para liberar o pouso. Seus nove disparos formam um anel com uma abertura voltada para o alvo. Com metade da vida, passa a invocar drones e acelera os ataques. As balizas continuam disponíveis até a derrota dele, mesmo com a carga completa.
+O Aríete exige uma esquiva lateral. A Colmeia cria alvos secundários que dão pontos e podem deixar suprimentos. O Regente exige a derrota do chefe para liberar o pouso. Seus nove disparos formam um anel com uma abertura voltada para o alvo. Com metade da vida, passa a invocar drones e acelera os ataques.
 
 ### Economia do hangar
 
-Uma partida concluída rende uma unidade de sucata, mais uma a cada 30 segundos de voo (até 6), uma por UFO abatido (até 8) e três pela vitória. Na Jornada, cada salto vale mais duas e chegar à Terra acrescenta outras cinco. O bônus de 50% do contrato é aplicado uma vez ao total, arredondado para baixo. Cada uma das 13 vitórias simuladas rendeu 33 de sucata, o suficiente para comprar as duas naves e uma tecnologia inicial. Os atributos têm contrapartidas e a dificuldade padrão continua acessível desde o início.
+Uma partida concluída rende uma unidade de sucata, mais uma a cada 30 segundos de voo (até 6), uma por UFO abatido (até 8) e três pela vitória. Na Jornada, cada salto vale mais duas e chegar à Terra acrescenta outras cinco. O bônus de 50% do contrato é aplicado uma vez ao total, arredondado para baixo. As vitórias simuladas renderam 27 ou 28 unidades de sucata sem contrato, o suficiente para comprar as duas naves. Os atributos têm contrapartidas e a dificuldade padrão continua acessível desde o início.
 
 Os sinais equipados substituem uma única carta da rota desconhecida por uma destas propostas. O relé orbital custa 15 de vida por 50% de carga e as docas de resgate cobram 20% do tanque para reparar até 35 de vida. A semente determina a posição da carta. O desafio diário ignora sinais, tecnologias de largada, contratos e atributos das naves.
 
 ### Simulação da Jornada no Normal
 
-O piloto usa a Hyperion sem equipamentos extras e as sementes de 1 a 5, mantém a mesma rota nos cinco saltos, aceita os eventos quando pode pagar e escolhe sempre a primeira carta. Corrige a direção a cada 16 ms mirando na baliza, no portal ou na Terra. Procura combustível abaixo de 22%, mantém o disparo e usa impulso em linha reta. Conhece a posição exata dos objetivos e ignora ameaças, inclusive na névoa.
+O piloto usa a Hyperion sem equipamentos extras e as sementes de 1 a 5, mantém a mesma rota nos cinco saltos, aceita os eventos quando pode pagar e escolhe sempre a primeira carta. Corrige a direção a cada 16 ms, reduz a aceleração perto de brechas, sinais e terminais e aciona o feixe perto de peças, terminais, farol e invasores. Procura combustível abaixo de 22%, mantém o disparo e usa impulso em linha reta. Conhece a posição exata dos objetivos e ignora ameaças, inclusive na névoa.
 
 | Rota | Chegadas à Terra | Mediana de voo nas vitórias | UFOs abatidos nas vitórias |
 | --- | ---: | ---: | ---: |
-| Segura | 5/5 | 8 min 07 s | 14 |
-| Desconhecida | 5/5 | 7 min 38 s | 12–13 |
-| Perigosa | 3/5 | 7 min 37 s | 12–14 |
+| Segura | 5/5 | 1 min 52 s | 5–6 |
+| Desconhecida | 5/5 | 1 min 52 s | 5–6 |
+| Perigosa | 4/5 | 1 min 53 s | 5–6 |
 
-Essas 15 tentativas verificam o percurso. O tempo exclui a leitura das cartas. A duração de uma partida humana e a dificuldade ainda precisam de testes com jogadores. Vale observar quando entendem que a baliza ataca, o que os leva a mudar de rota e se as últimas melhorias ainda mudam a forma de pilotar.
+Essas 15 tentativas verificam o percurso. O tempo exclui a leitura das cartas. A duração de uma partida humana e a dificuldade ainda precisam de testes com jogadores. Vale observar se o jogador entende quando soltar as pedras, como encontrar os transmissores e por que o pouso continua bloqueado após derrubar o Regente.
 
 ## Travessia e Pontos
 

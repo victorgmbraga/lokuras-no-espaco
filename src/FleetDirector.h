@@ -53,7 +53,7 @@ class FleetDirector
 		                  const std::function<void(float, float)> &onBlast);
 
 		bool hitDrone(float x, float y, FlightEffects &effects,
-		              const std::function<void(bool gunner, float dx, float dy)> &onKill);
+		              const std::function<void(bool gunner, float dx, float dy)> &onKill, int damage = 1);
 
 		void pullDrones(float targetX, float targetY, float range, float step);
 		bool hasArmedDroneNear(float sx, float sy, float radius) const;

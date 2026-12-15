@@ -282,6 +282,98 @@ static void testArcade()
 	loss.unload();
 }
 
+static void testBeam(Uint8 *keys)
+{
+	using E = Expedition;
+	GameSettings::gameMode() = MODE_JOURNEY;
+	GameSettings::seed() = 42;
+	StateGame g;
+	g.load();
+	StateGameTestProbe p(g);
+	auto &beam = p.beam();
+	float x = p.ship()->x+47, y = p.ship()->y+50;
+	assert(p.asteroids().size() >= 4);
+	for(auto &a : p.asteroids()) { a->x = x+90; a->y = y; }
+	size_t count = p.asteroids().size();
+	keys[SDLK_e] = 1;
+	g.update(16);
+	assert(beam.active && beam.rocks == 1 && p.asteroids().size() == count-1);
+	p.updateBeam(300);
+	assert(beam.rocks == 2);
+	p.updatePanel();
+	snapshot(g,"feixe");
+	int heat = beam.heat;
+	press(g,SDLK_ESCAPE);
+	g.update(500);
+	assert(beam.heat == heat);
+	snapshot(g,"pausa-missao");
+	press(g,SDLK_ESCAPE);
+	p.ship()->setShield(0);
+	p.projectiles().allBullets().push_back({x,y,0,0,400,8,0,true});
+	p.checkCollision(0);
+	assert(p.ship()->hp == 100 && beam.rocks == 1 && p.projectiles().empty());
+	keys[SDLK_e] = 0;
+	p.updateBeam(16);
+	assert(!beam.rocks && p.projectiles().allBullets().size() == 1);
+	auto &rock = p.projectiles().allBullets().front();
+	assert(!rock.enemy && rock.damage == 4 && rock.vy < 0);
+	p.ufo()->x = rock.x-40;
+	p.ufo()->y = rock.y-24;
+	p.updateBullets(16);
+	assert(p.ufo()->hp == p.ufo()->maxHp-4);
+
+	keys[SDLK_e] = 1;
+	p.updateBeam(300);
+	p.updateBeam(300);
+	assert(beam.rocks == 2);
+	p.updateBeam(2000);
+	assert(beam.overheated && !beam.active && !beam.rocks);
+	keys[SDLK_e] = 0;
+	p.updateBeam(2500);
+	assert(!beam.overheated && !beam.heat);
+
+	p.launchDrone(x+100,y,true);
+	auto &im = InputManager::getInstance();
+	im.injectMouseDown(3,true);
+	p.updateBeam(16);
+	im.injectMouseDown(3,false);
+	assert(p.fleet().allDrones().empty() && beam.ally == 12000);
+	p.updateBeam(16);
+	assert(!p.projectiles().empty() && !p.projectiles().allBullets().back().enemy);
+	p.updateBeam(12000);
+	assert(!beam.ally);
+	p.fuel() = 60;
+	size_t previousScrap = beam.scrap.size();
+	p.addKillScore(10,x,y);
+	im.injectJoyDown(2,true);
+	p.updateBeam(16);
+	im.injectJoyDown(2,false);
+	assert(p.fuel() == 72 && beam.scrap.size() == previousScrap);
+	p.ufo()->hp = p.ufo()->maxHp/4;
+	keys[SDLK_e] = 1;
+	g.update(16);
+	assert(!p.ufo() && p.run().phaseCores == 1 && p.run().panel == E::TECHNOLOGY);
+	keys[SDLK_e] = 0;
+	p.powerUps().clear();
+	press(g,SDLK_1);
+	press(g,SDLK_LSHIFT);
+	assert(p.ship()->getShieldTime() == 550);
+	p.travel(E::SAFE);
+	assert(!beam.active && !beam.heat && beam.scrap.empty() && p.run().phaseCores == 1);
+	while(!p.earth()) p.travel(E::SAFE);
+	p.killUfo();
+	press(g,SDLK_1);
+	assert(!p.run().ready);
+	for(int i = 0; i < 3; ++i)
+	{
+		p.ship()->x = 0; p.ship()->y = 0;
+		p.run().mission.timer = 15000;
+		g.update(16);
+	}
+	assert(p.returnStack() == LOSE && PlayStats::lastResult().find("Defesa da Terra") == 0);
+	g.unload();
+}
+
 static void testJourney()
 {
 	using E = Expedition;
@@ -298,7 +390,7 @@ static void testJourney()
 	p.ship()->x = p.run().targetX - p.ship()->w/2;
 	p.ship()->y = p.run().targetY - p.ship()->h/2;
 	g.update(16);
-	assert(p.run().charge == 3016 && p.ship()->hp == 70 && p.ufo()->hp == p.ufo()->maxHp-2);
+	assert(p.run().mission.steps == 1 && !p.run().mission.bonus && p.run().percent() == 20 && p.ship()->hp == 70 && p.ufo()->hp == p.ufo()->maxHp-2);
 	p.killUfo();
 	assert(p.run().panel == E::TECHNOLOGY);
 	auto offer = p.run().offer;
@@ -312,9 +404,54 @@ static void testJourney()
 	p.gameTimeMs() = 190000;
 	for(int i = 1; i < 6; ++i)
 	{
-		p.run().charge = p.run().required() - 1;
-		g.update(16);
+		auto &m = p.run().mission;
+		int originalCharge = p.run().charge;
+		p.run().charge = p.run().required();
+		p.updateJourney(0);
+		assert(!p.run().ready);
+		p.run().charge = originalCharge;
+		if(i == 2)
+		{
+			p.ship()->y = p.worldHeight()-120;
+			m.timer = 6099;
+			p.updateJourney(16);
+			assert(!m.steps && m.misses == 1 && !m.bonus);
+		}
+		if(i == 5)
+		{
+			p.ship()->x = p.run().targetX-47;
+			p.ship()->y = p.run().targetY-50;
+			p.updateJourney(100);
+			assert(!m.steps && !m.timer);
+			InputManager::getInstance().injectKeyDown(SDLK_e,true);
+			p.updateBeam(16);
+			InputManager::getInstance().injectKeyDown(SDLK_e,false);
+			assert(p.beam().active);
+		}
+		for(int j = m.steps; j < m.goal(i); ++j)
+		{
+			p.ship()->x = p.run().targetX-47;
+			p.ship()->y = p.run().targetY-50;
+			if(i == 2) m.timer = 6099;
+			if(i == 5 && !j)
+			{
+				p.ship()->x -= 120;
+				Camera::getInstance().bind(p.ship());
+				p.updatePanel();
+				snapshot(g,"estacao");
+			}
+			p.updateJourney(16);
+			if(i == 3 || i == 5)
+			{
+				assert(m.steps == j && m.timer == 16);
+				for(int tick = 0; tick < 200 && m.steps == j; ++tick) p.updateJourney(16);
+			}
+			assert(m.steps == j+1);
+			if(p.run().panel == E::TECHNOLOGY) press(g,SDLK_1);
+		}
 		assert(p.run().ready && !p.earth() && p.run().panel == E::FLIGHT);
+		assert(p.run().charge >= p.run().required());
+		p.ship()->hp = i == 1 ? 70 : 90;
 		p.ship()->x = p.run().targetX - p.ship()->w/2;
 		p.ship()->y = p.run().targetY - p.ship()->h/2;
 		g.update(16);
@@ -324,7 +461,7 @@ static void testJourney()
 		if(i == 1) snapshot(g, "rotas");
 		press(g, i == 1 ? SDLK_1 : i == 2 ? SDLK_2 : SDLK_3);
 		assert(p.run().sector == i+1 && !p.run().ready && !p.run().charge);
-		assert(p.run().level[offer[1]] == 1 && p.score() == score && p.gameTimeMs() == time);
+		assert(p.run().level[offer[1]] >= 1 && p.score() == score && p.gameTimeMs() == time);
 		assert(p.ship()->hp == 90 && p.ship()->getShieldTime() == 4000);
 		assert(p.projectiles().empty() && p.mines().empty() && !p.chainTimer());
 		if(i == 1)
@@ -366,15 +503,35 @@ static void testJourney()
 	assert(p.returnState() == STATE);
 	p.run().charge = p.run().required();
 	assert(p.fleet().currentAttack().kind == FleetDirector::REGENT && g.update(16) == STATE && !p.run().ready);
-	p.ufo()->hp = 4;
-	p.run().targetX = p.ship()->x + p.ship()->w/2;
-	p.run().targetY = p.ship()->y + p.ship()->h/2;
-	g.update(16);
-	g.update(16);
-	assert(p.ufo() && p.ufo()->hp == 2 && !p.run().ready);
-	p.run().targetX = p.ship()->x + p.ship()->w/2;
-	p.run().targetY = p.ship()->y + p.ship()->h/2;
-	g.update(16);
+	p.run().charge = 0;
+	p.ufo()->maxHp = p.ufo()->hp = 26;
+	int before = p.score();
+	p.fuel() = 50;
+	for(int n = 0; n < 5; ++n)
+	{
+		p.ship()->x = p.run().targetX-47;
+		p.ship()->y = p.run().targetY-50;
+		p.run().mission.timer = 0;
+		if(!n)
+		{
+			p.ship()->x += 170;
+			Camera::getInstance().bind(p.ship());
+			p.updatePanel();
+			snapshot(g,"invasor");
+			p.ship()->x -= 170;
+		}
+		p.updateJourney(16);
+		assert(p.run().mission.steps == n+1 && !p.run().ready);
+	}
+	assert(p.ufo() && p.ufo()->hp == 4);
+	assert(p.fuel() == 65 && p.score() == before+5*50+300);
+	p.updateJourney(16);
+	assert(p.fuel() == 65 && p.score() == before+5*50+300);
+	p.ship()->x = p.run().targetX-47;
+	p.ship()->y = p.run().targetY-50;
+	p.updateJourney(16);
+	p.ship()->x = p.earth()->x;
+	p.ship()->y = p.earth()->y;
 	assert(!p.ufo() && !p.ufoRespawnTimer() && p.run().panel == E::TECHNOLOGY && p.run().ready);
 	press(g, SDLK_1);
 	assert(g.update(16) == STATE_WINLOSE && p.returnStack() == WIN);
@@ -818,6 +975,7 @@ int main()
 	testBorders(keys);
 	testRace();
 	testArcade();
+	testBeam(keys);
 	testJourney();
 	testModules();
 	testFleet();
@@ -826,5 +984,5 @@ int main()
 	testHangar();
 	testSafetyRegressions();
 	SDLBase::unloadSDL();
-	puts("OK: radio, trilha, volume, frota, chefes, hangar, sucata, diario, jornada, setores, rotas, eventos, tecnologias, voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas, recordes e regressoes.");
+	puts("OK: feixe, missoes, radio, trilha, volume, frota, chefes, hangar, sucata, diario, jornada, setores, rotas, eventos, tecnologias, voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas, recordes e regressoes.");
 }

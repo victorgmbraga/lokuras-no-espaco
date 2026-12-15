@@ -104,7 +104,6 @@ void StateGame::travel(E::Route route)
 	comboMult = 1;
 	boomActive = false;
 	powerUpCooldown = route == E::DANGER ? 3500 : route == E::SAFE ? 23000 : 12000;
-	targetLabel->setText("BALIZA");
 	if(run.panel == E::ENCOUNTER) openChoice();
 	else floaters.toast(E::briefing(run.sector));
 	updatePanel();
@@ -161,13 +160,20 @@ void StateGame::updateJourney(int dt)
 		}
 		if(run.stormX && run.stormClock >= 1800 && run.stormClock < 2400 &&
 		   fabsf(x-run.stormX) < 115)
+		{
+			if(!run.ready) run.mission.bonus = false;
 			hazard(9,"Tempestade elétrica");
+		}
 	}
 	if(run.sector == 4)
 		for(auto &well : wells)
 		{
 			ship->attract(well, 380, .00081f, dt);
-			if(hypotf(x-well.x,y-well.y) < 66) hazard(8,"Poço de gravidade");
+			if(hypotf(x-well.x,y-well.y) < 66)
+			{
+				if(!run.ready) run.mission.bonus = false;
+				hazard(8,"Poço de gravidade");
+			}
 		}
 	if(ship->hp <= 0) return;
 	bool inside = hypotf(x-run.targetX, y-run.targetY) <= 85;
@@ -181,42 +187,7 @@ void StateGame::updateJourney(int dt)
 		}
 		return;
 	}
-	run.charge += dt;
-	if(inside)
-	{
-		bool fast = run.sector == 2 && hypotf(ship->getVelX(),ship->getVelY()) >= .32f;
-		run.charge += fast ? 6000 : 3000;
-		score += fast ? 100 : 50;
-		int repair = run.route == E::DANGER ? 3 : 5;
-		int protection = run.route == E::DANGER ? 800 : 1250;
-		ship->hp = (std::min)(100, ship->hp + repair);
-		ship->setShield((std::max)(ship->getShieldTime(), protection));
-		if(ufo)
-		{
-			run.originX = run.targetX;
-			run.originY = run.targetY;
-			run.impactX = ufo->x + ufo->w/2;
-			run.impactY = ufo->y + ufo->h/2;
-			run.pulseMs = 340;
-			ufo->hp -= 2;
-			if(ufo->hp <= 0) killUfo();
-			else floaters.add("-2",run.impactX,run.impactY,{95,245,233,255},false,800);
-		}
-		effects.burst(run.targetX,run.targetY,30,0x57F5CA);
-		sfxPickup->play(0);
-		floaters.add(fast ? "RÁPIDA +100" : "+50",x,y,{104,255,219,255},false,900);
-		if(run.charge < run.required() || (earth && ufo)) newBeacon();
-	}
-	if(run.charge >= run.required() && !(earth && ufo))
-	{
-		run.ready = gatePassed = true;
-		if(!earth)
-		{
-			newBeacon();
-			targetLabel->setText("SALTO");
-		}
-		floaters.toast(earth ? "Aproximação liberada! Pouse na Terra." : "Salto pronto! Cruze o portal dourado.");
-	}
+	updateMission(dt,x,y);
 }
 
 int StateGame::collisionCost(int damage)
@@ -233,6 +204,8 @@ int StateGame::collisionCost(int damage)
 void StateGame::dashModules(float x, float y)
 {
 	dashSound->play(0);
+	if(run.phaseCores)
+		ship->setShield((std::max)(ship->getShieldTime(),300+250*run.phaseCores));
 	if(run.level[E::CLONE]) radio.react(FlightRadio::CLONE);
 	else if(run.level[E::WARP]) radio.react(FlightRadio::WARP);
 	int warp = run.level[E::WARP];
@@ -293,10 +266,15 @@ void StateGame::updatePanel()
 	hud->update(gameTimeMs, destroyedCount, score, comboMult, comboStreak, comboTimer, gatePassed);
 	if(run.sector)
 	{
-		const char *objective = E::sectorName(run.sector);
-		if(earth && ufo) objective = "Derrote o Regente";
-		if(run.ready) objective = earth ? "Pouse na Terra" : "Cruze o portal";
-		hud->setSector(run.sector, run.percent(), objective);
+		updateBeamPanel();
+		hud->setSector(run.sector, run.percent(), missionStatus());
+		static const char *labels[] = {"", "PEÇA", "BRECHA", "SINAL", "ÓRBITA", "E • PORTA", "INVASOR"};
+		std::string label = labels[run.sector];
+		if(run.ready) label = "SALTO";
+		else if(run.sector == 5 && run.mission.steps == 3) label = "E • FAROL";
+		else if(earth && run.mission.steps >= run.mission.goal(run.sector)) label = "PULSO";
+		else if(earth && run.mission.timer < 0) label = "EM "+to_string((999-run.mission.timer)/1000)+"s";
+		targetLabel->setText(label);
 	}
 }
 
@@ -307,7 +285,12 @@ void StateGame::updatePause()
 		string route = run.event != E::NONE ? E::eventName(run.event) : E::routeName(run.route);
 		centered(*loadout, string(Hangar::shipName(run.hull)) + "    /    " +
 		         Hangar::contractName(run.contract) + "    /    " + route, 348);
-		centered(*sectorTip, E::briefing(run.sector), 490);
+		centered(*sectorTip, E::briefing(run.sector), 480);
+		static const char *goals[] = {"", "Use o feixe em todas as peças", "Passe por todas as brechas sem errar",
+			"Evite todas as descargas", "Evite os dois núcleos", "Capture um drone na estação", "Proteja a Terra sem impactos"};
+		string status = run.mission.steps >= run.mission.goal(run.sector) ? (run.mission.bonus ? "Recebido" : "Perdido") :
+		                run.mission.bonus ? "Ativo" : run.sector == 5 ? "Pendente" : "Perdido";
+		centered(*bonusLabel, status+"   /   "+goals[run.sector]+"   /   +300 pontos e +15% de combustível",506);
 	}
 	string rows[2];
 	int count = 0;
@@ -321,6 +304,8 @@ void StateGame::updatePause()
 		row += string(E::techName(i)) + " " + to_string(run.level[i]);
 	}
 	if(!count) rows[0] = "Derrube um UFO para escolher uma tecnologia";
+	if(run.sector && rows[1].empty())
+		rows[1] = "E   /   Rocha protege ou voa ao soltar   •   Drone vira aliado   •   Destroços dão combustível";
 	centered(*modules[0], rows[0], 426);
 	centered(*modules[1], rows[1], 456);
 }

@@ -17,6 +17,9 @@ struct StateGameTestProbe
 	TileMap *tileMap() { return g.tileMap.get(); }
 	HUD *hud() { return g.hud.get(); }
 	Expedition &run() { return g.run; }
+	StateGame::TractorBeam &beam() { return g.beam; }
+	void updateBeam(int dt) { g.updateBeam(dt); }
+	void updateJourney(int dt) { g.updateJourney(dt); }
 	ChoicePanel &choices() { return g.choices; }
 	FlightEffects &effects() { return g.effects; }
 	FlightRadio &radio() { return g.radio; }

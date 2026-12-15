@@ -14,7 +14,7 @@ class ProjectileSystem
 			float x, y;
 			float vx, vy;
 			int life;    // ms restantes
-			int damage;  // dano ao jogador (so para tiros inimigos)
+			int damage;  // dano por impacto
 			int grace;   // ms em que o tile solido da origem nao "engole" o tiro
 			bool enemy;
 		};

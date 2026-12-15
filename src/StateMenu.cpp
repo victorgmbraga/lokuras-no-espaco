@@ -95,7 +95,7 @@ void StateMenu::refreshTexts()
 	if(mode == MODE_JOURNEY)
 	{
 		modeDescText->setText("O farol da Terra sumiu. Siga o sinal pelos seis setores.");
-		hintText->setText("Passe pelas balizas e derrube UFOs para roubar tecnologia.");
+		hintText->setText("Segure E para capturar. Solte para lançar asteroides.");
 	}
 	else if(mode == MODE_PTS)
 	{
@@ -108,7 +108,7 @@ void StateMenu::refreshTexts()
 		hintText->setText("Ouro em até 5,50 s sem dano. Prata em até 9 s ou sem dano.");
 	}
 	if(mode == MODE_JOURNEY)
-		diffDesc->setText("O risco varia por setor. Pressione Esc para ver seus módulos.");
+		diffDesc->setText("Esc mostra a missão extra e os módulos da nave.");
 	else if(diff == DIF_FACIL)
 		diffDesc->setText("UFO lento, 2 torres, tiros fracos e mais combustível.");
 	else if(diff == DIF_DIFICIL)

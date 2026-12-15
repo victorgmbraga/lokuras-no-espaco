@@ -96,7 +96,11 @@ static void journey(int seed, int route, Uint8 *keys)
 		float error = remainderf(atan2f(-dx, -dy)*180/PI - p.ship()->getRotation(), 360);
 		keys[SDLK_a] = error > ROTATION_SPEED * STEP_MS/2;
 		keys[SDLK_d] = error < -ROTATION_SPEED * STEP_MS/2;
-		keys[SDLK_w] = fabsf(error) < 50;
+		float distance = hypotf(dx,dy);
+		int sector = p.run().sector;
+		bool dwell = !p.run().ready && (sector == 2 || sector == 3 || sector == 5);
+		keys[SDLK_w] = fabsf(error) < 50 && (!dwell || distance > 75);
+		keys[SDLK_e] = !p.run().ready && distance < 240 && (sector == 1 || sector == 5 || sector == 6);
 		keys[SDLK_SPACE] = 1;
 		im.injectKeyDown(SDLK_LSHIFT, fabsf(error) < 7 && hypotf(dx, dy) > 350 && !p.ship()->dashCooldown());
 		int key = SDLK_1 + (p.run().panel == Expedition::ROUTE ? route : 0);

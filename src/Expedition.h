@@ -39,6 +39,19 @@ struct Expedition
 	int echoMs = 0, retreatMs = 0, pulseMs = 0;
 	float originX = 0, originY = 0, impactX = 0, impactY = 0;
 	bool passenger = false;
+	int phaseCores = 0; // Tecnologia roubada, persiste entre setores.
+
+	struct Mission
+	{
+		int steps = 0, timer = 0, misses = 0;
+		bool bonus = true;
+		float startX = 0, startY = 0;
+		int goal(int sector) const
+		{
+			static const int goals[] = {0,5,4,3,6,4,5};
+			return goals[sector];
+		}
+	} mission;
 
 	void begin(unsigned mapSeed);
 	void draft();

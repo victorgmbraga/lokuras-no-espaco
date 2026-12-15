@@ -50,7 +50,7 @@ void FlightRadio::say(Voice who, const char *line)
 	speaker->setColor(ink);
 	message->setText(line);
 	remaining = DURATION;
-	cooldown = 14500;
+	cooldown = sector ? 8400 : 14500;
 	chime->play(0);
 }
 
@@ -87,7 +87,7 @@ void FlightRadio::update(int dt, Expedition::Event event)
 		{{BIA,"Três minutos. Prometo não perguntar se já chegamos."},
 		 {BIA,"Detectei vida inteligente nas proximidades. Finalmente."}},
 		{{BIA,"Achei o sinal da Terra. Está vindo daquele UFO."},
-		 {LIA,"Essas balizas são nossas. Quem levou o farol de casa?"}},
+		 {LIA,"Essas peças são nossas. Quem levou o farol de casa?"}},
 		{{NILO,"O farol está em movimento. Acabou de ultrapassar a gente."},
 		 {BIA,"Pedi passagem. O Aríete entendeu como um desafio."}},
 		{{IRIS,"Aqui é a Terra. Se ouvirem minha voz duas vezes, não sigam a segunda."},
@@ -95,18 +95,18 @@ void FlightRadio::update(int dt, Expedition::Event event)
 		{{LIA,"Separei as duas vozes. A verdadeira tem o barulho do mar."},
 		 {BIA,"Ouvi uma gaivota. Nunca fiquei tão feliz com um grito."}},
 		{{NILO,"O Regente roubou o farol. Está guiando a frota até a Terra."},
-		 {LIA,"Liguem as balizas ao casco dele. Vamos devolver o favor."}},
-		{{IRIS,"Vejo sua nave daqui. Derrube o Regente e acendo a pista."},
+		 {LIA,"Achei o farol no centro da estação. Nilo, liga o feixe!"}},
+		{{IRIS,"Vejo sua nave daqui. Não deixe os invasores passarem!"},
 		 {BIA,"O mar voltou ao rádio. Desta vez, tem gente aplaudindo."}}
 	};
-	if(chapter < 2 && elapsed >= (chapter ? 24500 : 4200))
+	if(chapter < 2 && elapsed >= (chapter ? (sector ? 12600 : 24500) : 4200))
 	{
 		int s = (sector >= 0 && sector <= Expedition::LAST) ? sector : 0;
 		const Line &line = story[s][chapter++];
 		say(line.who,line.text);
 		return;
 	}
-	if(chapter == 2 && elapsed >= 40000 && event >= 0 && event < Expedition::NONE)
+	if(chapter == 2 && elapsed >= 21000 && event >= 0 && event < Expedition::NONE)
 	{
 		++chapter;
 		static const char *replies[] = {

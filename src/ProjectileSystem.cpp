@@ -57,7 +57,7 @@ void ProjectileSystem::addEnemyShot(float fromX, float fromY, float targetX, flo
 
 bool ProjectileSystem::hitTest(const Bullet &bullet, const GameObject &object)
 {
-	const float raio = 4.0f;
+	const float raio = !bullet.enemy && bullet.damage > 1 ? 15.0f : 4.0f;
 	return bullet.x + raio >= object.x &&
 	       bullet.x - raio <= object.x + object.w &&
 	       bullet.y + raio >= object.y &&
@@ -170,7 +170,14 @@ void ProjectileSystem::renderBullets(float cameraX, float cameraY) const
 
 		if(!GameSettings::reduceFlash())
 			SpaceArt::glow(bx, by, b.enemy ? SpaceArt::AMBER : SpaceArt::CYAN);
-		if(b.enemy)
+		if(!b.enemy && b.damage > 1)
+		{
+			SDLBase::drawLine(tx,ty,bx,by,0xFFCA76,1);
+			SDLBase::drawCircle(bx,by,15,0xFFCA76);
+			SDLBase::drawRect(bx-9,by-9,18,18,0x976E58);
+			SDLBase::drawRect(bx-7,by-7,9,6,0xEBCFA4);
+		}
+		else if(b.enemy)
 		{
 			SDLBase::drawLine(tx, ty, bx, by, 0xC84A12, 1);
 			SDLBase::drawRect(bx - 3, by - 3, 6, 6, 0xFF8A3D);

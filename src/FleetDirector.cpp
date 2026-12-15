@@ -187,13 +187,14 @@ void FleetDirector::updateDrones(int dt, float sx, float sy, bool decoy, float e
 }
 
 bool FleetDirector::hitDrone(float x, float y, FlightEffects &effects,
-                             const std::function<void(bool gunner, float dx, float dy)> &onKill)
+                             const std::function<void(bool gunner, float dx, float dy)> &onKill, int damage)
 {
 	for(auto it = drones.begin(); it != drones.end(); ++it)
 	{
 		if(hypotf(it->x - x, it->y - y) > 24) continue;
 		effects.burst(it->x, it->y, 12, 0xFFBD61);
-		if(--it->hp == 0)
+		it->hp -= damage;
+		if(it->hp <= 0)
 		{
 			bool gunner = it->gunner;
 			float dx = it->x, dy = it->y;

@@ -16,12 +16,12 @@ const char *Expedition::sectorName(int n)
 
 const char *Expedition::briefing(int n)
 {
-	static const char *tips[] = {"", "Balizas carregam o salto e atingem o UFO. Derrube-o para ganhar tecnologia.",
-		"Desvie da linha do Aríete. Balizas valem o dobro a 320 px/s.",
-		"A Colmeia solta drones. Saia da faixa violeta antes da descarga.",
-		"Evite o centro dos poços de gravidade. Use o impulso para escapar.",
-		"A patrulha atira desde o primeiro contato. Use os painéis como cobertura.",
-		"Derrube o Regente com balizas ou tiros e complete a carga para pousar."};
+	static const char *tips[] = {"", "Recupere 5 peças. Segure E perto delas ou passe por cima.",
+		"Avalanche! Atravesse 4 ondas pela abertura verde.",
+		"Localize 3 sinais na névoa. Fique no círculo para sintonizar.",
+		"Siga os portais em órbita. Evite o núcleo dos dois poços.",
+		"Segure E nos 3 terminais e extraia o farol no centro.",
+		"Intercepte 5 invasores com a nave ou o feixe e derrube o Regente."};
 	return (n >= 0 && n <= LAST) ? tips[n] : "";
 }
 
@@ -81,6 +81,8 @@ void Expedition::next(Route choice)
 		? events[sector - 2] : NONE;
 	elapsed = charge = echoMs = pulseMs = retreatMs = stormClock = 0;
 	ready = passenger = false;
+	mission = Mission();
+	mission.bonus = sector != 5;
 	// Um trajeto pode ser reproduzido mesmo que o combate anterior tenha mudado.
 	seed = seed * 1664525u + 1013904223u + 7919u * choice;
 	navigation.seed(seed ^ 0x517ca35u);
@@ -156,6 +158,8 @@ void ChoicePanel::open(const Expedition &r, int hp, int fuel)
 		title = "Tecnologia alienígena";
 		sub = r.offer[2] < E::TECH_COUNT ? "Instale um módulo até o fim da partida. Escolher de novo aumenta o nível." :
 		      "Módulos no nível máximo dão lugar a suprimentos de uso imediato.";
+		if(r.phaseCores)
+			sub = "Núcleo de fase "+to_string(r.phaseCores)+"   /   Impulso dá "+to_string(300+250*r.phaseCores)+" ms de escudo. Escolha um módulo.";
 		static const char *effect[] = {"Atrai os cristais ao redor.", "O impulso começa com um salto.",
 			"Deixa uma cópia ao usar impulso.", "Colisões causam menos dano.",
 			"O impulso cria um vórtice.", "Abates devolvem combustível.",

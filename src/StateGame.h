@@ -113,6 +113,27 @@ class StateGame: public State
 		void createSector(int health);
 		void clearSector();
 		void newBeacon();
+		void nextObjective();
+		void updateMission(int dt, float x, float y);
+		void renderMission(float cameraX, float cameraY);
+		std::string missionStatus() const;
+		void missionPulse(int damage);
+
+		struct TractorBeam
+		{
+			static constexpr int RANGE = 245, HEAT_LIMIT = 10000;
+			struct Scrap { float x, y; int life; };
+			std::vector<Scrap> scrap;
+			int heat = 0, rocks = 0, cooldown = 0, ally = 0, shot = 0;
+			bool active = false, overheated = false;
+			float linkX = 0, linkY = 0;
+			int linkMs = 0;
+			void link(float x, float y) { linkX = x; linkY = y; linkMs = 240; }
+		} beam;
+		void updateBeam(int dt);
+		void renderBeam(float cameraX, float cameraY);
+		void updateBeamPanel();
+		std::unique_ptr<Text> beamLabel, bonusLabel;
 		void openChoice();
 		void choose(int slot);
 		void travel(Expedition::Route route);

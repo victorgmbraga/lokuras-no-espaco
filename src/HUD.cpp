@@ -34,6 +34,8 @@ HUD::HUD()
 	bossWave = 1;
 
 	commandsText.reset(new Text(UI_FONT,
+		GameSettings::gameMode() == MODE_JOURNEY ?
+		"W  Acelerar     S  Frear     A / D  Girar     SHIFT  Impulso     ESPAÇO  Atirar     E / Mouse direito  Capturar e soltar" :
 		"W  Acelerar       S  Frear e dar ré       A / D  Girar       SHIFT  Impulso       ESPAÇO / Mouse 1  Atirar",
 		15, 0, {228, 243, 255, 255}));
 	commandsText3.reset(new Text(UI_FONT,

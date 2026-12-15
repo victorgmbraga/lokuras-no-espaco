@@ -15,18 +15,33 @@ Você começa pilotando a **Hyperion**, perdida no espaço e caçada por aliení
 
 ### Jornada de volta à Terra (`6`, modo inicial)
 
-O farol da Terra sumiu. Bia, a IA de bordo, detectou o sinal em um UFO. Siga o indicador verde e cruze as **balizas**. Cada uma repara a nave, dá um escudo breve e dispara um pulso que tira 2 de vida do UFO. O salto carrega com o tempo, as balizas e os abates. A 100%, cruze o portal dourado. No último setor, derrote o Regente e pouse na Terra.
+O farol da Terra sumiu. Bia, a IA de bordo, detectou o sinal em um UFO. Siga o indicador do setor e complete a missão para abrir o portal dourado. Cada etapa recupera um pouco de vida, ativa um escudo breve e dispara um pulso contra o chefe. Abates também carregam o pulso. Com 100% de carga, ele causa mais dano.
 
-| Setor | O que muda |
-| --- | --- |
-| 1 · Cemitério orbital | Aprenda a manobrar entre os destroços e use as balizas contra o primeiro UFO. |
-| 2 · Cinturão de asteroides | Os asteroides aceleram. A partir de 320 px/s, a baliza dá o dobro de carga e pontos. |
-| 3 · Nebulosa elétrica | A névoa reduz a visão. Saia da faixa violeta antes da descarga. |
-| 4 · Campo gravitacional | Dois poços puxam a nave. Guarde o impulso para escapar do centro. |
-| 5 · Colônia alienígena | Há mais torres e o UFO já começa atirando. |
-| 6 · Sistema Solar | Derrube o Regente, complete a carga de aproximação e desvie da Lua. |
+### Abdução reversa
 
-A cada salto, escolha a próxima rota. A **segura** repara 20 de vida e reduz as ameaças e os itens. A **perigosa** traz mais ameaças e suprimentos, dobra os pontos dos abates e reduz a proteção das balizas. A **desconhecida** oferece uma decisão extra. Você pode recusar a proposta e seguir viagem.
+Na Jornada, segure **`E`**, o **botão direito do mouse** ou o **botão 2 do controle**. O círculo mostra o alcance do feixe em todas as direções.
+
+- **Asteroides** ficam em órbita. Cada pedra bloqueia um tiro inimigo. Solte o comando para arremessar as que restarem na direção do bico. Cada impacto tira 4 de vida.
+- **Drones** passam a atirar a seu favor por 12 segundos. Capturar outro renova a duração do aliado.
+- **Destroços verdes** recuperam até 12% do tanque.
+- **UFOs com até 25% de vida** ganham um anel verde. Capture um para ganhar o núcleo de fase além da carta de tecnologia. O impulso passa a dar um escudo de 550, 800 ou 1.050 ms, conforme o nível. Após o nível 3, cada nova captura rende 300 pontos.
+
+O feixe aquece mais rápido com carga. Cabem duas pedras. A 100% de calor, a nave perde as pedras e precisa de 2,5 s para resfriar. Solte o comando antes disso para aproveitar o arremesso.
+
+### Missões da Jornada
+
+Use `Esc` para consultar a missão e o desafio opcional. Cada desafio cumprido dá **300 pontos e até 15% do tanque** ao completar o objetivo do setor.
+
+| Setor | Missão | Desafio opcional |
+| --- | --- | --- |
+| 1 · Cemitério orbital | Recupere 5 peças com o feixe ou por contato. | Use o feixe nas cinco. |
+| 2 · Cinturão de asteroides | Passe por 4 ondas de asteroides entre as linhas verdes. Se perder uma brecha, tente a seguinte. | Acerte todas de primeira. |
+| 3 · Nebulosa elétrica | Siga as setas na névoa e permaneça no círculo de cada um dos 3 transmissores até completar a sintonia. | Evite as descargas violetas. |
+| 4 · Campo gravitacional | Atravesse 3 portais móveis em torno de cada poço. | Evite os dois núcleos. |
+| 5 · Colônia alienígena | Segure o feixe perto dos 3 terminais e depois no farol central. | Capture um drone antes de extrair o farol. |
+| 6 · Sistema Solar | Intercepte 5 invasores com a nave ou o feixe, derrote o Regente e pouse. O terceiro impacto na Terra encerra a partida. | Evite todos os impactos na Terra. |
+
+A cada salto, escolha a próxima rota. A **segura** repara 20 de vida e reduz as ameaças e os itens. A **perigosa** traz mais ameaças e suprimentos, dobra os pontos dos abates e reduz a proteção das etapas. A **desconhecida** oferece uma decisão extra. Você pode recusar a proposta e seguir viagem.
 
 Vida, combustível, pontos e melhorias acompanham a nave entre setores. O combo e os efeitos temporários acabam no salto. Repetir o mapa com `Enter` reinicia a nave e preserva a semente. Repita as mesmas rotas para reencontrar os mesmos mapas.
 
@@ -46,7 +61,7 @@ O **Batedor** persegue você no primeiro setor. A partir do segundo, patrulhas e
 
 - **Aríete** nos setores 2 e 4. Ao ver a linha laranja, vire e use o impulso para sair da trajetória. O chefe trava a direção por 1,1 s antes de avançar.
 - **Colmeia** nos setores 3 e 5. Lança drones com mais frequência quando perde metade da vida. Na Colônia, já começa atirando.
-- **Regente** no Sistema Solar. Combina investidas com um anel de projéteis e chama reforços na segunda metade da luta. Procure a abertura no anel. Se a carga chegar a 100% antes da vitória, continue cruzando as balizas para atingi-lo.
+- **Regente** no Sistema Solar. Combina investidas com um anel de projéteis e chama reforços na segunda metade da luta. Procure a abertura no anel. Se o Regente sobreviver à defesa da Terra, cruze os círculos de pulso para atingi-lo.
 
 ### Hangar e progresso permanente
 
@@ -88,7 +103,7 @@ Combine **clone e buraco negro** para manter a distração e o vórtice por mais
 ### Pilotagem, modos curtos e combate
 
 - **Pilotagem**. A direção do bico e a velocidade são independentes. Acelere com `W`, solte e gire com `A` ou `D` para mirar durante a deriva. A assistência começa ligada, reduz a deriva e corrige o movimento lateral ao acelerar. Use `C` para alternar entre voo assistido e livre durante a partida. A escolha vale até fechar o jogo.
-- **Impulso**. Toque em `Shift` ou no botão 1 do controle para avançar cerca de 115 px extras em 160 ms na direção do bico. A recarga de 2,2 s aparece no painel e para durante a pausa. O impulso pode ser combinado com o turbo e não dá invulnerabilidade.
+- **Impulso**. Toque em `Shift` ou no botão 1 do controle para avançar cerca de 115 px extras em 160 ms na direção do bico. A recarga de 2,2 s aparece no painel e para durante a pausa. O impulso pode ser combinado com o turbo. Na Jornada, o núcleo de fase acrescenta um escudo à manobra.
 - **Rasante**. Passe em alta velocidade ao lado de um planeta vermelho ou roxo. A gravidade curva o voo e uma passagem tangencial dá velocidade extra. O painel indica a manobra e o rastro fica violeta.
 - **Travessia (`4`)**. Cruze um dos dois portais e depois alcance a Terra. O **Atalho** laranja passa por uma torre. O desvio **Escudo** azul garante pelo menos 4 s de proteção na saída. O indicador amarelo aponta para a Terra após o portal. Vencer sem dano rende a conquista INTACTO.
 - **Medalhas da Travessia**. Ouro exige até 5,50 s sem dano. Prata exige até 9 s ou uma chegada sem dano. As demais chegadas valem bronze. O jogo salva o melhor tempo de cada mapa por dificuldade e exibe centésimos no cronômetro.
@@ -139,6 +154,7 @@ Veja a [análise de game design](docs/game-design.md) com os resultados antes e 
 | `W` / `S` | Acelerar / frear e, mantendo S, dar ré |
 | `A` / `D` | Girar a nave |
 | `Shift` ou botão 1 do gamepad | Impulso na direção do bico |
+| `E`, botão direito do mouse ou botão 2 do gamepad | Na Jornada, segure para capturar e solte para lançar asteroides |
 | `C` | Alternar entre voo assistido e livre |
 | Clique no menu | Escolher modo, dificuldade ou iniciar o voo |
 | `ESPAÇO` ou `Mouse 1` ou botão 0 do gamepad | Atirar na direção do bico da nave |
