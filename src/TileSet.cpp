@@ -7,98 +7,82 @@
 
 #include "TileSet.h"
 
-TileSet::TileSet(int tileWidth, int tileHeight, std::string filePath):
+TileSet::TileSet(int tileWidth, int tileHeight, const std::string &filePath):
 	TileSet(tileWidth, tileHeight, new Sprite(filePath)) {}
 
 TileSet::TileSet(int tileWidth, int tileHeight, Sprite *owned):
-	tileWidth(tileWidth), tileHeight(tileHeight), tileSet(owned)
+	tileWidth(tileWidth > 0 ? tileWidth : 1),
+	tileHeight(tileHeight > 0 ? tileHeight : 1),
+	columns(0),
+	lines(0),
+	tileSet(owned)
 {
-
-	// "columns"= tiles na HORIZONTAL, "lines"= tiles na VERTICAL.
-	columns = (tileSet->getWidth())/tileWidth;
-	lines = (tileSet->getHeight())/tileHeight;
-}
-
-TileSet::TileSet(std::string filePath, int lines, int columns)
-{
-	// Neste construtor: "columns"= divisoes horizontais, "lines"= verticais.
-	this->lines = lines;
-	this->columns = columns;
-	tileSet = new Sprite(filePath);
-	tileWidth = (tileSet->getWidth())/columns;
-	tileHeight = (tileSet->getHeight())/lines;
-}
-
-TileSet::TileSet(int tileWidth, int tileHeight)
-{
-	lines = 0;
-	columns = 0;
-	this->tileWidth = tileWidth;
-	this->tileHeight = tileHeight;
-	tileSet = NULL;
-}
-
-TileSet::~TileSet()
-{
-	// O TileSet e dono da imagem e dos tiles individuais que carregou.
-	delete(tileSet);
-	tileSet = NULL;
-
-	for(std::vector<Sprite*>::iterator it = vTiles.begin(); it != vTiles.end(); ++it)
-		delete(*it);
-	vTiles.clear();
-}
-
-void TileSet::addTile(string filePath)
-{
-	if(!usingSingleFile())
+	if (tileSet)
 	{
-		Sprite *tile = new Sprite(filePath);
-		vTiles.push_back(tile);
+		columns = tileSet->getWidth() / this->tileWidth;
+		lines = tileSet->getHeight() / this->tileHeight;
 	}
+}
+
+TileSet::TileSet(const std::string &filePath, int lines, int columns):
+	tileWidth(1),
+	tileHeight(1),
+	columns(columns > 0 ? columns : 1),
+	lines(lines > 0 ? lines : 1),
+	tileSet(new Sprite(filePath))
+{
+	tileWidth = tileSet->getWidth() / this->columns;
+	tileHeight = tileSet->getHeight() / this->lines;
+}
+
+TileSet::TileSet(int tileWidth, int tileHeight):
+	tileWidth(tileWidth), tileHeight(tileHeight), columns(0), lines(0) {}
+
+void TileSet::addTile(const std::string &filePath)
+{
+	if (!usingSingleFile())
+		vTiles.emplace_back(new Sprite(filePath));
 }
 
 void TileSet::render(int index, float posX, float posY)
 {
+	if (index < 0)
+		return;
 	if (usingSingleFile())
 	{
-		// Linha = indice / numero de colunas; coluna = resto.
+		if (columns <= 0 || index >= columns * lines)
+			return;
 		int indexLine = index / columns;
 		int indexColumn = index % columns;
 
-		float clipX = indexColumn * tileWidth;
-		float clipY = indexLine * tileHeight;
-		float clipW = tileWidth;
-		float clipH = tileHeight;
+		int clipX = indexColumn * tileWidth;
+		int clipY = indexLine * tileHeight;
 
-		tileSet->clip(clipX, clipY, clipW, clipH);
-		tileSet->render(posX, posY);
+		tileSet->clip(clipX, clipY, tileWidth, tileHeight);
+		tileSet->render(static_cast<int>(posX), static_cast<int>(posY));
 	}
-	else
+	else if (static_cast<size_t>(index) < vTiles.size())
 	{
-		vTiles.at(index)->render(posX, posY);
+		vTiles[index]->render(static_cast<int>(posX), static_cast<int>(posY));
 	}
 }
 
-bool TileSet::usingSingleFile()
+bool TileSet::usingSingleFile() const
 {
-	if(tileSet != NULL)
-		return true;
-	else
-		return false;
+	return tileSet != NULL;
 }
 
-int TileSet::getTileWidth()
+int TileSet::getTileWidth() const
 {
 	return tileWidth;
 }
 
-int TileSet::getTileHeight()
+int TileSet::getTileHeight() const
 {
 	return tileHeight;
 }
 
-int TileSet::getTileCount()
+int TileSet::getTileCount() const
 {
 	return columns * lines;
 }

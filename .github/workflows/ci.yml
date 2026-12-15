@@ -57,8 +57,8 @@ jobs:
             exit 1
           fi
 
-      - name: Regras dos modos e recordes
-        run: ./tools/simulate-design.sh --test
+      - name: Regras dos modos e recordes (ASan + UBSan)
+        run: ./tools/simulate-design.sh --test --sanitize
 
       # Pacote pronto para rodar: binario + assets (o jogo carrega img/, sfx/,
       # map/ e ttf/ por caminhos relativos) + um LEIA-ME com os requisitos.
@@ -80,9 +80,10 @@ jobs:
           Requisitos: runtime do SDL 1.2 (SDL, SDL_image, SDL_ttf, SDL_mixer
           e SDL_gfx). Em distros modernas, o sdl12-compat fornece a API 1.2.
           Os assets (img/, sfx/, ttf/) precisam ficar ao lado do jogo.
-          Cada partida gera um mapa aleatorio (limite de 16x16 tiles).
-          Pontuacao com combo, torretas, chefe em ondas com fases, combustivel
-          e conquistas. No menu, 1/2/3 escolhem a dificuldade.
+          Modos: Travessia (4), Pontos (5) e Jornada em 6 setores (6), com
+          tecnologias alienigenas, hangar (G), radio de bordo (B) e trilha adaptativa.
+          No menu, 1/2/3 escolhem a dificuldade. No voo: W/S acelera/re, A/D gira,
+          SHIFT impulso, C assistencia, ESPACO/Mouse 1 atira, ESC pausa, M mudo.
           Para repetir o mesmo mapa: ./game --seed N (ou --daily).
           EOF
           cat > dist/lokuras-linux/jogar.sh <<'EOF'
@@ -217,12 +218,12 @@ jobs:
             '',
             'Extraia esta pasta e execute game.exe (ou jogar.bat).',
             'As DLLs e os assets (img\, sfx\, ttf\) precisam ficar juntos.',
-            'Cada partida gera um mapa aleatorio (limite de 16x16 tiles).',
-            'Pontuacao com combo, torretas, chefe em ondas, combustivel e conquistas.',
+            'Modos: Travessia (4), Pontos (5) e Jornada em 6 setores (6), com',
+            'tecnologias alienigenas, hangar (G), radio de bordo (B) e trilha adaptativa.',
             '',
-            'Controles: ENTER comeca; 1/2/3 no menu escolhem a dificuldade;',
-            'W/S acelera/freia; A/D gira; ESPACO/MOUSE1 atira;',
-            'ESC pausa; M muda o som.',
+            'Controles: ENTER comeca; 1/2/3 dificuldade; 4/5/6 modo; G hangar;',
+            'W/S acelera/re; A/D gira; SHIFT impulso; C assistencia; ESPACO/MOUSE1 atira;',
+            'B radio; H dicas; F menos efeitos; ESC pausa; M mudo.',
             'Mesmo mapa de novo: game.exe --seed N (ou --daily para o dia atual).'
           )
           Set-Content -Path dist\lokuras-windows\LEIA-ME.txt -Value $leiame -Encoding utf8

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Simulacoes de game design no Linux. Emite um CSV na saida padrao.
+# Simulacoes e testes de game design no Linux. Emite um CSV na saida padrao.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -12,13 +12,24 @@ for asset in img sfx map ttf; do
 	ln -s "$PWD/$asset" "$work/$asset"
 done
 
+mode="sim"
 arg=
-case "${1:-}" in
-	--test) set -- tools/test-design.cpp ;;
-	--journey) set -- tools/simulate-design.cpp; arg=--journey ;;
-	"") set -- tools/simulate-design.cpp ;;
-	*) echo "Uso: $0 [--test|--journey]" >&2; exit 2 ;;
-esac
+sanitize="${SANITIZE:-0}"
+for opt in "$@"; do
+	case "$opt" in
+		--test) mode="test" ;;
+		--journey) mode="sim"; arg=--journey ;;
+		--sanitize) sanitize=1 ;;
+		*) echo "Uso: $0 [--test|--journey] [--sanitize]" >&2; exit 2 ;;
+	esac
+done
+
+if [ "$mode" = "test" ]; then
+	set -- tools/test-design.cpp
+else
+	set -- tools/simulate-design.cpp
+fi
+
 for source in src/*.cpp; do
 	if [ "$source" != src/main.cpp ]; then
 		set -- "$@" "$source"
@@ -37,7 +48,19 @@ for lib in "$prefix"/usr/lib/*-linux-gnu "$prefix"/usr/lib "$prefix"/usr/lib64; 
 	fi
 done
 
-# Acesso ao teclado e ao estado interno apenas no executavel de medicao.
-${CXX:-g++} -std=gnu++11 -O2 -fno-access-control -Isrc "$@" -o "$work/simulate" \
+SAN_FLAGS=""
+if [ "$sanitize" = "1" ]; then
+	SAN_FLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer"
+else
+	SAN_FLAGS="-O2"
+fi
+
+${CXX:-g++} -std=gnu++11 $SAN_FLAGS -Wall -Wextra -Isrc -Itools "$@" -o "$work/simulate" \
 	-lSDL_image -lSDL_gfx -lSDL_ttf -lSDL_mixer -lSDL -lm
-(cd "$work" && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./simulate $arg)
+
+if [ "$sanitize" = "1" ]; then
+	(cd "$work" && ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+		SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./simulate $arg)
+else
+	(cd "$work" && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./simulate $arg)
+fi

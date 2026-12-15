@@ -25,8 +25,6 @@ constexpr const char* GAME_NAME = "Lokuras no Espaço";
 #include <SDL/SDL_ttf.h>
 #include <SDL/SDL_mixer.h>
 
-using namespace std;
-
 class SDLBase
 {
 	private:
@@ -41,8 +39,8 @@ class SDLBase
 		static void endWorld(int width, int height);
 		static bool toggleFullscreen();
 		static bool isFullscreen();
-		static SDL_Surface* loadImage(string arquivo);
-		static void renderSurface(SDL_Surface* surface, SDL_Rect* clip, SDL_Rect* dst);
+		static SDL_Surface* loadImage(const std::string &arquivo);
+		static void renderSurface(SDL_Surface* surface, SDL_Rect* clip = NULL, SDL_Rect* dst = NULL);
 		static void atualizarTela();
 		static void drawLine(int x1, int y1, int x2, int y2, int rgb, int spacing);
 		static void drawCircle(int cx, int cy, int r, int rgb);

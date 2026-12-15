@@ -32,7 +32,7 @@ fi
 # -mwindows, -lmingw32/-lSDLmain e -static-libgcc/-static-libstdc++: no Linux
 # nao existe WinMain e as bibliotecas sao as .so do sistema).
 # A ordem dos -l importa: quem usa a SDL vem antes dela propria.
-CFLAGS="-std=gnu++11 -O2 -w"
+CFLAGS="-std=gnu++11 -O2 -Wall -Wextra"
 LIBS="-lSDL_image -lSDL_gfx -lSDL_ttf -lSDL_mixer -lSDL -lm"
 
 # --- Compilador ------------------------------------------------------------

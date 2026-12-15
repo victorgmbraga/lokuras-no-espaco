@@ -1,10 +1,10 @@
 // Execute com ./tools/simulate-design.sh --test (diretorio e save isolados).
-#include "StateGame.h"
+#include "StateGameTestProbe.h"
 #include "StateWinLose.h"
 #include "StateMenu.h"
-#include <cmath>
-#include <cassert>
 #include <algorithm>
+#include <cassert>
+#include <cmath>
 #include <cstdio>
 
 static void snapshot(State &state, const char *name)
@@ -18,31 +18,39 @@ static void snapshot(State &state, const char *name)
 	}
 }
 
+static void press(StateGame &g, int key)
+{
+	auto &im = InputManager::getInstance();
+	im.injectKeyDown(key, true);
+	g.update(16);
+	im.injectKeyDown(key, false);
+}
+
 static void testFlight(Uint8 *keys)
 {
 	InputManager &im = InputManager::getInstance();
 	StateMenu menu;
 	menu.load();
 	snapshot(menu, "menu");
-	im.mouseDown[1] = true;
-	im.mouseX = 360; im.mouseY = 180;
+	im.injectMouseDown(1, true);
+	im.injectMousePos(360, 180);
 	menu.update(16);
 	assert(GameSettings::gameMode() == MODE_PTS);
-	im.mouseY = 480;
+	im.injectMousePos(360, 480);
 	assert(menu.update(16) == STATE_GAME);
-	im.mouseDown[1] = false;
+	im.injectMouseDown(1, false);
 	menu.unload();
 
 	GameSettings::gameMode() = MODE_TRAV;
 	GameSettings::seed() = 42;
 	StateGame g;
 	g.load();
-	AccObject &s = *g.ship;
-	assert(g.hud->statusText->text == "Escudo 3,0s");
+	StateGameTestProbe p(g);
+	AccObject &s = *p.ship();
+	assert(p.hud()->statusLabel() == "Escudo 3,0s");
 	Camera &cam = Camera::getInstance();
 	assert(GameSettings::assist() && cam.width() == SCREEN_W);
 
-	// Girar sem motor conserva o rumo. A assistencia atua ao reacelerar.
 	keys[SDLK_w] = 1;
 	for(int i = 0; i < 25; ++i) s.update(16);
 	assert(fabsf(s.getVelY()+MAX_SPEED) < .001f);
@@ -56,80 +64,75 @@ static void testFlight(Uint8 *keys)
 	float assisted = s.getVelY();
 	GameSettings::assist() = false;
 	s.stop();
-	s.rotation = 0;
+	s.setRotation(0);
 	for(int i = 0; i < 25; ++i) s.update(16);
-	s.rotation = -90;
+	s.setRotation(-90);
 	s.update(50);
 	assert(s.getVelY() < assisted && s.getVelX() > 0);
-	s.rotation = 0;
+	s.setRotation(0);
 	keys[SDLK_w] = 0;
 	keys[SDLK_s] = 1;
 	for(int i = 0; i < 10; ++i) s.update(50);
 	assert(s.getVelY() > 0);
 	keys[SDLK_s] = 0;
 	s.stop();
-	s.x = -40; s.vx = -.2f; s.vy = .1f;
-	g.keepShipInBounds();
-	assert(s.vx == 0 && s.vy == .1f);
+	s.x = -40; s.setVelocity(-.2f, .1f);
+	p.keepShipInBounds();
+	assert(s.getVelX() == 0 && s.getVelY() == .1f);
 	s.stop();
-	// Atracao lateral durante uma rasante sem perder o movimento tangencial.
-	s.x = g.earth->x + g.earth->w/2 - s.w/2 - 130;
-	s.y = g.earth->y + g.earth->h/2 - s.h/2;
-	s.vy = -.15f;
-	s.attract(*g.earth, 600, .00048f, 16);
-	assert(s.vx > 0 && s.vy == -.15f);
-	s.vx = .33f; s.vy = 0;
-	s.attract(*g.earth, 230, .00029f, 16, true);
+
+	s.x = p.earth()->x + p.earth()->w/2 - s.w/2 - 130;
+	s.y = p.earth()->y + p.earth()->h/2 - s.h/2;
+	s.setVelocity(0, -.15f);
+	s.attract(*p.earth(), 600, .00048f, 16);
+	assert(s.getVelX() > 0 && s.getVelY() == -.15f);
+	s.setVelocity(.33f, 0);
+	s.attract(*p.earth(), 230, .00029f, 16, true);
 	assert(!s.slingshot());
-	s.vx = 0; s.vy = -.33f;
-	s.attract(*g.earth, 230, .00029f, 16, true);
-	assert(s.slingshot() && s.vy < -.33f);
+	s.setVelocity(0, -.33f);
+	s.attract(*p.earth(), 230, .00029f, 16, true);
+	assert(s.slingshot() && s.getVelY() < -.33f);
 	for(int i = 0; i < 12; ++i) s.update(50);
 	assert(!s.slingshot());
 	s.stop();
 	s.x = 178;
-	s.y = g.worldHeight-275;
-	im.keyDown[SDLK_c] = 1;
-	im.keyDown[SDLK_LSHIFT] = 1;
+	s.y = p.worldHeight() - 275;
+	im.injectKeyDown(SDLK_c, true);
+	im.injectKeyDown(SDLK_LSHIFT, true);
 	float start = s.y;
 	g.update(16);
-	im.keyDown[SDLK_c] = im.keyDown[SDLK_LSHIFT] = 0;
+	im.injectKeyDown(SDLK_c, false);
+	im.injectKeyDown(SDLK_LSHIFT, false);
 	assert(GameSettings::assist() && s.dashing() && s.dashCooldown() == DASH_RECHARGE);
-	im.keyDown[SDLK_ESCAPE] = 1;
-	g.update(16);
-	im.keyDown[SDLK_ESCAPE] = 0;
+	press(g, SDLK_ESCAPE);
 	g.update(50);
-	assert(g.paused && g.gameTimeMs == 16 && s.dashCooldown() == DASH_RECHARGE);
+	assert(p.paused() && p.gameTimeMs() == 16 && s.dashCooldown() == DASH_RECHARGE);
 	snapshot(g, "pausa");
-	im.keyDown[SDLK_ESCAPE] = 1;
-	g.update(16);
-	im.keyDown[SDLK_ESCAPE] = 0;
+	press(g, SDLK_ESCAPE);
 	for(int i = 0; i < 8; ++i) g.update(16);
-	assert(!s.dashing() && fabsf(start-s.y-115.2f) < 1);
-	im.keyDown[SDLK_RSHIFT] = 1;
-	g.update(16);
-	im.keyDown[SDLK_RSHIFT] = 0;
+	assert(!s.dashing() && fabsf(start - s.y - 115.2f) < 1);
+	press(g, SDLK_RSHIFT);
 	assert(!s.dashing() && cam.width() > SCREEN_W && cam.width() <= WORLD_BUFFER_W);
 	while(s.dashCooldown() > 0) s.update(16);
-	im.joyButtonState[1] = true;
+	im.injectJoyDown(1, true);
 	keys[SDLK_w] = keys[SDLK_d] = 1;
 	g.update(16);
-	im.joyButtonState[1] = false;
+	im.injectJoyDown(1, false);
 	assert(s.dashing());
 	for(int i = 0; i < 7; ++i) g.update(16);
 	keys[SDLK_w] = keys[SDLK_d] = 0;
 	auto randomBefore = gameRandom();
 	snapshot(g, "impulso");
-	g.effects.burst(s.x + 280, s.y, 38, 0xFF924E);
+	p.effects().burst(s.x + 280, s.y, 38, 0xFF924E);
 	for(int i = 0; i < 12; ++i) g.update(16);
 	snapshot(g, "particulas");
 	assert(gameRandom() == randomBefore);
-	for(int i = 0; i < 12; i++) g.effects.burst(200, 200, 40, 0xFF924E);
-	assert(g.effects.particles.size() == 320);
-	g.effects.update(1000, s);
-	assert(g.effects.particles.empty());
-	assert(cam.getX() >= 0 && cam.getX()+cam.width() <= g.worldWidth);
-	assert(cam.getY() >= 0 && cam.getY()+cam.height() <= g.worldHeight);
+	for(int i = 0; i < 12; i++) p.effects().burst(200, 200, 40, 0xFF924E);
+	assert(p.effects().particleCount() == 320);
+	p.effects().update(1000, s);
+	assert(p.effects().particleCount() == 0);
+	assert(cam.getX() >= 0 && cam.getX()+cam.width() <= p.worldWidth());
+	assert(cam.getY() >= 0 && cam.getY()+cam.height() <= p.worldHeight());
 	g.unload();
 }
 
@@ -138,30 +141,31 @@ static void testBorders(Uint8 *keys)
 	GameSettings::gameMode() = MODE_PTS;
 	StateGame g;
 	g.load();
+	StateGameTestProbe p(g);
 	for(bool reverse : {false, true})
 		for(bool turbo : {false, true})
 			for(int angle : {0, 90, 180, 270})
 			{
-				g.ship->stop();
-				g.ship->setBoost(turbo ? BOOST_MULT : 1, turbo ? BOOST_TIME : 0);
-				g.ship->rotation = angle;
+				p.ship()->stop();
+				p.ship()->setBoost(turbo ? BOOST_MULT : 1, turbo ? BOOST_TIME : 0);
+				p.ship()->setRotation(static_cast<float>(angle));
 				keys[SDLK_w] = !reverse;
 				keys[SDLK_s] = reverse;
 				for(int i = 0; i < 130; ++i)
 				{
-					g.ship->update(50);
-					g.keepShipInBounds();
-					float x = g.ship->x + g.ship->w/2;
-					float y = g.ship->y + g.ship->h/2;
-					assert(x >= 64 && x <= g.worldWidth-64);
-					assert(y >= 64 && y <= g.worldHeight-64);
+					p.ship()->update(50);
+					p.keepShipInBounds();
+					float x = p.ship()->x + p.ship()->w/2;
+					float y = p.ship()->y + p.ship()->h/2;
+					assert(x >= 64 && x <= p.worldWidth()-64);
+					assert(y >= 64 && y <= p.worldHeight()-64);
 				}
 			}
 	keys[SDLK_w] = keys[SDLK_s] = 0;
-	g.ship->x = -30;
-	g.ship->y = 230;
-	g.keepShipInBounds();
-	assert(g.ship->y == 230);
+	p.ship()->x = -30;
+	p.ship()->y = 230;
+	p.keepShipInBounds();
+	assert(p.ship()->y == 230);
 	g.unload();
 }
 
@@ -171,22 +175,23 @@ static void testRace()
 	GameSettings::seed() = 42;
 	StateGame g;
 	g.load();
+	StateGameTestProbe p(g);
 	snapshot(g, "largada-atual");
-	float targetX = g.earth->x, targetY = g.earth->y;
-	auto map = g.tileMap->tileMatrix;
-	g.ship->x = targetX;
-	g.ship->y = targetY;
-	g.checkCollision(0);
-	assert(g.returnState == STATE && !g.gatePassed);
-	g.ship->x = g.gates[1].x - g.ship->w/2;
-	g.ship->y = g.gates[1].y - g.ship->h/2;
-	g.checkGates();
-	assert(g.gatePassed && g.ship->getShieldTime() == 4000);
-	g.ship->x = targetX;
-	g.ship->y = targetY;
-	g.gameTimeMs = 5234;
-	g.checkCollision(0);
-	assert(g.returnState == STATE_WINLOSE && g.returnStack == WIN);
+	float targetX = p.earth()->x, targetY = p.earth()->y;
+	auto map = p.tileMap()->cells();
+	p.ship()->x = targetX;
+	p.ship()->y = targetY;
+	p.checkCollision(0);
+	assert(p.returnState() == STATE && !p.gatePassed());
+	p.ship()->x = p.gateX(1) - p.ship()->w/2;
+	p.ship()->y = p.gateY(1) - p.ship()->h/2;
+	p.checkGates();
+	assert(p.gatePassed() && p.ship()->getShieldTime() == 4000);
+	p.ship()->x = targetX;
+	p.ship()->y = targetY;
+	p.gameTimeMs() = 5234;
+	p.checkCollision(0);
+	assert(p.returnState() == STATE_WINLOSE && p.returnStack() == WIN);
 	assert(PlayStats::bestTime(42) == 5234 && PlayStats::newTime());
 	assert(PlayStats::lastResult().find("OURO") != std::string::npos);
 	g.unload();
@@ -195,17 +200,18 @@ static void testRace()
 	screen.load(WIN);
 	snapshot(screen, "resultado");
 	InputManager &im = InputManager::getInstance();
-	im.keyDown[SDLK_RETURN] = 1;
+	im.injectKeyDown(SDLK_RETURN, true);
 	assert(screen.update(16) == STATE_GAME);
-	im.keyDown[SDLK_RETURN] = 0;
+	im.injectKeyDown(SDLK_RETURN, false);
 	int retry = screen.unload();
 	assert(retry == RETRY_MAP);
 	GameSettings::seed() = 0;
 	StateGame repeat;
 	repeat.load(retry);
-	assert(repeat.tileMap->tileMatrix == map && repeat.earth->x == targetX && repeat.earth->y == targetY);
-	repeat.gameTimeMs = 9000;
-	repeat.endGame(true);
+	StateGameTestProbe pr(repeat);
+	assert(pr.tileMap()->cells() == map && pr.earth()->x == targetX && pr.earth()->y == targetY);
+	pr.gameTimeMs() = 9000;
+	pr.endGame(true);
 	assert(!PlayStats::newTime() && PlayStats::bestTime(42) == 5234);
 	repeat.unload();
 	GameSettings::difficulty() = DIF_DIFICIL;
@@ -219,70 +225,61 @@ static void testArcade()
 	GameSettings::seed() = 42;
 	StateGame g;
 	g.load();
-	assert(!g.earth && !g.moon);
+	StateGameTestProbe p(g);
+	assert(!p.earth() && !p.moon());
 	for(int i = 0; i < 8; ++i)
-		g.addKillScore(10, 10, 10);
-	assert(!PlayStats::ach(ACH_COMBO) && g.comboMult == 2.75f);
-	g.addKillScore(10, 10, 10);
-	assert(PlayStats::ach(ACH_COMBO) && g.comboMult == 3);
-	g.gameTimeMs = 59999;
-	g.checkAchievements();
+		p.addKillScore(10, 10, 10);
+	assert(!PlayStats::ach(ACH_COMBO) && p.comboMult() == 2.75f);
+	p.addKillScore(10, 10, 10);
+	assert(PlayStats::ach(ACH_COMBO) && p.comboMult() == 3);
+	p.gameTimeMs() = 59999;
+	p.checkAchievements();
 	assert(!PlayStats::ach(ACH_MINUTE));
 	g.update(16);
 	assert(PlayStats::ach(ACH_MINUTE));
 	snapshot(g, "pontos");
 
 	for(int i = 0; i < 6; ++i)
-		g.powerUpArray.push_back(new PowerUp(g.powerUpSprites[0], 10, 10, PowerUp::VIDA));
-	g.fuel = 25;
-	g.updateFuel(16);
-	assert(g.nearestFuel() && g.powerUpArray.size() == 6);
-	g.fuel = 1;
-	g.updateFuel(16);
-	assert(g.hud->fuel == 1 && !g.fuelAnnounced);
-	g.fuel = 0;
-	g.updateFuel(16);
-	g.updateFuel(999);
-	assert(g.hud->fuel == 0 && g.ship->hp == 100);
-	g.updateFuel(1);
-	assert(g.ship->hp == 97);
+		p.powerUps().emplace_back(new PowerUp(p.powerUpSprite(0), 10, 10, PowerUp::VIDA));
+	p.fuel() = 25;
+	p.updateFuel(16);
+	assert(p.nearestFuel() && p.powerUps().size() == 6);
+	p.fuel() = 1;
+	p.updateFuel(16);
+	assert(p.hud()->displayedFuel() == 1 && !p.fuelAnnounced());
+	p.fuel() = 0;
+	p.updateFuel(16);
+	p.updateFuel(999);
+	assert(p.hud()->displayedFuel() == 0 && p.ship()->hp == 100);
+	p.updateFuel(1);
+	assert(p.ship()->hp == 97);
 
-	g.wave = 2;
-	int score = g.score;
-	g.killUfo();
-	assert(g.score == score + 600 * 3 && g.powerUpArray.size() == 6);
-	assert(g.powerUpArray[4]->kind == PowerUp::FUEL && g.powerUpArray[5]->kind == PowerUp::ESCUDO);
-	assert(g.run.panel == Expedition::TECHNOLOGY);
-	int previous = g.gameTimeMs;
+	p.wave() = 2;
+	int score = p.score();
+	p.killUfo();
+	assert(p.score() == score + 600 * 3 && p.powerUps().size() == 6);
+	assert(p.powerUps()[4]->kind == PowerUp::FUEL && p.powerUps()[5]->kind == PowerUp::ESCUDO);
+	assert(p.run().panel == Expedition::TECHNOLOGY);
+	int previous = p.gameTimeMs();
 	g.update(16);
-	assert(g.gameTimeMs == previous && g.ufoRespawnTimer == 6500);
-	InputManager &im = InputManager::getInstance();
-	im.keyDown[SDLK_2] = 1;
-	g.update(16);
-	im.keyDown[SDLK_2] = 0;
-	assert(g.run.level[g.run.offer[1]] == 1 && g.run.panel == Expedition::FLIGHT);
-	g.gameTimeMs = SURVIVAL_MS - 8;
-	assert(g.update(16) == STATE_WINLOSE && g.returnStack == WIN);
+	assert(p.gameTimeMs() == previous && p.ufoRespawnTimer() == 6500);
+	press(g, SDLK_2);
+	assert(p.run().level[p.run().offer[1]] == 1 && p.run().panel == Expedition::FLIGHT);
+	p.gameTimeMs() = SURVIVAL_MS - 8;
+	assert(g.update(16) == STATE_WINLOSE && p.returnStack() == WIN);
 	assert(PlayStats::lastTimeMs() == SURVIVAL_MS && PlayStats::ach(ACH_SURV));
 	g.unload();
 
 	StateGame loss;
 	loss.load();
-	loss.ship->hp = 3;
-	loss.fuel = 0;
-	loss.updateFuel(16);
-	loss.fuelDamageTimer = 990;
-	assert(loss.update(16) == STATE_WINLOSE && loss.returnStack == LOSE);
+	StateGameTestProbe pl(loss);
+	pl.ship()->hp = 3;
+	pl.fuel() = 0;
+	pl.updateFuel(16);
+	pl.fuelDamageTimer() = 990;
+	assert(loss.update(16) == STATE_WINLOSE && pl.returnStack() == LOSE);
 	assert(PlayStats::lastResult().find("combustível") != std::string::npos);
 	loss.unload();
-}
-
-static void press(StateGame &g, int key)
-{
-	auto &im = InputManager::getInstance();
-	im.keyDown[key] = true;
-	g.update(16);
-	im.keyDown[key] = false;
 }
 
 static void testJourney()
@@ -292,110 +289,111 @@ static void testJourney()
 	GameSettings::seed() = 42;
 	StateGame g;
 	g.load();
-	assert(!g.earth && !g.moon && g.run.sector == 1);
+	StateGameTestProbe p(g);
+	assert(!p.earth() && !p.moon() && p.run().sector == 1);
 	snapshot(g, "cemiterio");
-	auto map = g.tileMap->tileMatrix;
-	g.ship->hp = 65;
-	g.fuel = 72;
-	g.ship->x = g.run.targetX - g.ship->w/2;
-	g.ship->y = g.run.targetY - g.ship->h/2;
+	auto map = p.tileMap()->cells();
+	p.ship()->hp = 65;
+	p.fuel() = 72;
+	p.ship()->x = p.run().targetX - p.ship()->w/2;
+	p.ship()->y = p.run().targetY - p.ship()->h/2;
 	g.update(16);
-	assert(g.run.charge == 3016 && g.ship->hp == 70 && g.ufo->hp == g.ufo->maxHp-2);
-	g.killUfo();
-	assert(g.run.panel == E::TECHNOLOGY);
-	auto offer = g.run.offer;
+	assert(p.run().charge == 3016 && p.ship()->hp == 70 && p.ufo()->hp == p.ufo()->maxHp-2);
+	p.killUfo();
+	assert(p.run().panel == E::TECHNOLOGY);
+	auto offer = p.run().offer;
 	assert(offer[0] != offer[1] && offer[0] != offer[2] && offer[1] != offer[2]);
-	int t = g.gameTimeMs;
-	float fuel = g.fuel;
+	int t = p.gameTimeMs();
+	float fuel = p.fuel();
 	snapshot(g, "tecnologias");
 	press(g, SDLK_RIGHT);
 	press(g, SDLK_RETURN);
-	assert(g.gameTimeMs == t && g.fuel == fuel && g.run.level[offer[1]] == 1);
-	g.gameTimeMs = 190000;
+	assert(p.gameTimeMs() == t && p.fuel() == fuel && p.run().level[offer[1]] == 1);
+	p.gameTimeMs() = 190000;
 	for(int i = 1; i < 6; ++i)
 	{
-		g.run.charge = g.run.required() - 1;
+		p.run().charge = p.run().required() - 1;
 		g.update(16);
-		assert(g.run.ready && !g.earth && g.run.panel == E::FLIGHT);
-		g.ship->x = g.run.targetX - g.ship->w/2;
-		g.ship->y = g.run.targetY - g.ship->h/2;
+		assert(p.run().ready && !p.earth() && p.run().panel == E::FLIGHT);
+		p.ship()->x = p.run().targetX - p.ship()->w/2;
+		p.ship()->y = p.run().targetY - p.ship()->h/2;
 		g.update(16);
-		assert(g.run.panel == E::ROUTE && g.returnState == STATE);
-		int score = g.score;
-		int time = g.gameTimeMs;
+		assert(p.run().panel == E::ROUTE && p.returnState() == STATE);
+		int score = p.score();
+		int time = p.gameTimeMs();
 		if(i == 1) snapshot(g, "rotas");
 		press(g, i == 1 ? SDLK_1 : i == 2 ? SDLK_2 : SDLK_3);
-		assert(g.run.sector == i+1 && !g.run.ready && !g.run.charge);
-		assert(g.run.level[offer[1]] == 1 && g.score == score && g.gameTimeMs == time);
-		assert(g.ship->hp == 90 && g.ship->getShieldTime() == 4000);
-		assert(g.bulletArray.empty() && g.mineArray.empty() && !g.chainTimer);
+		assert(p.run().sector == i+1 && !p.run().ready && !p.run().charge);
+		assert(p.run().level[offer[1]] == 1 && p.score() == score && p.gameTimeMs() == time);
+		assert(p.ship()->hp == 90 && p.ship()->getShieldTime() == 4000);
+		assert(p.projectiles().empty() && p.mines().empty() && !p.chainTimer());
 		if(i == 1)
 		{
-			assert(g.asteroidArray.size() > 20 && g.run.route == E::SAFE);
+			assert(p.asteroids().size() > 20 && p.run().route == E::SAFE);
 			snapshot(g, "cinturao");
 		}
 		if(i == 2)
 		{
-			assert(g.run.panel == E::ENCOUNTER);
+			assert(p.run().panel == E::ENCOUNTER);
 			snapshot(g, "evento");
 			press(g, SDLK_2);
-			assert(g.run.event == E::NONE && g.run.panel == E::FLIGHT);
-			g.run.stormClock = 6999;
+			assert(p.run().event == E::NONE && p.run().panel == E::FLIGHT);
+			p.run().stormClock = 6999;
 			g.update(16);
-			assert(g.run.stormX > 0);
+			assert(p.run().stormX > 0);
 			snapshot(g, "nebulosa");
 		}
 		if(i == 3)
 		{
-			g.ship->x = g.wells[0].x-47;
-			g.ship->y = g.wells[0].y-50;
-			Camera::getInstance().bind(g.ship);
+			p.ship()->x = p.wellX(0) - 47;
+			p.ship()->y = p.wellY(0) - 50;
+			Camera::getInstance().bind(p.ship());
 			snapshot(g, "gravidade");
 		}
 		if(i == 4)
 		{
-			assert(g.run.route == E::DANGER);
-			g.ufoShootTimer = 1;
+			assert(p.run().route == E::DANGER);
+			p.ufoShootTimer() = 1;
 			g.update(16);
-			assert(g.enemyShotsFired > 0);
+			assert(p.projectiles().enemyShotsFired() > 0);
 			snapshot(g, "colonia");
 		}
 	}
-	assert(g.earth && g.moon && !g.gatePassed);
-	g.ship->x = g.earth->x;
-	g.ship->y = g.earth->y;
-	g.checkCollision(0);
-	assert(g.returnState == STATE);
-	g.run.charge = g.run.required();
-	assert(g.attack.kind == StateGame::REGENT && g.update(16) == STATE && !g.run.ready);
-	// A carga cheia nao deve repetir o pulso na mesma baliza.
-	g.ufo->hp = 4;
-	g.run.targetX = g.ship->x+g.ship->w/2;
-	g.run.targetY = g.ship->y+g.ship->h/2;
+	assert(p.earth() && p.moon() && !p.gatePassed());
+	p.ship()->x = p.earth()->x;
+	p.ship()->y = p.earth()->y;
+	p.checkCollision(0);
+	assert(p.returnState() == STATE);
+	p.run().charge = p.run().required();
+	assert(p.fleet().currentAttack().kind == FleetDirector::REGENT && g.update(16) == STATE && !p.run().ready);
+	p.ufo()->hp = 4;
+	p.run().targetX = p.ship()->x + p.ship()->w/2;
+	p.run().targetY = p.ship()->y + p.ship()->h/2;
 	g.update(16);
 	g.update(16);
-	assert(g.ufo && g.ufo->hp == 2 && !g.run.ready);
-	g.run.targetX = g.ship->x+g.ship->w/2;
-	g.run.targetY = g.ship->y+g.ship->h/2;
+	assert(p.ufo() && p.ufo()->hp == 2 && !p.run().ready);
+	p.run().targetX = p.ship()->x + p.ship()->w/2;
+	p.run().targetY = p.ship()->y + p.ship()->h/2;
 	g.update(16);
-	assert(!g.ufo && !g.ufoRespawnTimer && g.run.panel == E::TECHNOLOGY && g.run.ready);
-	press(g,SDLK_1);
-	assert(g.update(16) == STATE_WINLOSE && g.returnStack == WIN);
+	assert(!p.ufo() && !p.ufoRespawnTimer() && p.run().panel == E::TECHNOLOGY && p.run().ready);
+	press(g, SDLK_1);
+	assert(g.update(16) == STATE_WINLOSE && p.returnStack() == WIN);
 	assert(PlayStats::lastResult().find("Terra alcançada") == 0);
 	int finalScore = PlayStats::lastScore();
 	g.unload();
 	StateWinLose ending;
 	ending.load(WIN);
-	assert(ending.epilogue && ending.epilogue->getWidth() < 900);
-	snapshot(ending,"final");
+	assert(ending.epilogueText() && ending.epilogueText()->getWidth() < 900);
+	snapshot(ending, "final");
 	ending.unload();
 	PlayStats::bestScoreM(MODE_JOURNEY, DIF_NORMAL) = -1;
 	StateGame retry;
 	retry.load(RETRY_MAP);
+	StateGameTestProbe pr(retry);
 	assert(PlayStats::bestScoreM(MODE_JOURNEY, DIF_NORMAL) == finalScore);
-	assert(!retry.run.acquired && retry.run.sector == 1 && retry.tileMap->tileMatrix == map);
-	retry.killUfo();
-	assert(retry.run.offer == offer);
+	assert(!pr.run().acquired && pr.run().sector == 1 && pr.tileMap()->cells() == map);
+	pr.killUfo();
+	assert(pr.run().offer == offer);
 	retry.unload();
 }
 
@@ -405,70 +403,73 @@ static void testModules()
 	GameSettings::gameMode() = MODE_JOURNEY;
 	StateGame g;
 	g.load();
-	for(auto &level : g.run.level) level = 1;
-	g.ship->hp = 50;
-	g.fuel = 30;
-	g.addKillScore(20,0,0);
-	assert(g.fuel == 34);
-	auto *p = new PowerUp(g.powerUpSprites[0],g.ship->x+180,g.ship->y,0);
-	g.powerUpArray.push_back(p);
-	float x = p->x;
-	g.updateModules(16);
-	assert(p->x < x && g.ship->engine > 1);
-	float oldY = g.ship->y;
+	StateGameTestProbe p(g);
+	for(auto &level : p.run().level) level = 1;
+	p.ship()->hp = 50;
+	p.fuel() = 30;
+	p.addKillScore(20, 0, 0);
+	assert(p.fuel() == 34);
+	auto *item = new PowerUp(p.powerUpSprite(0), p.ship()->x + 180, p.ship()->y, 0);
+	p.powerUps().emplace_back(item);
+	float x = item->x;
+	p.updateModules(16);
+	assert(item->x < x && p.ship()->engineFactor() > 1);
+	float oldY = p.ship()->y;
 	press(g, SDLK_LSHIFT);
-	assert(g.ship->y < oldY - 100 && g.run.echoMs == 1550);
-	g.ufo->x = g.echo.x+140; g.ufo->y = g.echo.y;
-	x = g.ufo->x;
-	g.updateModules(16);
-	assert(g.ufo->x < x);
-	g.updateUfoBehavior(16);
-	assert(g.ufo->target == &g.echo);
-	assert(g.collisionCost(12) < 12 && !g.ship->dashCooldown());
-	g.updateModules(1800);
-	g.updateUfoBehavior(16);
-	assert(g.ufo->target == g.ship);
-	for(auto &level : g.run.level) level = 3;
+	assert(p.ship()->y < oldY - 100 && p.run().echoMs == 1550);
+	p.ufo()->x = p.echoX() + 140;
+	p.ufo()->y = p.echoY();
+	x = p.ufo()->x;
+	p.updateModules(16);
+	assert(p.ufo()->x < x);
+	p.updateUfoBehavior(16);
+	assert(p.ufo()->chaseTarget() == p.echoAnchor());
+	assert(p.collisionCost(12) < 12 && !p.ship()->dashCooldown());
+	p.updateModules(1800);
+	p.updateUfoBehavior(16);
+	assert(p.ufo()->chaseTarget() == p.ship());
+	for(auto &level : p.run().level) level = 3;
 	press(g, SDLK_ESCAPE);
-	assert(g.paused && g.modules[0]->getWidth() < 810 && g.modules[1]->getWidth() < 810);
+	assert(p.paused() && p.moduleLine(0)->getWidth() < 810 && p.moduleLine(1)->getWidth() < 810);
 	snapshot(g, "pausa-modulos");
 	press(g, SDLK_ESCAPE);
-	g.run.draft();
-	assert(g.run.offer[0] == E::TECH_COUNT && g.run.offer[2] == E::TECH_COUNT+2);
+	p.run().draft();
+	assert(p.run().offer[0] == E::TECH_COUNT && p.run().offer[2] == E::TECH_COUNT+2);
 	g.unload();
 
-	for(auto event : {E::STATION,E::HITCHHIKER,E::WORMHOLE,E::STALKER,E::TRADER})
+	for(auto event : {E::STATION, E::HITCHHIKER, E::WORMHOLE, E::STALKER, E::TRADER})
 	{
 		StateGame game;
 		game.load();
-		game.run.events[0] = event;
-		game.travel(E::UNKNOWN);
-		assert(game.run.panel == E::ENCOUNTER);
-		game.fuel = 20;
+		StateGameTestProbe pg(game);
+		pg.run().events[0] = event;
+		pg.travel(E::UNKNOWN);
+		assert(pg.run().panel == E::ENCOUNTER);
+		pg.fuel() = 20;
 		if(event == E::STATION)
 		{
-			game.ship->hp = 10;
+			pg.ship()->hp = 10;
 			press(game, SDLK_1);
-			assert(game.run.panel == E::ENCOUNTER && game.ship->hp == 10 && game.fuel == 20);
-			game.ship->hp = 100;
+			assert(pg.run().panel == E::ENCOUNTER && pg.ship()->hp == 10 && pg.fuel() == 20);
+			pg.ship()->hp = 100;
 		}
 		if(event == E::TRADER || event == E::WORMHOLE)
 		{
 			press(game, SDLK_1);
-			assert(game.run.panel == E::ENCOUNTER && game.fuel == 20);
-			game.fuel = 70;
+			assert(pg.run().panel == E::ENCOUNTER && pg.fuel() == 20);
+			pg.fuel() = 70;
 		}
 		press(game, SDLK_1);
-		if(event == E::STATION) assert(game.fuel == 100 && game.ship->hp == 90);
-		if(event == E::HITCHHIKER) assert(game.run.passenger);
-		if(event == E::WORMHOLE) assert(game.run.percent() == 35 && game.fuel == 45);
+		if(event == E::STATION) assert(pg.fuel() == 100 && pg.ship()->hp == 90);
+		if(event == E::HITCHHIKER) assert(pg.run().passenger);
+		if(event == E::WORMHOLE) assert(pg.run().percent() == 35 && pg.fuel() == 45);
 		if(event == E::STALKER)
 		{
-			x = game.pursuer.x;
+			float px = pg.pursuerX();
 			game.update(16);
-			assert(game.pursuer.x < x);
+			assert(pg.pursuerX() < px);
 		}
-		if(event == E::TRADER) assert(game.run.panel == E::TECHNOLOGY && game.fuel == 40);
+		if(event == E::TRADER) assert(pg.run().panel == E::TECHNOLOGY && pg.fuel() == 40);
 		game.unload();
 	}
 }
@@ -478,53 +479,55 @@ static void testFleet()
 	GameSettings::gameMode() = MODE_JOURNEY;
 	StateGame g;
 	g.load();
-	assert(g.attack.kind == StateGame::SCOUT);
-	g.travel(Expedition::UNKNOWN);
-	if(g.run.panel == Expedition::ENCOUNTER) press(g,SDLK_2);
-	float x = g.ship->x+47, y = g.ship->y+50;
-	g.ufo->x = x+420-g.ufo->w/2;
-	g.ufo->y = y-230-g.ufo->h/2;
-	g.attack.cooldown = 1;
-	g.updateUfoBehavior(16);
-	assert(g.attack.kind == StateGame::LANCER && g.attack.warning == 1100);
-	float dir = g.attack.dx, ox = g.ufo->x;
-	snapshot(g,"ariete");
-	g.specialAttack(1100,x+700,y);
-	assert(g.attack.dash && g.ufo->x == ox && g.attack.dx == dir);
-	g.specialAttack(200,x+700,y);
-	assert(g.ufo->x < ox-100 && g.ufo->y > y-200);
+	StateGameTestProbe p(g);
+	assert(p.fleet().currentAttack().kind == FleetDirector::SCOUT);
+	p.travel(Expedition::UNKNOWN);
+	if(p.run().panel == Expedition::ENCOUNTER) press(g, SDLK_2);
+	float x = p.ship()->x + 47, y = p.ship()->y + 50;
+	p.ufo()->x = x + 420 - p.ufo()->w/2;
+	p.ufo()->y = y - 230 - p.ufo()->h/2;
+	p.fleet().currentAttack().cooldown = 1;
+	p.updateUfoBehavior(16);
+	assert(p.fleet().currentAttack().kind == FleetDirector::LANCER && p.fleet().currentAttack().warning == 1100);
+	float dir = p.fleet().currentAttack().dx, ox = p.ufo()->x;
+	snapshot(g, "ariete");
+	p.specialAttack(1100, x + 700, y);
+	assert(p.fleet().currentAttack().dash && p.ufo()->x == ox && p.fleet().currentAttack().dx == dir);
+	p.specialAttack(200, x + 700, y);
+	assert(p.ufo()->x < ox - 100 && p.ufo()->y > y - 200);
 
-	g.travel(Expedition::SAFE);
-	assert(g.attack.kind == StateGame::HIVE && g.drones.empty() && !g.attack.dash);
-	g.ufo->x = x+300;
-	g.ufo->y = g.ship->y-220;
-	g.attack.cooldown = 1;
-	g.updateUfoBehavior(16);
-	assert(g.drones.size() == 1 && g.drones[0].gunner);
-	auto d = g.drones[0];
-	assert(g.hitDrone(d.x,d.y) && g.drones[0].hp == 1);
-	assert(g.hitDrone(d.x,d.y) && g.drones.empty() && g.score == 40);
-	y = g.ship->y+50;
-	g.ship->setShield(1);
-	g.ship->update(16);
-	g.launchDrone(x+90,y,false);
-	g.updateDrones(16);
-	assert(g.drones[0].timer > 0 && g.ship->hp == 100);
-	g.updateDrones(950);
-	assert(g.drones.empty() && g.ship->hp == 92);
-	for(int n = 0; n < 3; ++n) g.travel(Expedition::DANGER);
-	assert(g.attack.kind == StateGame::REGENT && g.drones.empty());
-	g.ufo->x = x+420;
-	g.ufo->y = g.ship->y-260;
-	g.attack.volley = 1;
-	g.ufo->hp = g.ufo->maxHp/2;
-	g.updateUfoBehavior(16);
-	assert(g.enemyShotsFired == 9 && g.drones.size() == 1);
-	g.launchDrone(x+220,g.ship->y-70,false);
-	g.drones[1].timer = 650;
-	g.updateBullets(440);
-	g.updatePanel();
-	snapshot(g,"regente");
+	p.travel(Expedition::SAFE);
+	assert(p.fleet().currentAttack().kind == FleetDirector::HIVE &&
+	       p.fleet().allDrones().empty() && !p.fleet().currentAttack().dash);
+	p.ufo()->x = x + 300;
+	p.ufo()->y = p.ship()->y - 220;
+	p.fleet().currentAttack().cooldown = 1;
+	p.updateUfoBehavior(16);
+	assert(p.fleet().allDrones().size() == 1 && p.fleet().allDrones()[0].gunner);
+	auto d = p.fleet().allDrones()[0];
+	assert(p.hitDrone(d.x, d.y) && p.fleet().allDrones()[0].hp == 1);
+	assert(p.hitDrone(d.x, d.y) && p.fleet().allDrones().empty() && p.score() == 40);
+	y = p.ship()->y + 50;
+	p.ship()->setShield(1);
+	p.ship()->update(16);
+	p.launchDrone(x + 90, y, false);
+	p.updateDrones(16);
+	assert(p.fleet().allDrones()[0].timer > 0 && p.ship()->hp == 100);
+	p.updateDrones(950);
+	assert(p.fleet().allDrones().empty() && p.ship()->hp == 92);
+	for(int n = 0; n < 3; ++n) p.travel(Expedition::DANGER);
+	assert(p.fleet().currentAttack().kind == FleetDirector::REGENT && p.fleet().allDrones().empty());
+	p.ufo()->x = x + 420;
+	p.ufo()->y = p.ship()->y - 260;
+	p.fleet().currentAttack().volley = 1;
+	p.ufo()->hp = p.ufo()->maxHp / 2;
+	p.updateUfoBehavior(16);
+	assert(p.projectiles().enemyShotsFired() == 9 && p.fleet().allDrones().size() == 1);
+	p.launchDrone(x + 220, p.ship()->y - 70, false);
+	p.fleet().allDrones()[1].timer = 650;
+	p.updateBullets(440);
+	p.updatePanel();
+	snapshot(g, "regente");
 	g.unload();
 }
 
@@ -535,95 +538,98 @@ static void testHangar()
 	GameSettings::daily() = false;
 	auto &h = PlayStats::hangar();
 	assert(h.logs == 7 && h.scrap >= 12);
-	assert(!PlayStats::equip(H::LOGS,1));
+	assert(!PlayStats::equip(H::LOGS, 1));
 	int balance = h.scrap;
 	StateMenu menu;
 	menu.load();
 	auto key = [&](int code) {
 		auto &im = InputManager::getInstance();
-		im.keyDown[code] = true;
+		im.injectKeyDown(code, true);
 		assert(menu.update(16) == STATE);
-		im.keyDown[code] = false;
+		im.injectKeyDown(code, false);
 	};
 	key(SDLK_g);
-	assert(menu.inHangar);
+	assert(menu.isInHangar());
 	key(SDLK_DOWN);
-	snapshot(menu,"hangar");
+	snapshot(menu, "hangar");
 	key(SDLK_RETURN);
-	assert(h.active(H::HULL) == H::VESPER && h.scrap == balance-12);
+	assert(h.active(H::HULL) == H::VESPER && h.scrap == balance - 12);
 	key(SDLK_UP);
 	key(SDLK_RETURN);
 	key(SDLK_DOWN);
 	key(SDLK_RETURN);
-	assert(h.scrap == balance-12);
+	assert(h.scrap == balance - 12);
 	key(SDLK_6);
-	snapshot(menu,"diario");
+	snapshot(menu, "diario");
 	key(SDLK_ESCAPE);
-	assert(!menu.inHangar);
+	assert(!menu.isInHangar());
 	menu.unload();
 	h = Hangar();
 	PlayStats::load();
-	assert(h.active(H::HULL) == H::VESPER && h.scrap == balance-12 && h.logs == 7);
+	assert(h.active(H::HULL) == H::VESPER && h.scrap == balance - 12 && h.logs == 7);
 	h.scrap = 0;
-	assert(!PlayStats::equip(H::HULL,H::ATLAS) && h.active(H::HULL) == H::VESPER);
+	assert(!PlayStats::equip(H::HULL, H::ATLAS) && h.active(H::HULL) == H::VESPER);
 	h.scrap = 60;
-	for(int i = H::STARTER; i <= H::CONTRACT; ++i) assert(PlayStats::equip(i,1));
+	for(int i = H::STARTER; i <= H::CONTRACT; ++i) assert(PlayStats::equip(i, 1));
 	StateGame g;
 	g.load();
-	g.updateModules(16);
-	assert(g.ship->engine > 1 && g.collisionCost(10) == 13 && g.effects.paint == 1);
-	assert(g.fuel == 80 && g.run.level[Expedition::MAGNET] == 1);
-	assert(std::count(g.run.events.begin(),g.run.events.end(),Expedition::RELAY)==1);
-	g.patrolTimer = 1;
-	g.updateDrones(16);
-	assert(!g.drones.empty());
-	g.run.events[0] = Expedition::RELAY;
-	g.travel(Expedition::UNKNOWN);
-	press(g,SDLK_1);
-	assert(g.run.percent()==50 && g.ship->hp==85 && g.run.hull == H::VESPER);
+	StateGameTestProbe p(g);
+	p.updateModules(16);
+	assert(p.ship()->engineFactor() > 1 && p.collisionCost(10) == 13 && p.effects().paint == 1);
+	assert(p.fuel() == 80 && p.run().level[Expedition::MAGNET] == 1);
+	assert(std::count(p.run().events.begin(), p.run().events.end(), Expedition::RELAY) == 1);
+	p.fleet().setPatrolTimer(1);
+	p.updateDrones(16);
+	assert(!p.fleet().allDrones().empty());
+	p.run().events[0] = Expedition::RELAY;
+	p.travel(Expedition::UNKNOWN);
+	press(g, SDLK_1);
+	assert(p.run().percent() == 50 && p.ship()->hp == 85 && p.run().hull == H::VESPER);
 	g.unload();
 
-	for(int i = H::HULL; i <= H::CONTRACT; ++i) assert(PlayStats::equip(i,2));
+	for(int i = H::HULL; i <= H::CONTRACT; ++i) assert(PlayStats::equip(i, 2));
 	StateGame heavy;
 	heavy.load();
-	heavy.updateModules(16);
-	assert(heavy.ship->engine < 1 && heavy.collisionCost(10) == 7);
-	assert(heavy.run.level[Expedition::WARP] && heavy.run.contract == H::VACUUM);
-	heavy.updateFuel(1000);
-	assert(fabsf(heavy.fuel-78.8f)<.01f);
-	heavy.ship->hp = 60;
-	heavy.run.events[0] = Expedition::SALVAGE;
-	heavy.travel(Expedition::UNKNOWN);
-	press(heavy,SDLK_1);
-	assert(heavy.ship->hp == 95 && fabsf(heavy.fuel-58.8f)<.01f);
+	StateGameTestProbe ph(heavy);
+	ph.updateModules(16);
+	assert(ph.ship()->engineFactor() < 1 && ph.collisionCost(10) == 7);
+	assert(ph.run().level[Expedition::WARP] && ph.run().contract == H::VACUUM);
+	ph.updateFuel(1000);
+	assert(fabsf(ph.fuel() - 78.8f) < .01f);
+	ph.ship()->hp = 60;
+	ph.run().events[0] = Expedition::SALVAGE;
+	ph.travel(Expedition::UNKNOWN);
+	press(heavy, SDLK_1);
+	assert(ph.ship()->hp == 95 && fabsf(ph.fuel() - 58.8f) < .01f);
 	balance = h.scrap;
-	heavy.endGame(false);
-	heavy.endGame(false);
-	assert(PlayStats::lastScrap() == 4 && h.scrap == balance+4);
+	ph.endGame(false);
+	ph.endGame(false);
+	assert(PlayStats::lastScrap() == 4 && h.scrap == balance + 4);
 	heavy.unload();
 
 	GameSettings::daily() = true;
 	StateGame daily;
 	daily.load();
-	assert(daily.run.hull == 0 && daily.run.contract == 0 && !daily.run.acquired);
-	assert(daily.fuel == 100 && daily.effects.paint == 2);
-	assert(std::count(daily.run.events.begin(),daily.run.events.end(),Expedition::SALVAGE)==0);
+	StateGameTestProbe pd(daily);
+	assert(pd.run().hull == 0 && pd.run().contract == 0 && !pd.run().acquired);
+	assert(pd.fuel() == 100 && pd.effects().paint == 2);
+	assert(std::count(pd.run().events.begin(), pd.run().events.end(), Expedition::SALVAGE) == 0);
 	daily.unload();
 	GameSettings::daily() = false;
 	GameSettings::gameMode() = MODE_TRAV;
-	assert(h.active(H::HULL)==0 && h.active(H::STARTER)==0);
-	FILE *legacy = fopen(PLAYSTATS_FILE,"w");
+	assert(h.active(H::HULL) == 0 && h.active(H::STARTER) == 0);
+	FILE *legacy = fopen(PLAYSTATS_FILE, "w");
 	assert(legacy);
-	fputs("best0_1=994\nufos=9\n",legacy);
+	fputs("best0_1=994\nufos=9\n", legacy);
 	fclose(legacy);
 	PlayStats::load();
-	assert(!h.scrap && !h.owned && !h.equipped[0] && PlayStats::bestScore(1)==994);
-	h.equipped = {{-1,500,3,1,2}};
+	assert(!h.scrap && !h.owned && !h.equipped[0] && PlayStats::bestScore(1) == 994);
+	h.equipped = {{-1, 500, 3, 1, 2}};
 	h.scrap = -10;
 	h.validate();
 	for(auto slot : h.equipped) assert(slot == 0);
 	assert(h.scrap == 0);
-	assert(PlayStats::totalUfos()==9);
+	assert(PlayStats::totalUfos() == 9);
 }
 
 static void testRadio()
@@ -632,84 +638,86 @@ static void testRadio()
 	GameSettings::daily() = false;
 	StateGame g;
 	g.load();
-	auto &radio = g.radio;
-	auto &score = g.soundtrack;
-	assert(g.dashSound->sound && g.installSound->sound && g.jumpSound->sound && g.reserveSound->sound);
-	assert(!g.music && Mix_Playing(0) && Mix_Playing(1) && Mix_Playing(2));
-	assert(g.sfxEngine->channel >= 3);
-	assert(score.volume[0] > 0 && !score.volume[1] && !score.volume[2]);
-	assert(g.dangerLevel() == 0);
-	g.ship->hp = 45;
-	assert(g.dangerLevel() == 1);
-	g.ship->hp = 15;
-	assert(g.dangerLevel() == 2);
-	for(int i=0;i<100;++i) score.update(16,g.dangerLevel(),false);
-	assert(score.volume[1] > 65 && score.volume[2] > 50);
-	for(int i=0;i<100;++i) score.update(16,0,true);
-	assert(score.volume[1] < 30 && score.volume[2] < 30);
-	for(int i=0;i<900;++i) score.update(16,0,false);
-	assert(!score.volume[1] && !score.volume[2]);
-	g.ship->hp = 100;
+	StateGameTestProbe p(g);
+	auto &radio = p.radio();
+	auto &score = p.soundtrack();
+	assert(p.dashSound()->hasSound() && p.installSound()->hasSound() &&
+	       p.jumpSound()->hasSound() && p.reserveSound()->hasSound());
+	assert(!p.music() && Mix_Playing(0) && Mix_Playing(1) && Mix_Playing(2));
+	assert(p.sfxEngine()->activeChannel() >= 3);
+	assert(score.layerVolume(0) > 0 && !score.layerVolume(1) && !score.layerVolume(2));
+	assert(p.dangerLevel() == 0);
+	p.ship()->hp = 45;
+	assert(p.dangerLevel() == 1);
+	p.ship()->hp = 15;
+	assert(p.dangerLevel() == 2);
+	for(int i = 0; i < 100; ++i) score.update(16, p.dangerLevel(), false);
+	assert(score.layerVolume(1) > 65 && score.layerVolume(2) > 50);
+	for(int i = 0; i < 100; ++i) score.update(16, 0, true);
+	assert(score.layerVolume(1) < 30 && score.layerVolume(2) < 30);
+	for(int i = 0; i < 900; ++i) score.update(16, 0, false);
+	assert(!score.layerVolume(1) && !score.layerVolume(2));
+	p.ship()->hp = 100;
 
 	Audio::setSoundVolume(48);
 	Audio::setMusicVolume(80);
-	assert(Mix_Volume(1,-1) == 80 && Mix_Volume(g.sfxEngine->channel,-1) == 48);
+	assert(Mix_Volume(1, -1) == 80 && Mix_Volume(p.sfxEngine()->activeChannel(), -1) == 48);
 	Audio::toggleMute();
-	assert(!Mix_Volume(1,-1) && !Mix_Volume(g.sfxEngine->channel,-1));
+	assert(!Mix_Volume(1, -1) && !Mix_Volume(p.sfxEngine()->activeChannel(), -1));
 	Audio::setMusicVolume(64);
-	assert(!Audio::isMuted() && Mix_Volume(g.sfxEngine->channel,-1) == 48);
+	assert(!Audio::isMuted() && Mix_Volume(p.sfxEngine()->activeChannel(), -1) == 48);
 	Audio::setSoundVolume(MIX_MAX_VOLUME);
 	Audio::setMusicVolume(MIX_MAX_VOLUME);
 
 	assert(PlayStats::radioOn());
-	radio.update(4199,Expedition::NONE);
+	radio.update(4199, Expedition::NONE);
 	assert(!radio.visible());
-	radio.update(1,Expedition::NONE);
-	assert(radio.visible() && radio.voice == FlightRadio::BIA);
-	snapshot(g,"bia");
-	int remaining = radio.remaining;
-	press(g,SDLK_ESCAPE);
+	radio.update(1, Expedition::NONE);
+	assert(radio.visible() && radio.currentVoice() == FlightRadio::BIA);
+	snapshot(g, "bia");
+	int remaining = radio.remainingMs();
+	press(g, SDLK_ESCAPE);
 	g.update(500);
-	assert(g.paused && radio.remaining == remaining);
-	press(g,SDLK_b);
+	assert(p.paused() && radio.remainingMs() == remaining);
+	press(g, SDLK_b);
 	assert(!radio.visible() && !PlayStats::radioOn());
 	PlayStats::radioOn() = true;
 	PlayStats::load();
 	assert(!PlayStats::radioOn());
-	press(g,SDLK_b);
-	press(g,SDLK_ESCAPE);
+	press(g, SDLK_b);
+	press(g, SDLK_ESCAPE);
 
 	for(int n = 1; n <= 6; ++n)
 	{
 		radio.enter(n);
-		for(int i=0;i<2;++i)
+		for(int i = 0; i < 2; ++i)
 		{
-			radio.update(i ? 21000 : 4200,Expedition::NONE);
-			assert(radio.visible() && radio.message->getWidth() < 1010);
+			radio.update(i ? 21000 : 4200, Expedition::NONE);
+			assert(radio.visible() && radio.messageWidth() < 1010);
 		}
 	}
-	for(int e=0; e<Expedition::NONE; ++e)
+	for(int e = 0; e < Expedition::NONE; ++e)
 	{
 		radio.enter(3);
 		auto event = static_cast<Expedition::Event>(e);
-		for(int ms : {4200,21000,15000}) radio.update(ms,event);
-		assert(radio.chapter == 3 && radio.message->getWidth() < 1010);
+		for(int ms : {4200, 21000, 15000}) radio.update(ms, event);
+		assert(radio.currentChapter() == 3 && radio.messageWidth() < 1010);
 	}
 	unsigned seed = PlayStats::runSeed();
-	for(unsigned sample : {0u,255u})
+	for(unsigned sample : {0u, 255u})
 	{
 		PlayStats::runSeed() = sample;
-		radio.heard.reset();
-		for(int i=0;i<FlightRadio::COUNT;++i)
+		radio.resetHeard();
+		for(int i = 0; i < FlightRadio::COUNT; ++i)
 		{
 			radio.clear();
 			auto cue = static_cast<FlightRadio::Cue>(i);
 			radio.react(cue);
-			radio.update(16,Expedition::NONE);
-			assert(radio.visible() && radio.message->getWidth() < 1010);
+			radio.update(16, Expedition::NONE);
+			assert(radio.visible() && radio.messageWidth() < 1010);
 			radio.clear();
 			radio.react(cue);
-			assert(radio.pending == FlightRadio::COUNT);
+			assert(radio.pendingCue() == FlightRadio::COUNT);
 		}
 	}
 	PlayStats::runSeed() = seed;
@@ -733,13 +741,69 @@ static void testDaily()
 	PlayStats::saveRun(456, 0, 0, false);
 	GameSettings::difficulty() = DIF_FACIL;
 	assert(PlayStats::dailyBestToday() == -1);
-	PlayStats::dailyMap().clear();
-	PlayStats::times().clear();
+	PlayStats::clearCachedMaps();
 	PlayStats::load();
 	GameSettings::difficulty() = DIF_NORMAL;
 	assert(PlayStats::dailyBestToday() == 456 && PlayStats::bestTime(42) == 5234);
 	GameSettings::gameMode() = MODE_TRAV;
 	assert(PlayStats::dailyBestToday() == 123);
+}
+
+static void testSafetyRegressions()
+{
+	// Save com linha ach= curta/antiga nao deve ler alem do terminador.
+	for(int i = 0; i < ACH_COUNT; ++i) PlayStats::achFlags()[i] = false;
+	FILE *f = fopen(PLAYSTATS_FILE, "w");
+	assert(f);
+	fputs("ach=1,0,1\n", f);
+	fclose(f);
+	PlayStats::load();
+	assert(PlayStats::ach(0) && !PlayStats::ach(1) && PlayStats::ach(2) && !PlayStats::ach(3));
+	assert(PlayStats::raceTime(-50) == "00:00,00");
+
+	// Animacao rotacionada deve atualizar quadros e ignorar frameTime <= 0.
+	Animation anim("img/BoomSheet.png", 100, 8);
+	anim.rotoZoom(35.0f);
+	anim.setFrameTime(0);
+	assert(anim.getFrameTime() == 100);
+	int x0 = anim.getClip()->x;
+	anim.update(100);
+	assert(anim.getClip()->x > x0);
+	anim.restart();
+	assert(anim.getClip()->x == 0);
+
+	// Tipo de audio invalido nao deixa ponteiros nao inicializados.
+	Audio invalid("sfx/boom.wav", 99);
+	assert(!invalid.hasSound());
+
+	// Moon com center nulo e TileMap vazio nao causam crash.
+	Sprite moonSpr("img/Lua.png");
+	Moon orphanMoon(&moonSpr, 1, NULL);
+	orphanMoon.update(16);
+	TileMap emptyMap(0, 0, 0);
+	assert(!emptyMap.solidAt(10, 10));
+
+	// Bounds checks em Hangar, Expedition e GameSettings.
+	assert(Hangar::cost(-1, 1) == 0 && Hangar::cost(99, 1) == 0);
+	assert(std::string(Expedition::sectorName(99)).empty());
+	assert(std::string(Expedition::techName(-1)).empty());
+
+	// Parada do loop de projeteis ao abrir escolha de tecnologia via killUfo.
+	GameSettings::gameMode() = MODE_PTS;
+	GameSettings::daily() = false;
+	StateGame g;
+	g.load();
+	StateGameTestProbe p(g);
+	p.ufo()->hp = 1;
+	ProjectileSystem::Bullet b1 = {p.ufo()->x + p.ufo()->w/2, p.ufo()->y + p.ufo()->h/2, 0, 0, 500, 1, 0, false};
+	ProjectileSystem::Bullet b2 = {10, 10, 1.0f, 0, 500, 1, 0, false};
+	p.projectiles().allBullets().push_back(b1);
+	p.projectiles().allBullets().push_back(b2);
+	p.updateBullets(16);
+	assert(p.run().panel == Expedition::TECHNOLOGY);
+	// b2 nao deve ter avancado apos b1 abrir o painel de tecnologia.
+	assert(p.projectiles().allBullets().size() == 1 && p.projectiles().allBullets()[0].x == 10.0f);
+	g.unload();
 }
 
 int main()
@@ -749,7 +813,7 @@ int main()
 	InputManager &im = InputManager::getInstance();
 	im.update();
 	Uint8 keys[N_KEYS] = {};
-	im.keyboard = keys;
+	im.setKeyboardBuffer(keys);
 	testFlight(keys);
 	testBorders(keys);
 	testRace();
@@ -760,6 +824,7 @@ int main()
 	testRadio();
 	testDaily();
 	testHangar();
+	testSafetyRegressions();
 	SDLBase::unloadSDL();
-	puts("OK: radio, trilha, volume, frota, chefes, hangar, sucata, diario, jornada, setores, rotas, eventos, tecnologias, voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas e recordes.");
+	puts("OK: radio, trilha, volume, frota, chefes, hangar, sucata, diario, jornada, setores, rotas, eventos, tecnologias, voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas, recordes e regressoes.");
 }

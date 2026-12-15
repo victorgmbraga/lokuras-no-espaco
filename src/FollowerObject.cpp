@@ -10,7 +10,8 @@
 #include <cmath>
 
 FollowerObject::FollowerObject(Sprite* sprite, float x, float y):
-	GameObject(x, y, sprite->getRenderWidth(), sprite->getRenderHeight())
+	GameObject(x, y, sprite ? static_cast<float>(sprite->getRenderWidth()) : 0.0f,
+	           sprite ? static_cast<float>(sprite->getRenderHeight()) : 0.0f)
 {
 	this->sprite = sprite;
 	speedX = 0;
@@ -24,14 +25,6 @@ FollowerObject::FollowerObject(Sprite* sprite, float x, float y):
 	maxHp = UFO_MAX_HP;
 	renderOffsetX = 0;
 	renderOffsetY = 0;
-	xCoordinatesQueue = new std::queue<float>;
-	yCoordinatesQueue = new std::queue<float>;
-}
-
-FollowerObject::~FollowerObject()
-{
-	delete(xCoordinatesQueue);
-	delete(yCoordinatesQueue);
 }
 
 void FollowerObject::setAutonomous(bool value)
@@ -51,14 +44,14 @@ void FollowerObject::setChaseSpeed(float speed)
 
 void FollowerObject::setHitbox(float width, float height)
 {
-	float spriteW = sprite->getRenderWidth();
-	float spriteH = sprite->getRenderHeight();
+	if (!sprite)
+		return;
+	float spriteW = static_cast<float>(sprite->getRenderWidth());
+	float spriteH = static_cast<float>(sprite->getRenderHeight());
 
 	if(width <= 0 || height <= 0 || width > spriteW || height > spriteH)
 		return;
 
-	// Mantem o centro do objeto (e o sprite no mesmo lugar) e encolhe a
-	// caixa de colisao em volta dele.
 	float centerX = x + w/2;
 	float centerY = y + h/2;
 
@@ -71,15 +64,13 @@ void FollowerObject::setHitbox(float width, float height)
 	renderOffsetY = (spriteH - h) / 2;
 }
 
-bool FollowerObject::isAutonomous()
+bool FollowerObject::isAutonomous() const
 {
 	return autonomous;
 }
 
 void FollowerObject::update(int dt)
 {
-	// Modo perseguidor (UFO da partida): avanca sempre na direcao do
-	// centro do alvo, com velocidade controlada pelo StateGame.
 	if(autonomous)
 	{
 		if(target)
@@ -100,9 +91,6 @@ void FollowerObject::update(int dt)
 		return;
 	}
 
-	// Captura o input do botão direito do mouse. Se sim, coloca
-	// a posição dele na fila de ações. O destino guarda o ponto onde o
-	// CENTRO do objeto deve parar (por isso o meio dos tamanhos).
 	if(InputManager::getInstance().isMouseDown(3))
 	{
 		int mousePosX = InputManager::getInstance().mousePosX();
@@ -113,82 +101,67 @@ void FollowerObject::update(int dt)
 		enqueueCommand(mousePosX + cameraX - w/2, mousePosY + cameraY - h/2);
 	}
 
-	// Se há um destino na pilha, muda a velocidade do objeto.
-	if(!(bool)xCoordinatesQueue->empty() || !(bool)yCoordinatesQueue->empty())
+	if(!xCoordinatesQueue.empty() && !yCoordinatesQueue.empty())
 	{
-		if(!deltaX)
-			deltaX = xCoordinatesQueue->front() - x;
-		if(!deltaY)
-			deltaY = yCoordinatesQueue->front() - y;
+		if(deltaX == 0.0f)
+			deltaX = xCoordinatesQueue.front() - x;
+		if(deltaY == 0.0f)
+			deltaY = yCoordinatesQueue.front() - y;
 
 		speedX = FOLLOW_SPEED * deltaX * dt;
 		speedY = FOLLOW_SPEED * deltaY * dt;
 
-		// Limita a velocidade: com dt real grande, delta*0.0008*dt pode
-		// dar um passo desproporcional.
 		float cap = FOLLOW_MAX * dt;
-		if(speedX > cap)
-			speedX = cap;
-		if(speedX < -cap)
-			speedX = -cap;
-		if(speedY > cap)
-			speedY = cap;
-		if(speedY < -cap)
-			speedY = -cap;
+		if(speedX > cap) speedX = cap;
+		if(speedX < -cap) speedX = -cap;
+		if(speedY > cap) speedY = cap;
+		if(speedY < -cap) speedY = -cap;
 
-		if((deltaX >= 0 && x >= xCoordinatesQueue->front()) || (deltaX <= 0 && x <= xCoordinatesQueue->front()) ||
-			(deltaY >= 0 && y >= yCoordinatesQueue->front()) || (deltaY <= 0 && y <= yCoordinatesQueue->front()))
+		bool doneX = (deltaX >= 0 && x >= xCoordinatesQueue.front()) || (deltaX <= 0 && x <= xCoordinatesQueue.front());
+		bool doneY = (deltaY >= 0 && y >= yCoordinatesQueue.front()) || (deltaY <= 0 && y <= yCoordinatesQueue.front());
+		if(doneX && doneY)
 		{
-			x = xCoordinatesQueue->front();
-			y = yCoordinatesQueue->front();
+			x = xCoordinatesQueue.front();
+			y = yCoordinatesQueue.front();
 
-			xCoordinatesQueue->pop();
-			yCoordinatesQueue->pop();
+			xCoordinatesQueue.pop();
+			yCoordinatesQueue.pop();
 
-			speedX = 0;
-			speedY = 0;
-
-			deltaX = 0;
-			deltaY = 0;
+			speedX = speedY = deltaX = deltaY = 0;
 		}
 		else
 		{
-			x += speedX;
-			y += speedY;
+			if (!doneX) x += speedX;
+			if (!doneY) y += speedY;
 		}
 	}
 }
 
 void FollowerObject::render(float cameraX, float cameraY)
 {
-	// A hitbox pode ser menor que o sprite (UFO com margens transparentes);
-	// o offset mantem a imagem exatamente onde estava em relacao ao centro.
 	if(sprite)
-		sprite->render(x - cameraX - renderOffsetX, y - cameraY - renderOffsetY);
+		sprite->render(static_cast<int>(x - cameraX - renderOffsetX),
+		               static_cast<int>(y - cameraY - renderOffsetY));
 }
 
-void FollowerObject::renderQueueLines(float cameraX, float cameraY)
+void FollowerObject::renderQueueLines(float cameraX, float cameraY) const
 {
-	// Copias locais das filas: a original NAO e tocada (antes ela era
-	// esvaziada e recriada a cada frame - vazamento em todo frame ativo).
-	std::queue<float> auxX(*xCoordinatesQueue);
-	std::queue<float> auxY(*yCoordinatesQueue);
+	std::queue<float> auxX(xCoordinatesQueue);
+	std::queue<float> auxY(yCoordinatesQueue);
 
-	// A cadeia de linhas sai do CENTRO do objeto e passa pelos centros.
-	float x = this->x + w/2;
-	float y = this->y + h/2;
-	float destX;
-	float destY;
+	float curX = this->x + w/2;
+	float curY = this->y + h/2;
 
-	while(!(bool)auxX.empty())
+	while(!auxX.empty() && !auxY.empty())
 	{
-		destX = auxX.front() + w/2;
-		destY = auxY.front() + h/2;
+		float destX = auxX.front() + w/2;
+		float destY = auxY.front() + h/2;
 
-		SDLBase::drawLine(x - cameraX, y - cameraY, destX - cameraX, destY - cameraY, 0xFFFFFF, 1);
+		SDLBase::drawLine(static_cast<int>(curX - cameraX), static_cast<int>(curY - cameraY),
+		                  static_cast<int>(destX - cameraX), static_cast<int>(destY - cameraY), 0xFFFFFF, 1);
 
-		x = destX;
-		y = destY;
+		curX = destX;
+		curY = destY;
 
 		auxX.pop();
 		auxY.pop();
@@ -197,6 +170,6 @@ void FollowerObject::renderQueueLines(float cameraX, float cameraY)
 
 void FollowerObject::enqueueCommand(float x, float y)
 {
-	xCoordinatesQueue->push(x);
-	yCoordinatesQueue->push(y);
+	xCoordinatesQueue.push(x);
+	yCoordinatesQueue.push(y);
 }

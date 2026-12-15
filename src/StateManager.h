@@ -8,9 +8,6 @@
 #ifndef STATEMANAGER_H_
 #define STATEMANAGER_H_
 
-// Os codigos STATE_* agora moram em State.h (estados precisam devolver
-// esses codigos sem conhecer o StateManager).
-
 #include "SDLBase.h"
 #include "Timer.h"
 #include "InputManager.h"
@@ -18,20 +15,20 @@
 #include "StateGame.h"
 #include "StateMenu.h"
 #include "StateWinLose.h"
+#include <memory>
 
 class StateManager
 {
 	private:
-		State *currentState;
+		std::unique_ptr<State> currentState;
 		int stack;
-		Timer *timer;
+		Timer timer;
 		int dt;
 
 		// Estado do loop central. Sao membros (e nao locais do run()) porque
-		// no build web cada frame roda em um callback do navegador - veja
-		// StateManager.cpp.
+		// no build web cada frame roda em um callback do navegador.
 		bool quit;
-		int fadeAlpha;
+		float fadeAlpha;
 		int fadePhase;
 		int targetCode;
 
@@ -41,6 +38,9 @@ class StateManager
 		#ifdef __EMSCRIPTEN__
 		static void frameCallback(void *arg);
 		#endif
+
+		StateManager(const StateManager&) = delete;
+		StateManager& operator=(const StateManager&) = delete;
 	public:
 		StateManager();
 		virtual ~StateManager();

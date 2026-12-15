@@ -6,13 +6,18 @@
  */
 
 #include "InputManager.h"
-
-InputManager* InputManager::instance = NULL;
+#include <cstring>
 
 InputManager::InputManager()
 {
 	mouse = 0;
 	keyboard = NULL;
+	std::memset(keyDown, 0, sizeof(keyDown));
+	std::memset(keyUp, 0, sizeof(keyUp));
+	std::memset(mouseDown, 0, sizeof(mouseDown));
+	std::memset(mouseUp, 0, sizeof(mouseUp));
+	std::memset(joyButtonState, 0, sizeof(joyButtonState));
+	std::memset(joyButtonUp, 0, sizeof(joyButtonUp));
 	mouseX = 0;
 	mouseY = 0;
 	quit = false;
@@ -20,60 +25,50 @@ InputManager::InputManager()
 	altEnterDown = false;
 	joystick = NULL;
 
-	for (int i = 0; i < 2; ++i)
-		joyAxes[i] = 0;
-
 	// Abre o primeiro joystick/gamepad, se houver (opcional).
-	if (SDL_NumJoysticks() > 0)
+	if (SDL_WasInit(SDL_INIT_JOYSTICK) && SDL_NumJoysticks() > 0)
 	{
 		joystick = SDL_JoystickOpen(0);
 		if (joystick == NULL)
-			cerr << "InputManager: nao foi possivel abrir o joystick 0: " << SDL_GetError() << endl;
+			std::cerr << "InputManager: nao foi possivel abrir o joystick 0: " << SDL_GetError() << std::endl;
 		else
 			SDL_JoystickEventState(SDL_ENABLE);
 	}
-
-	//update();
 }
 
 InputManager& InputManager::getInstance()
 {
-	if (!instance)
-		instance = new InputManager();
-	return *instance;
+	static InputManager instance;
+	return instance;
+}
+
+void InputManager::shutdown()
+{
+	if (joystick != NULL)
+	{
+		if (SDL_WasInit(SDL_INIT_JOYSTICK))
+			SDL_JoystickClose(joystick);
+		joystick = NULL;
+	}
+	keyboard = NULL;
 }
 
 void InputManager::update()
 {
 	SDL_Event event;
 
-	for(int i = 0; i < N_KEYS; ++i)
-	{
-		keyDown[i] = false;
-		keyUp[i] = false;
-	}
-
-	for(int i = 0; i < N_MOUSE_BUTTONS; ++i)
-	{
-		mouseDown[i] = false;
-		mouseUp[i] = false;
-	}
-
-	for(int i = 0; i < N_JOY_BUTTONS; ++i)
-	{
-		joyButtonState[i] = false;
-		joyButtonUp[i] = false;
-	}
-
-	for (int i = 0; i < 2; ++i)
-		joyAxes[i] = 0;
+	std::memset(keyDown, 0, sizeof(keyDown));
+	std::memset(keyUp, 0, sizeof(keyUp));
+	std::memset(mouseDown, 0, sizeof(mouseDown));
+	std::memset(mouseUp, 0, sizeof(mouseUp));
+	std::memset(joyButtonState, 0, sizeof(joyButtonState));
+	std::memset(joyButtonUp, 0, sizeof(joyButtonUp));
 
 	mouse = SDL_GetMouseState(NULL, NULL);
 	keyboard = SDL_GetKeyState(NULL);
 
 	while(SDL_PollEvent(&event))
 	{
-		/* verifica tipo do evento e toma a ação */
 		switch (event.type)
 		{
 			case SDL_KEYDOWN:
@@ -102,29 +97,19 @@ void InputManager::update()
 			case SDL_MOUSEBUTTONDOWN:
 				mouseX = event.button.x;
 				mouseY = event.button.y;
-				// Botões fora da faixa (incluindo roda) nunca mais estouram o array.
-				if (event.button.button >= 0 && event.button.button < N_MOUSE_BUTTONS)
+				if (event.button.button < N_MOUSE_BUTTONS)
 					mouseDown[event.button.button] = true;
 				break;
 			case SDL_MOUSEBUTTONUP:
-				if (event.button.button >= 0 && event.button.button < N_MOUSE_BUTTONS)
+				if (event.button.button < N_MOUSE_BUTTONS)
 					mouseUp[event.button.button] = true;
 				break;
-			case SDL_JOYAXISMOTION:
-				if (event.jaxis.axis < 2)
-				{
-					Sint16 value = event.jaxis.value;
-					// Zona morta conservadora (~24% do curso).
-					int dead = 8000;
-					joyAxes[event.jaxis.axis] = value > dead ? 1 : (value < -dead ? -1 : 0);
-				}
-				break;
 			case SDL_JOYBUTTONDOWN:
-				if (event.jbutton.button >= 0 && event.jbutton.button < N_JOY_BUTTONS)
+				if (event.jbutton.button < N_JOY_BUTTONS)
 					joyButtonState[event.jbutton.button] = true;
 				break;
 			case SDL_JOYBUTTONUP:
-				if (event.jbutton.button >= 0 && event.jbutton.button < N_JOY_BUTTONS)
+				if (event.jbutton.button < N_JOY_BUTTONS)
 					joyButtonUp[event.jbutton.button] = true;
 				break;
 			case SDL_QUIT:
@@ -134,77 +119,65 @@ void InputManager::update()
 	}
 }
 
-bool InputManager::isKeyDown(int key)
+bool InputManager::isKeyDown(int key) const
 {
 	return key >= 0 && key < N_KEYS && keyDown[key];
 }
 
-bool InputManager::isKeyUp(int key)
+bool InputManager::isKeyUp(int key) const
 {
 	return key >= 0 && key < N_KEYS && keyUp[key];
 }
 
-bool InputManager::isKeyPressed(int key)
+bool InputManager::isKeyPressed(int key) const
 {
-	return key >= 0 && key < N_KEYS && keyboard[key];
+	return keyboard != NULL && key >= 0 && key < N_KEYS && keyboard[key] != 0;
 }
 
-bool InputManager::isMouseDown(int button)
+bool InputManager::isMouseDown(int button) const
 {
 	return button >= 0 && button < N_MOUSE_BUTTONS && mouseDown[button];
 }
 
-bool InputManager::isMouseUp(int button)
+bool InputManager::isMouseUp(int button) const
 {
 	return button >= 0 && button < N_MOUSE_BUTTONS && mouseUp[button];
 }
 
 // "Pressionado agora": o press event chegou neste frame.
-bool InputManager::isMousePressed(Uint8 button)
+bool InputManager::isMousePressed(Uint8 button) const
 {
 	return button < N_MOUSE_BUTTONS && mouseDown[button];
 }
 
 // "Segurado": estado atual do botão (polling da SDL, não eventos).
-bool InputManager::isMouseHeld(Uint8 button)
+bool InputManager::isMouseHeld(Uint8 button) const
 {
 	return button >= 1 && button <= 8 && (mouse & SDL_BUTTON(button));
 }
 
-int InputManager::mousePosX()
+int InputManager::mousePosX() const
 {
 	return mouseX;
 }
 
-int InputManager::mousePosY()
+int InputManager::mousePosY() const
 {
 	return mouseY;
 }
 
-bool InputManager::isMouseInside(SDL_Rect *rect)
+bool InputManager::isMouseInside(SDL_Rect *rect) const
 {
-	int x = rect->x;
-	int y = rect->y;
-	int w = rect->x + rect->w;
-	int h = rect->y + rect->h;
-
-	if(mouseX >= x)
-		if(mouseX <= w)
-			if(mouseY >= y)
-				if(mouseY <= h)
-					return true;
-	return false;
-}
-
-int InputManager::getJoyAxis(int axis)
-{
-	return axis >= 0 && axis < 2 ? joyAxes[axis] : 0;
+	if (!rect)
+		return false;
+	return mouseX >= rect->x && mouseX <= rect->x + rect->w &&
+	       mouseY >= rect->y && mouseY <= rect->y + rect->h;
 }
 
 // Tenta abrir o joystick 0 sob demanda (hotplug: conectado depois do inicio).
 static SDL_Joystick* abrirJoystickSePreciso(SDL_Joystick *atual)
 {
-	if(atual != NULL || SDL_NumJoysticks() <= 0)
+	if(atual != NULL || !SDL_WasInit(SDL_INIT_JOYSTICK) || SDL_NumJoysticks() <= 0)
 		return atual;
 	SDL_Joystick *joy = SDL_JoystickOpen(0);
 	if(joy != NULL)
@@ -220,23 +193,23 @@ float InputManager::getJoyAxisRaw(int axis)
 	if(joystick == NULL)
 		return 0.0f;
 	Sint16 v = SDL_JoystickGetAxis(joystick, axis);
-	float f = (float)v / 32768.0f;
+	float f = static_cast<float>(v) / 32768.0f;
 	if(f > 1.0f)
 		f = 1.0f;
 	if(f < -1.0f)
 		f = -1.0f;
-	// Mesma zona morta dos eventos (~24% do curso).
+	// Zona morta (~24% do curso).
 	if(f > -0.24f && f < 0.24f)
 		return 0.0f;
 	return f;
 }
 
-bool InputManager::isJoyDown(int button)
+bool InputManager::isJoyDown(int button) const
 {
 	return button >= 0 && button < N_JOY_BUTTONS && joyButtonState[button];
 }
 
-bool InputManager::isJoyUp(int button)
+bool InputManager::isJoyUp(int button) const
 {
 	return button >= 0 && button < N_JOY_BUTTONS && joyButtonUp[button];
 }
@@ -251,7 +224,7 @@ bool InputManager::isJoyHeld(int button)
 	return SDL_JoystickGetButton(joystick, button) != 0;
 }
 
-bool InputManager::quitGame()
+bool InputManager::quitGame() const
 {
 	return quit;
 }
@@ -261,4 +234,22 @@ bool InputManager::consumeFullscreenToggle()
 	bool requested = fullscreenToggle;
 	fullscreenToggle = false;
 	return requested;
+}
+
+void InputManager::injectKeyDown(int key, bool down)
+{
+	if (key >= 0 && key < N_KEYS)
+		keyDown[key] = down;
+}
+
+void InputManager::injectMouseDown(int button, bool down)
+{
+	if (button >= 0 && button < N_MOUSE_BUTTONS)
+		mouseDown[button] = down;
+}
+
+void InputManager::injectJoyDown(int button, bool down)
+{
+	if (button >= 0 && button < N_JOY_BUTTONS)
+		joyButtonState[button] = down;
 }

@@ -7,88 +7,66 @@
 
 #include "HUD.h"
 #include "GameSettings.h"
+#include <algorithm>
 #include <cmath>
 
 HUD::HUD()
 {
 	life = 100;
 	fuel = 100;
-	comboMult = 1.0f;
-	comboStreak = 0;
 	pulseMs = 0;
 	hintsOn = true;
 	hintsUntilMs = 12000;
 
-	lifeCounter = new Text(UI_FONT, "VIDA  100", 15, 0, {182, 255, 221}, 25, 15);
-	fuelCounter = new Text(UI_FONT, "COMB  100%", 15, 0, {255, 213, 143}, 25, 41);
-	flightText = new Text(UI_FONT, "", 14, 0, {182, 209, 239}, 305, 41);
-	dashText = new Text(UI_FONT, "", 15, 0, {115, 232, 255}, 305, 15);
-	objectiveText = new Text(UI_FONT, "", 17, 0, {125, 239, 255}, 535, 14);
-	destroyedText = new Text(UI_FONT, "", 15, 0, {170, 196, 224}, 535, 41);
-	timerText = new Text(UI_FONT, "", 18, 0, {242, 249, 255});
-	scoreText = new Text(UI_FONT, "", 16, 0, {139, 255, 206});
-	comboText = new Text(UI_FONT, "", 15, 0, {243, 161, 255}, 966, 15);
-	statusText = new Text(UI_FONT, "", 14, 0, {155, 220, 246}, 966, 41);
+	lifeCounter.reset(new Text(UI_FONT, "VIDA  100", 15, 0, {182, 255, 221, 255}, 25, 15));
+	fuelCounter.reset(new Text(UI_FONT, "COMB  100%", 15, 0, {255, 213, 143, 255}, 25, 41));
+	flightText.reset(new Text(UI_FONT, "", 14, 0, {182, 209, 239, 255}, 305, 41));
+	dashText.reset(new Text(UI_FONT, "", 15, 0, {115, 232, 255, 255}, 305, 15));
+	objectiveText.reset(new Text(UI_FONT, "", 17, 0, {125, 239, 255, 255}, 535, 14));
+	destroyedText.reset(new Text(UI_FONT, "", 15, 0, {170, 196, 224, 255}, 535, 41));
+	timerText.reset(new Text(UI_FONT, "", 18, 0, {242, 249, 255, 255}));
+	scoreText.reset(new Text(UI_FONT, "", 16, 0, {139, 255, 206, 255}));
+	comboText.reset(new Text(UI_FONT, "", 15, 0, {243, 161, 255, 255}, 966, 15));
+	statusText.reset(new Text(UI_FONT, "", 14, 0, {155, 220, 246, 255}, 966, 41));
 
-	bossLabel = new Text(UI_FONT, "UFO", 15, 0, {255, 163, 150});
+	bossLabel.reset(new Text(UI_FONT, "UFO", 15, 0, {255, 163, 150, 255}));
 	bossLife = bossMax = 0;
 	bossWave = 1;
 
-	commandsText = new Text(UI_FONT,
+	commandsText.reset(new Text(UI_FONT,
 		"W  Acelerar       S  Frear e dar ré       A / D  Girar       SHIFT  Impulso       ESPAÇO / Mouse 1  Atirar",
-		15, 0, {228, 243, 255});
-	commandsText3 = new Text(UI_FONT,
+		15, 0, {228, 243, 255, 255}));
+	commandsText3.reset(new Text(UI_FONT,
 		"Painéis bloqueiam tiros      /      C  Assistência      /      H  Dicas      /      B  Rádio      /      F  Menos efeitos      /      ESC  Pausa",
-		14, 0, {156, 189, 218});
-	commandsText->setPos((SCREEN_W - commandsText->getWidth())/2, SCREEN_H - 60);
-	commandsText3->setPos((SCREEN_W - commandsText3->getWidth())/2, SCREEN_H - 34);
+		14, 0, {156, 189, 218, 255}));
+	commandsText->setPos(static_cast<int>((SCREEN_W - commandsText->getWidth())/2), SCREEN_H - 60);
+	commandsText3->setPos(static_cast<int>((SCREEN_W - commandsText3->getWidth())/2), SCREEN_H - 34);
 
-	pauseText = new Text(UI_FONT, "PAUSA", 42, 0, {144, 239, 255});
-	pauseText->setPos((SCREEN_W - pauseText->getWidth())/2, SCREEN_H/2 - 62);
-	pauseHint = new Text(UI_FONT, "", 16, 0, {225, 240, 255});
+	pauseText.reset(new Text(UI_FONT, "PAUSA", 42, 0, {144, 239, 255, 255}));
+	pauseText->setPos(static_cast<int>((SCREEN_W - pauseText->getWidth())/2), SCREEN_H/2 - 62);
+	pauseHint.reset(new Text(UI_FONT, "", 16, 0, {225, 240, 255, 255}));
 	refreshRadio();
 }
 
 void HUD::refreshRadio()
 {
-	pauseHint->setText(string("ESC  Continuar     Q  Menu     B  Rádio ") +
+	pauseHint->setText(std::string("ESC  Continuar     Q  Menu     B  Rádio ") +
 	                   (PlayStats::radioOn() ? "ligado" : "desligado") +
 	                   "     +/-  Música     9/0  Efeitos     M  Mudo");
-	pauseHint->setPos((SCREEN_W - pauseHint->getWidth())/2, SCREEN_H/2 + 18);
-}
-
-HUD::~HUD()
-{
-	delete(lifeCounter);
-	delete(flightText);
-	delete(dashText);
-	delete(fuelCounter);
-	delete(destroyedText);
-	delete(timerText);
-	delete(objectiveText);
-	delete(scoreText);
-	delete(comboText);
-	delete(statusText);
-	delete(commandsText);
-	delete(commandsText3);
-	delete(pauseText);
-	delete(pauseHint);
-	delete(bossLabel);
+	pauseHint->setPos(static_cast<int>((SCREEN_W - pauseHint->getWidth())/2), SCREEN_H/2 + 18);
 }
 
 void HUD::update(int timeMs, int destroyed, int score, float comboMult, int comboStreak,
                  int comboTimer, bool gatePassed)
 {
 	pulseMs = timeMs;
-	this->comboMult = comboMult;
-	this->comboStreak = comboStreak;
 	bool race = GameSettings::gameMode() == MODE_TRAV;
 	timerText->setText(GameSettings::gameMode() == MODE_JOURNEY ? "Voo " + PlayStats::formatTime(timeMs) :
 	                   race ? "Tempo " + PlayStats::raceTime(timeMs) :
 	                   "Faltam " + PlayStats::formatTime(SURVIVAL_MS - timeMs + 999));
-	timerText->setPos(SCREEN_W - timerText->getWidth() - 24, 13);
+	timerText->setPos(static_cast<int>(SCREEN_W - timerText->getWidth() - 24), 13);
 	scoreText->setText("Pontos " + std::to_string(score));
-	scoreText->setPos(SCREEN_W - scoreText->getWidth() - 24, 40);
+	scoreText->setPos(static_cast<int>(SCREEN_W - scoreText->getWidth() - 24), 40);
 
 	if(GameSettings::gameMode() != MODE_JOURNEY)
 	{
@@ -102,7 +80,7 @@ void HUD::update(int timeMs, int destroyed, int score, float comboMult, int comb
 	{
 		char buf[48];
 		int tenths = (comboTimer + 99) / 100;
-		snprintf(buf, sizeof(buf), "×%.2f   %d,%d s", (double)comboMult, tenths/10, tenths%10);
+		snprintf(buf, sizeof(buf), "×%.2f   %d,%d s", static_cast<double>(comboMult), tenths/10, tenths%10);
 		for(char *c = buf; *c; ++c)
 			if(*c == '.')
 				*c = ',';
@@ -112,7 +90,7 @@ void HUD::update(int timeMs, int destroyed, int score, float comboMult, int comb
 		comboText->setText("×1,00");
 }
 
-void HUD::setSector(int sector, int percent, const string &objective)
+void HUD::setSector(int sector, int percent, const std::string &objective)
 {
 	charge = percent;
 	objectiveText->setText(std::to_string(sector) + "/6    Carga   " + std::to_string(percent) + "%");
@@ -144,7 +122,7 @@ void HUD::render(bool roomForHints)
 	renderBossBar();
 	if(roomForHints && hintsOn && pulseMs <= hintsUntilMs)
 	{
-		int width = (int)(std::max)(commandsText->getWidth(), commandsText3->getWidth()) + 40;
+		int width = static_cast<int>((std::max)(commandsText->getWidth(), commandsText3->getWidth())) + 40;
 		SDLBase::drawRect((SCREEN_W-width)/2, SCREEN_H-67, width, 61, 0x091323);
 		commandsText->render();
 		commandsText3->render();
@@ -153,7 +131,6 @@ void HUD::render(bool roomForHints)
 
 void HUD::toggleHints()
 {
-	// Se ja estao visiveis, esconde na hora; senao reexibe por 15 s.
 	if(hintsOn && pulseMs <= hintsUntilMs)
 		hintsOn = false;
 	else
@@ -201,7 +178,7 @@ void HUD::setFlight(const AccObject &ship)
 	else
 		statusText->setText(ship.boosted() ? "TURBO" : "Sem escudo");
 	recharge = ship.dashCooldown();
-	int speed = (int)roundf(hypotf(ship.getVelX(), ship.getVelY())*1000);
+	int speed = static_cast<int>(roundf(hypotf(ship.getVelX(), ship.getVelY())*1000));
 	flightText->setText(std::string(GameSettings::assist() ? "ASSISTIDO" : "VOO LIVRE") +
 	                    "   /   " + std::to_string(speed) + " px/s");
 	if(recharge)
@@ -225,29 +202,27 @@ void HUD::setFuel(int value)
 	fuelCounter->setText("COMB  " + std::to_string(fuel) + "%");
 }
 
-void HUD::setBossLife(int life, int max, int wave, const char *type)
+void HUD::setBossLife(int newLife, int newMax, int wave, const char *type)
 {
-	if(life < 0)
-		life = 0;
-	if(max < 0)
-		max = 0;
+	if(newLife < 0) newLife = 0;
+	if(newMax < 0) newMax = 0;
 
-	if(life == bossLife && max == bossMax && wave == bossWave && bossType == type)
+	if(newLife == bossLife && newMax == bossMax && wave == bossWave && bossType == type)
 		return;
 
-	bossLife = life;
-	bossMax = max;
+	bossLife = newLife;
+	bossMax = newMax;
 	bossWave = wave;
 	bossType = type;
 
-	if(max > 0 && life > 0)
+	if(newMax > 0 && newLife > 0)
 	{
 		if(!bossType.empty())
-			bossLabel->setText(bossType + " " + std::to_string(life) + "/" + std::to_string(max));
+			bossLabel->setText(bossType + " " + std::to_string(newLife) + "/" + std::to_string(newMax));
 		else if(wave > 1)
-			bossLabel->setText("UFO  " + std::to_string(wave) + " " + std::to_string(life) + "/" + std::to_string(max));
+			bossLabel->setText("UFO  " + std::to_string(wave) + " " + std::to_string(newLife) + "/" + std::to_string(newMax));
 		else
-			bossLabel->setText("UFO " + std::to_string(life) + "/" + std::to_string(max));
+			bossLabel->setText("UFO " + std::to_string(newLife) + "/" + std::to_string(newMax));
 	}
 }
 
@@ -259,6 +234,6 @@ void HUD::renderBossBar()
 	const int x = 772, y = 45, barW = 160;
 	SDLBase::drawRect(x, y, barW, 12, 0x43243A);
 	SDLBase::drawRect(x, y, barW * bossLife / bossMax, 12, 0xFF655F);
-	bossLabel->setPos(x + (barW - bossLabel->getWidth())/2, 15);
+	bossLabel->setPos(static_cast<int>(x + (barW - bossLabel->getWidth())/2), 15);
 	bossLabel->render();
 }

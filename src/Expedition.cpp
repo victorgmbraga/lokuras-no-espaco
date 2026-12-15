@@ -4,11 +4,14 @@
 #include "PlayStats.h"
 #include <algorithm>
 
+using std::string;
+using std::to_string;
+
 const char *Expedition::sectorName(int n)
 {
 	static const char *names[] = {"", "Cemitério orbital", "Cinturão de asteroides",
 		"Nebulosa elétrica", "Campo gravitacional", "Colônia alienígena", "Sistema Solar"};
-	return names[n];
+	return (n >= 0 && n <= LAST) ? names[n] : "";
 }
 
 const char *Expedition::briefing(int n)
@@ -19,7 +22,7 @@ const char *Expedition::briefing(int n)
 		"Evite o centro dos poços de gravidade. Use o impulso para escapar.",
 		"A patrulha atira desde o primeiro contato. Use os painéis como cobertura.",
 		"Derrube o Regente com balizas ou tiros e complete a carga para pousar."};
-	return tips[n];
+	return (n >= 0 && n <= LAST) ? tips[n] : "";
 }
 
 const char *Expedition::techName(int id)
@@ -27,20 +30,22 @@ const char *Expedition::techName(int id)
 	static const char *names[] = {"Ímã gravitacional", "Motor de dobra", "Clone holográfico",
 		"Escudo cinético", "Buraco negro portátil", "Reciclagem cósmica", "Motor instável",
 		"Reparo imediato", "Tanque extra", "Créditos alienígenas"};
-	return names[id];
+	return (id >= 0 && id < TECH_COUNT + 3) ? names[id] : "";
 }
 
 const char *Expedition::routeName(Route r)
 {
 	static const char *names[] = {"Segura", "Desconhecida", "Perigosa", "Partida"};
-	return names[r];
+	int idx = static_cast<int>(r);
+	return (idx >= 0 && idx < 4) ? names[idx] : "";
 }
 
 const char *Expedition::eventName(Event e)
 {
 	static const char *names[] = {"Posto clandestino", "Carona alienígena", "Buraco de minhoca",
 		"Planeta perseguidor", "Mercador espacial", "Relé orbital", "Docas de resgate", ""};
-	return names[e];
+	int idx = static_cast<int>(e);
+	return (idx >= 0 && idx <= static_cast<int>(NONE)) ? names[idx] : "";
 }
 
 void Expedition::begin(unsigned mapSeed)
@@ -72,7 +77,8 @@ void Expedition::next(Route choice)
 {
 	++sector;
 	route = choice;
-	event = choice == UNKNOWN ? events[sector-2] : NONE;
+	event = (choice == UNKNOWN && sector >= 2 && static_cast<size_t>(sector - 2) < events.size())
+		? events[sector - 2] : NONE;
 	elapsed = charge = echoMs = pulseMs = retreatMs = stormClock = 0;
 	ready = passenger = false;
 	// Um trajeto pode ser reproduzido mesmo que o combate anterior tenha mudado.
@@ -104,14 +110,16 @@ namespace
 {
 std::unique_ptr<Text> label(const string &s, int size, int color)
 {
-	SDL_Color c = {};
-	c.r = color >> 16; c.g = color >> 8; c.b = color;
+	SDL_Color c = {static_cast<Uint8>((color >> 16) & 0xFF),
+	               static_cast<Uint8>((color >> 8) & 0xFF),
+	               static_cast<Uint8>(color & 0xFF), 255};
 	return std::unique_ptr<Text>(new Text(UI_FONT, s, size, 0, c));
 }
 
 void center(Text *text, int x, int y)
 {
-	text->setPos(x-text->getWidth()/2,y);
+	if (!text) return;
+	text->setPos(static_cast<int>(x - text->getWidth()/2), y);
 	text->render();
 }
 }
@@ -119,15 +127,16 @@ void center(Text *text, int x, int y)
 SDL_Rect ChoicePanel::bounds(int slot) const
 {
 	SDL_Rect r = {};
-	r.x = 640 - count*188 + slot*376 + 8;
+	r.x = static_cast<Sint16>(SCREEN_W/2 - count*188 + slot*376 + 8);
 	r.y = 232; r.w = 360; r.h = 300;
 	return r;
 }
 
-void ChoicePanel::card(int i, int icon, int color, string title, string subtitle, string detail, string extra)
+void ChoicePanel::card(int i, int iconId, int color, const string &title,
+                       const string &subtitle, const string &detail, const string &extra)
 {
 	Card &c = cards[i];
-	c.icon = icon;
+	c.icon = iconId;
 	c.color = color;
 	c.title = label(title, 21, 0xF1F8FF);
 	c.subtitle = label(subtitle, 15, color);
@@ -190,7 +199,8 @@ void ChoicePanel::open(const Expedition &r, int hp, int fuel)
 			"+800 pontos na saída.", "Escolha uma tecnologia extra.", "Comece com 50% de carga.", "Repare até 35 de vida."};
 		static const char *cost[] = {"Custa 10 de vida", "Consumo de combustível +40%", "Gaste 25% do tanque",
 			"Um planeta seguirá sua nave", "Entregue 30% do tanque", "Custa 15 de vida", "Gaste 20% do tanque"};
-		card(0, E::WARP, 0xFFBF64, "Aceitar", "ACORDO", gain[r.event], cost[r.event]);
+		int ev = (r.event >= 0 && r.event < E::NONE) ? static_cast<int>(r.event) : 0;
+		card(0, E::WARP, 0xFFBF64, "Aceitar", "ACORDO", gain[ev], cost[ev]);
 		card(1, E::KINETIC, 0x62E5EE, "Passar direto", "SEM TROCA", "Mantenha seus recursos.", "Siga para o próximo setor");
 	}
 	heading = label(title, 35, 0xEAF8FF);
@@ -226,6 +236,7 @@ void ChoicePanel::icon(int id, int x, int y, int color, int u)
 		"3c4299a599423c00","183c420264783000","183c7e5a18182400",
 		"18187e7e18180000","183c7e7e7e3c1800","3c664c18663c0000"
 	};
+	if(id < 0 || id >= 10) return;
 	for(int j = 0; j < 8; ++j)
 	{
 		const char *p = pixels[id] + 2*j;
@@ -241,8 +252,8 @@ void ChoicePanel::render() const
 {
 	SDLBase::drawOverlay(198);
 	if(destination) SpaceArt::journeyPath(destination,79);
-	center(heading.get(),640,112);
-	center(caption.get(),640,172);
+	center(heading.get(),SCREEN_W/2,112);
+	center(caption.get(),SCREEN_W/2,172);
 	for(int i = 0; i < count; ++i)
 	{
 		SDL_Rect r = bounds(i);
@@ -262,5 +273,5 @@ void ChoicePanel::render() const
 		center(c.detail.get(),x,r.y+218);
 		center(c.extra.get(),x,r.y+253);
 	}
-	center(help.get(),640,580);
+	center(help.get(),SCREEN_W/2,580);
 }

@@ -53,12 +53,12 @@ exit /b 1
 if not exist bin\web mkdir bin\web
 
 rem A lista de fontes e explicita porque o cmd nao expande curingas.
-set "FONTES=src\AccObject.cpp src\Animation.cpp src\Audio.cpp src\Camera.cpp src\Earth.cpp src\Expedition.cpp src\FollowerObject.cpp src\FlightEffects.cpp src\FlightRadio.cpp src\GameObject.cpp src\HUD.cpp src\InputManager.cpp src\main.cpp src\Moon.cpp src\Planet.cpp src\PlanetRed.cpp src\Point.cpp src\SDLBase.cpp src\SpaceArt.cpp src\Sprite.cpp src\StateGame.cpp src\StateGameJourney.cpp src\StateGameFleet.cpp src\StateManager.cpp src\StateMenu.cpp src\StateMenuHangar.cpp src\StateWinLose.cpp src\Text.cpp src\TileMap.cpp src\TileSet.cpp src\Timer.cpp src\Turret.cpp web\compat\sdl12_web.cpp"
+set "FONTES=src\AccObject.cpp src\Animation.cpp src\Audio.cpp src\Camera.cpp src\Earth.cpp src\Expedition.cpp src\FleetDirector.cpp src\FlightEffects.cpp src\FlightRadio.cpp src\FloatingTextPool.cpp src\FollowerObject.cpp src\GameObject.cpp src\HUD.cpp src\InputManager.cpp src\main.cpp src\Moon.cpp src\Planet.cpp src\PlanetRed.cpp src\ProjectileSystem.cpp src\SDLBase.cpp src\SpaceArt.cpp src\Sprite.cpp src\StateGame.cpp src\StateGameJourney.cpp src\StateManager.cpp src\StateMenu.cpp src\StateMenuHangar.cpp src\StateWinLose.cpp src\Text.cpp src\TileMap.cpp src\TileSet.cpp src\Timer.cpp src\Turret.cpp src\WorldGen.cpp web\compat\sdl12_web.cpp"
 
 rem Flags: mesma linguagem/otimizacao do desktop + a pagina do jogo e os ports
 rem (SDL 2 + image/ttf/mixer/gfx). O -lidbfs.js da o /save persistente
 rem (IndexedDB); web\pre.js monta/sincroniza esse diretorio.
-"%EMCC_BIN%" -std=gnu++11 -O2 -w -Isrc -Iweb\compat ^
+"%EMCC_BIN%" -std=gnu++11 -O2 -Wall -Wextra -Isrc -Iweb\compat ^
   %FONTES% ^
   -o bin\web\index.html ^
   -sUSE_SDL=2 -sUSE_SDL_IMAGE=2 -sSDL2_IMAGE_FORMATS=png,jpg ^
@@ -68,14 +68,29 @@ rem (IndexedDB); web\pre.js monta/sincroniza esse diretorio.
   -sENVIRONMENT=web -lidbfs.js ^
   --pre-js web\pre.js ^
   --shell-file web\shell.html ^
-  --preload-file img@img --preload-file sfx@sfx ^
-  --preload-file map@map --preload-file ttf@ttf
+  --preload-file img\Asteroide.png@img/Asteroide.png ^
+  --preload-file img\BoomSheet.png@img/BoomSheet.png ^
+  --preload-file img\Lua.png@img/Lua.png ^
+  --preload-file img\Mina.png@img/Mina.png ^
+  --preload-file img\PlanetaRoxo.png@img/PlanetaRoxo.png ^
+  --preload-file img\PlanetaTerra.png@img/PlanetaTerra.png ^
+  --preload-file img\PlanetaVermelho.png@img/PlanetaVermelho.png ^
+  --preload-file img\PowerCombustivel.png@img/PowerCombustivel.png ^
+  --preload-file img\PowerEscudo.png@img/PowerEscudo.png ^
+  --preload-file img\PowerTurbo.png@img/PowerTurbo.png ^
+  --preload-file img\PowerVida.png@img/PowerVida.png ^
+  --preload-file img\Torreta.png@img/Torreta.png ^
+  --preload-file img\ufo.png@img/ufo.png ^
+  --preload-file sfx@sfx ^
+  --preload-file ttf\DejaVuSans-Bold.ttf@ttf/DejaVuSans-Bold.ttf ^
+  --preload-file ttf\SpaceAge.ttf@ttf/SpaceAge.ttf
 
-if %ERRORLEVEL% EQU 0 (
+set "STATUS=%ERRORLEVEL%"
+if %STATUS% EQU 0 (
   echo Build OK: bin\web\index.html
   echo Sirva a pasta bin\web por http - ex.: run-web.bat - e abra no navegador.
 ) else (
-  echo Build FALHOU com erro %ERRORLEVEL%
+  echo Build FALHOU com erro %STATUS%
 )
 if not defined NO_PAUSE pause
-exit /b 0
+exit /b %STATUS%

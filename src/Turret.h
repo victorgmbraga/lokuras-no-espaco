@@ -14,20 +14,24 @@
 
 #include "GameObject.h"
 #include "Sprite.h"
+#include <memory>
 
 class Turret: public GameObject
 {
 	private:
-		Sprite *sprite;
+		std::unique_ptr<Sprite> sprite;
+
+		Turret(const Turret&) = delete;
+		Turret& operator=(const Turret&) = delete;
 	public:
 		int hp;         // 2 tiros para destruir
 		int cooldown;   // ms ate o proximo disparo
 		float angle;    // graus, usado no rotoZoom da sprite (cano para cima em 0)
 
-		Turret(Sprite* sprite, float x, float y);
-		virtual ~Turret();
-		virtual void update(int dt);
-		void render(float cameraX, float cameraY);
+		Turret(std::unique_ptr<Sprite> ownedSprite, float x, float y);
+		virtual ~Turret() {}
+		void update(int dt) override;
+		void render(float cameraX, float cameraY) override;
 		void aimAt(float targetX, float targetY);
 };
 

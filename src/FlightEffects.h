@@ -19,6 +19,7 @@ class FlightEffects
 	public:
 		int paint = 0;
 		int scatter() { return int(random()%90)-45; }
+		size_t particleCount() const { return particles.size(); }
 		void update(int dt, const AccObject &ship);
 		void burst(float x, float y, int count, int color);
 		void render(float cameraX, float cameraY) const;

@@ -3,6 +3,9 @@
 #include "SpaceArt.h"
 #include <cmath>
 
+using std::string;
+using std::to_string;
+
 namespace
 {
 const char *sections[] = {"Naves","Tecnologia inicial","Pintura e motor","Sinais","Contratos","Diário de bordo"};
@@ -38,9 +41,10 @@ void StateMenu::refreshHangar()
 {
 	const auto &h = PlayStats::hangar();
 	hangarText.clear();
-	auto label = [&](string value,int x,int y,int size,int rgb) {
-		SDL_Color color = {};
-		color.r = rgb>>16; color.g = rgb>>8; color.b = rgb;
+	auto label = [&](const string &value,int x,int y,int size,int rgb) {
+		SDL_Color color = {static_cast<Uint8>((rgb>>16)&0xFF),
+		                   static_cast<Uint8>((rgb>>8)&0xFF),
+		                   static_cast<Uint8>(rgb&0xFF), 255};
 		hangarText.emplace_back(new Text(UI_FONT,value,size,0,color,x,y));
 	};
 	int white = 0xF0F8FF, muted = 0xADC6DD, cyan = 0x66E9FA, gold = 0xFFCA7B;

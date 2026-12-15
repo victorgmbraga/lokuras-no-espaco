@@ -16,23 +16,26 @@ struct Hangar
 	static const char *shipName(int i)
 	{
 		static const char *names[] = {"Hyperion","Vesper","Atlas"};
-		return names[i];
+		return (i >= 0 && i < 3) ? names[i] : names[0];
 	}
 	static const char *contractName(int i)
 	{
 		static const char *names[] = {"Expedição livre","Cerco","Vácuo"};
-		return names[i];
+		return (i >= 0 && i < 3) ? names[i] : names[0];
 	}
 	std::array<int, LOGS> equipped{};
 	static int cost(int category, int item)
 	{
 		static const int prices[LOGS] = {12,8,5,6,4};
-		return item ? prices[category] : 0;
+		if(category < 0 || category >= LOGS || item <= 0 || item > 2) return 0;
+		return prices[category];
 	}
 	bool unlocked(int category, int item) const
 	{
-		if(category == LOGS) return logs & (1 << item);
-		return !item || (owned & (1 << (category*2+item-1)));
+		if(item < 0 || item > 2) return false;
+		if(category == LOGS) return (logs & (1 << item)) != 0;
+		if(category < 0 || category >= LOGS) return false;
+		return !item || (owned & (1 << (category*2+item-1))) != 0;
 	}
 	bool equip(int category, int item)
 	{

@@ -12,9 +12,10 @@
 #include <emscripten.h>
 #endif
 
-// Alvo de ~60 FPS: cada ciclo do loop dura ~16ms (o loop original era um
-// busy-loop rodando a 100% da CPU).
+#ifndef __EMSCRIPTEN__
+// Alvo de ~60 FPS: cada ciclo do loop dura ~16ms.
 static const int FRAME_MS = 16;
+#endif
 
 // Limite de dt: se a janela ficar congelada (alt-tab, pausa do sistema),
 // o jogo "acorda" com o passo limitado em vez de teleportar tudo.
@@ -27,68 +28,55 @@ StateManager::StateManager()
 
 	// Transicao suave entre estados: 0 = tela normal,
 	// 1 = escurecendo, 2 = clareando apos a troca.
-	fadeAlpha = 0;
+	fadeAlpha = 0.0f;
 	fadePhase = 0;
 	targetCode = 0;
 
-	// Inicializa a SDL
 	SDLBase::loadSDL();
 
-	timer = new Timer();
-	timer->start();
+	timer.start();
 	dt = 0;
 
-	currentState = new StateMenu();
+	currentState.reset(new StateMenu());
 	currentState->load();
 
-	// Dá o primeiro update na InputManager
 	InputManager::getInstance().update();
 }
 
 StateManager::~StateManager()
 {
-	// Fecha o estado atual (antes o objeto e os recursos dele vazavam).
 	if(currentState)
 	{
 		currentState->unload();
-		delete(currentState);
-		currentState = NULL;
+		currentState.reset();
 	}
-
-	delete(timer);
 
 	SDLBase::unloadSDL();
 }
 
-// Um frame do jogo: no desktop e chamado em sequencia pelo run(); no build
-// web, uma vez por requestAnimationFrame (callback logo abaixo).
 void StateManager::frame()
 {
-	// dt real entre frames (em ms).
-	dt = timer->getTime();
-	timer->start();
+	dt = timer.getTime();
+	timer.start();
 
 	if(dt > MAX_DT)
 		dt = MAX_DT;
 	if(dt <= 0)
 		dt = 1;
 
-	// Atualização da InputManager — deve ser chamado somente aqui
-	InputManager::getInstance().update();
+	InputManager &im = InputManager::getInstance();
+	im.update();
 
 	// Alt+Enter alterna entre janela e tela cheia.
-	if(InputManager::getInstance().consumeFullscreenToggle())
+	if(im.consumeFullscreenToggle())
 	{
 		SDLBase::toggleFullscreen();
-
-		// Reaplica o indicador de volume no titulo da janela.
 		if(Audio::isCaptionVolumeActive())
 			Audio::refreshCaption();
 	}
 
 	// Teclas globais de volume (tocam em qualquer estado): +/- musica,
 	// 9/0 efeitos (SFX), M mudo geral.
-	InputManager &im = InputManager::getInstance();
 	if(im.isKeyDown(SDLK_PLUS) || im.isKeyDown(SDLK_EQUALS) || im.isKeyDown(SDLK_KP_PLUS))
 		Audio::setMusicVolume(Audio::getMusicVolume() + 16);
 	if(im.isKeyDown(SDLK_MINUS) || im.isKeyDown(SDLK_KP_MINUS))
@@ -100,8 +88,8 @@ void StateManager::frame()
 	if(im.isKeyDown(SDLK_m))
 		Audio::toggleMute();
 
-	// STATE MANAGER — durante o fade o jogo congela (evita troca dupla).
-	if(fadePhase == 0)
+	// Durante o fade o jogo congela (evita troca dupla).
+	if(fadePhase == 0 && currentState)
 	{
 		int request = currentState->update(dt);
 		if(request != 0)
@@ -111,35 +99,32 @@ void StateManager::frame()
 		}
 	}
 
-	// Atualização dos objetos na tela
-	currentState->render();
+	if(currentState)
+		currentState->render();
 
 	// Transição entre estados.
 	if(fadePhase == 1)
 	{
-		fadeAlpha += dt * 550 / 1000;
-		if(fadeAlpha >= 255)
+		fadeAlpha += dt * 0.55f;
+		if(fadeAlpha >= 255.0f)
 		{
-			fadeAlpha = 255;
+			fadeAlpha = 255.0f;
 
 			switch(targetCode)
 			{
 				case STATE_MENU:
 					stack = currentState->unload();
-					delete(currentState);
-					currentState = new StateMenu();
+					currentState.reset(new StateMenu());
 					currentState->load(stack);
 				break;
 				case STATE_GAME:
 					stack = currentState->unload();
-					delete(currentState);
-					currentState = new StateGame();
+					currentState.reset(new StateGame());
 					currentState->load(stack);
 				break;
 				case STATE_WINLOSE:
 					stack = currentState->unload();
-					delete(currentState);
-					currentState = new StateWinLose();
+					currentState.reset(new StateWinLose());
 					currentState->load(stack);
 				break;
 				case STATE_QUIT:
@@ -152,33 +137,33 @@ void StateManager::frame()
 	}
 	else if(fadePhase == 2)
 	{
-		fadeAlpha -= dt * 900 / 1000;
-		if(fadeAlpha <= 0)
+		fadeAlpha -= dt * 0.90f;
+		if(fadeAlpha <= 0.0f)
 		{
-			fadeAlpha = 0;
+			fadeAlpha = 0.0f;
 			fadePhase = 0;
 		}
 	}
 
-	// Sombra do fade por cima do frame atual.
-	if(fadeAlpha > 0)
-		SDLBase::drawOverlay(fadeAlpha);
+	if(fadeAlpha > 0.0f)
+		SDLBase::drawOverlay(static_cast<int>(fadeAlpha));
 
-	// Atualizar a tela
 	SDLBase::atualizarTela();
 
 	#ifdef __EMSCRIPTEN__
-	// ESC no menu pediu para sair (STATE_QUIT): no navegador isso significa
-	// cancelar o loop do requestAnimationFrame - a pagina segue viva, sem o
-	// jogo.
 	if(quit)
+	{
+		if(currentState)
+		{
+			currentState->unload();
+			currentState.reset();
+		}
 		emscripten_cancel_main_loop();
+	}
 	#endif
 }
 
 #ifdef __EMSCRIPTEN__
-// Ponte para o requestAnimationFrame: o Emscripten so entrega um void* ao
-// callback do main loop.
 void StateManager::frameCallback(void *arg)
 {
 	static_cast<StateManager *>(arg)->frame();
@@ -188,18 +173,13 @@ void StateManager::frameCallback(void *arg)
 void StateManager::run()
 {
 	#ifdef __EMSCRIPTEN__
-	// No navegador a thread principal nao pode ficar presa no while: o loop
-	// vira um callback do requestAnimationFrame (o ritmo de ~60 FPS vem do
-	// vsync do proprio browser, sem SDL_Delay) e o "loop infinito" e mantido
-	// pelo Emscripten, ou seja, run() nunca retorna.
 	emscripten_set_main_loop_arg(frameCallback, this, 0, 1);
 	#else
 	while(!quit)
 	{
 		frame();
 
-		// Limita a frequencia do loop (~60 FPS).
-		int elapsedMs = timer->getTime();
+		int elapsedMs = timer.getTime();
 		if(elapsedMs < FRAME_MS)
 			SDL_Delay(FRAME_MS - elapsedMs);
 	}

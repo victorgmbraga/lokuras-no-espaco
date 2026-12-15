@@ -17,22 +17,20 @@
 #include "SDLBase.h"
 #include <stdlib.h>
 
-
 class InputManager
 {
 	private:
-		Uint8 mouse, *keyboard;
-		Uint8 keyDown[N_KEYS], keyUp[N_KEYS];
+		Uint8 mouse;
+		const Uint8 *keyboard;
+		bool keyDown[N_KEYS], keyUp[N_KEYS];
 		bool quit;
 		bool fullscreenToggle;
 		bool altEnterDown;
-		Uint8 mouseDown[N_MOUSE_BUTTONS], mouseUp[N_MOUSE_BUTTONS];
+		bool mouseDown[N_MOUSE_BUTTONS], mouseUp[N_MOUSE_BUTTONS];
 		int mouseX, mouseY;
 		SDL_Joystick *joystick;
-		int joyAxes[2];                  // -1, 0 ou 1 (com zona morta)
 		bool joyButtonState[N_JOY_BUTTONS];
 		bool joyButtonUp[N_JOY_BUTTONS];
-		static InputManager *instance;
 		InputManager();
 
 		InputManager(const InputManager&) = delete;
@@ -41,26 +39,32 @@ class InputManager
 	public:
 		static InputManager& getInstance();
 		void update();
-		bool isKeyDown(int key);
-		bool isKeyUp(int key);
-		bool isKeyPressed(int key);
-		bool isMouseDown(int button);
-		bool isMouseUp(int button);
-		bool isMousePressed(Uint8 button);
-		bool isMouseHeld(Uint8 button);
-		int mousePosX();
-		int mousePosY();
-		bool isMouseInside(SDL_Rect *rect);
-		int getJoyAxis(int axis);
+		void shutdown();
+		bool isKeyDown(int key) const;
+		bool isKeyUp(int key) const;
+		bool isKeyPressed(int key) const;
+		bool isMouseDown(int button) const;
+		bool isMouseUp(int button) const;
+		bool isMousePressed(Uint8 button) const;
+		bool isMouseHeld(Uint8 button) const;
+		int mousePosX() const;
+		int mousePosY() const;
+		bool isMouseInside(SDL_Rect *rect) const;
 		// Eixo proporcional -1..1 com zona morta (para acelerador e giro).
 		float getJoyAxisRaw(int axis);
-		bool isJoyDown(int button);
-		bool isJoyUp(int button);
+		bool isJoyDown(int button) const;
+		bool isJoyUp(int button) const;
 		// Botao segurado agora (polling): permite atirar segurando no gamepad.
 		bool isJoyHeld(int button);
-		bool quitGame();
+		bool quitGame() const;
 		bool consumeFullscreenToggle();
-};
 
+		// Injecao de entrada para simulacoes e testes automatizados.
+		void setKeyboardBuffer(const Uint8 *keys) { keyboard = keys; }
+		void injectKeyDown(int key, bool down);
+		void injectMousePos(int x, int y) { mouseX = x; mouseY = y; }
+		void injectMouseDown(int button, bool down);
+		void injectJoyDown(int button, bool down);
+};
 
 #endif /* INPUTMANAGER_H_ */

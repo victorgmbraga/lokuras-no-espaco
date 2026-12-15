@@ -7,125 +7,101 @@
 
 #include "TileMap.h"
 
-TileMap::TileMap(int mapWidth, int mapHeight, int mapLayers, TileSet* tileSet)
+namespace
 {
-	// Inicializa as variáveis do TileMap: width, height, layers e tileset.
-
-	this->mapWidth = mapWidth;
-	this->mapHeight = mapHeight;
-	this->mapLayers = mapLayers;
-	this->tileSet = tileSet;
-
-	// Redimensiona a tileMatrix para as dimensões corretas e a inicializa com 0.
-
-	tileMatrix.resize(mapWidth);
-
-	unsigned int x = 0;
-	unsigned int y = 0;
-	unsigned int z = 0;
-
-	for (x = 0; x < tileMatrix.size(); ++x)
-		tileMatrix[x].resize(mapHeight);
-
-	for (x = 0; x < tileMatrix.size(); ++x)
-		for (y = 0; y < tileMatrix[0].size(); ++y)
-			tileMatrix[x][y].resize(mapLayers);
-
-	// Preenche a matriz com 0
-
-	for (x = 0; x < tileMatrix.size(); ++x)
-		for (y = 0; y < tileMatrix[x].size(); ++y)
-			for (z = 0; z < tileMatrix[x][y].size(); ++z)
-				tileMatrix[x][y][z] = 0;
+void resizeMatrix(std::vector<std::vector<std::vector<int>>> &matrix, int w, int h, int l)
+{
+	matrix.clear();
+	if (w <= 0 || h <= 0 || l <= 0)
+		return;
+	matrix.assign(static_cast<size_t>(w),
+	              std::vector<std::vector<int>>(static_cast<size_t>(h),
+	                                            std::vector<int>(static_cast<size_t>(l), 0)));
+}
 }
 
-TileMap::TileMap(std::string mapa, TileSet* tileSet)
+TileMap::TileMap(int mapWidth, int mapHeight, int mapLayers, TileSet* tileSet)
 {
-	// Define o tileset e inicializa width, height e layers com 0.
+	this->mapWidth = mapWidth > 0 ? mapWidth : 0;
+	this->mapHeight = mapHeight > 0 ? mapHeight : 0;
+	this->mapLayers = mapLayers > 0 ? mapLayers : 0;
+	this->tileSet = tileSet;
 
+	resizeMatrix(tileMatrix, this->mapWidth, this->mapHeight, this->mapLayers);
+}
+
+TileMap::TileMap(const std::string &mapa, TileSet* tileSet)
+{
 	this->tileSet = tileSet;
 	mapWidth = 0;
 	mapHeight = 0;
 	mapLayers = 0;
-
-	// Chama o método load(mapa) para carregar o tileMap do arquivo.
-
 	load(mapa);
 }
 
-void TileMap::load(std::string mapPath)
+void TileMap::load(const std::string &mapPath)
 {
-	// Abre o arquivo informado no PARAMETRO (antes o nome da linha abaixo era
-	// fixo e o parametrto mapPath era simplesmente ignorado).
-	ifstream map(mapPath.c_str());
-	string value;
+	std::ifstream map(mapPath.c_str());
+	std::string value;
 
 	if(!map.is_open())
 	{
-		cerr << "TileMap::load: nao foi possivel abrir o mapa '" << mapPath << "'" << endl;
+		std::cerr << "TileMap::load: nao foi possivel abrir o mapa '" << mapPath << "'" << std::endl;
 		return;
 	}
 
-	getline( map, value, ',' );
+	std::getline(map, value, ',');
 	mapWidth = atoi(value.c_str());
-	getline( map, value, ',' );
+	std::getline(map, value, ',');
 	mapHeight = atoi(value.c_str());
-	getline( map, value, ',' );
+	std::getline(map, value, ',');
 	mapLayers = atoi(value.c_str());
 
-	tileMatrix.resize(mapWidth);
+	if (mapWidth <= 0 || mapHeight <= 0 || mapLayers <= 0)
+	{
+		mapWidth = mapHeight = mapLayers = 0;
+		tileMatrix.clear();
+		return;
+	}
 
-	for (unsigned int x = 0; x < tileMatrix.size(); ++x)
-		tileMatrix[x].resize(mapHeight);
-
-	for (unsigned int x = 0; x < tileMatrix.size(); ++x)
-		for (unsigned int y = 0; y < tileMatrix[0].size(); ++y)
-			tileMatrix[x][y].resize(mapLayers);
-
-	// Preenche a matriz com 0
-	for (unsigned int x = 0; x < tileMatrix.size(); ++x)
-		for (unsigned int y = 0; y < tileMatrix[x].size(); ++y)
-			for (unsigned int z = 0; z < tileMatrix[x][y].size(); ++z)
-				tileMatrix[x][y][z] = 0;
+	resizeMatrix(tileMatrix, mapWidth, mapHeight, mapLayers);
 
 	for(int i = 0; i < mapLayers; ++i)
-		for(int j = 0; j <  mapWidth; ++j)
+		for(int j = 0; j < mapWidth; ++j)
 			for(int k = 0; k < mapHeight; ++k)
 			{
-				getline( map, value, ',' );
+				if (!std::getline(map, value, ','))
+					break;
 				tileMatrix[j][k][i] = atoi(value.c_str());
 			}
 	map.close();
 }
 
-void TileMap::setTileSet (TileSet* tileSet)
+void TileMap::setTileSet(TileSet* tileSet)
 {
-	// Redefine o tileset usado na renderização.
-
 	this->tileSet = tileSet;
+}
+
+bool TileMap::inBounds(int x, int y, int z) const
+{
+	return x >= 0 && x < mapWidth && y >= 0 && y < mapHeight && z >= 0 && z < mapLayers;
 }
 
 int& TileMap::at(int x, int y, int z)
 {
-	// Retorna uma referência para o conteúdo do tileMap na posição x,y,z.
-	// Para facilitar o acesso a matrizes 2D, é definido 0 como padrão em z.
-	// Deve funcionar como um acessor, igual ao da classe vector.
-
 	return tileMatrix[x][y][z];
 }
 
 bool TileMap::solidAt(float x, float y) const
 {
-	// Sem segunda camada, nao ha o que colidir (a camada 0 e fundo com
-	// parallax e nao representa obstaculos no mundo).
 	if(mapLayers < 2)
 		return false;
 
 	if(x < 0.0f || y < 0.0f)
 		return false;
 
-	int tx = (int)(x / TILE_SIZE);
-	int ty = (int)(y / TILE_SIZE);
+	int tx = static_cast<int>(x / TILE_SIZE);
+	int ty = static_cast<int>(y / TILE_SIZE);
 
 	if(tx >= mapWidth || ty >= mapHeight)
 		return false;
@@ -135,57 +111,46 @@ bool TileMap::solidAt(float x, float y) const
 
 void TileMap::render(float cameraX, float cameraY)
 {
-	// Checa se o tileSet não é nulo.
+	if (tileSet == NULL || mapWidth <= 0 || mapHeight <= 0 || mapLayers <= 0)
+		return;
 
-	if (tileSet != NULL)
-	{
-		// Itera em toda a matriz, checando se o índice armazenado é > 0. Caso seja,
-		// renderiza aquele tile.
+	int tileWidth = tileSet->getTileWidth();
+	int tileHeight = tileSet->getTileHeight();
+	SDL_Surface *screen = SDLBase::getScreen();
+	if (!screen)
+		return;
 
-		int index = 0;
-		float posX = 0;
-		float posY = 0;
-		int tileWidth = tileSet->getTileWidth();
-		int tileHeight = tileSet->getTileHeight();
-
-		// A camada decorativa dos mapas aleatorios cedeu lugar a nebulosa.
-		for (int i = mapLayers == 2 ? 1 : 0; i < mapLayers; i++)
-			for (int j = 0; j < mapWidth; j++)
-				for (int k = 0; k < mapHeight; k++)
+	// A camada decorativa dos mapas aleatorios cedeu lugar a nebulosa.
+	for (int i = mapLayers == 2 ? 1 : 0; i < mapLayers; i++)
+		for (int j = 0; j < mapWidth; j++)
+			for (int k = 0; k < mapHeight; k++)
+			{
+				int index = tileMatrix[j][k][i];
+				if (index > 0)
 				{
-					// Mesma ordem de indices do load([x][y][z]): o render antigo
-					// lia [k][j] e so "funcionava" porque o mapa era quadrado.
-					index = tileMatrix[j][k][i];
-					if (index > 0)
-					{
-						// A constante que multiplica a câmera nunca é maior que 1
-						// Isso garante que os objetos "soltos" no mapa se movam na
-						// mesma velocidade da camada superior do tilemap.
-						posX = j * tileWidth - cameraX * scrollFactor(i, mapLayers);
-						posY = k * tileHeight - cameraY * scrollFactor(i, mapLayers);
+					float posX = j * tileWidth - cameraX * scrollFactor(i, mapLayers);
+					float posY = k * tileHeight - cameraY * scrollFactor(i, mapLayers);
 
-						// Culling: tile inteiramente fora da tela nao vai para a GPU.
-						if(posX > SDLBase::getScreen()->w || posY > SDLBase::getScreen()->h ||
-						   posX < -tileWidth || posY < -tileHeight)
-							continue;
+					if(posX > screen->w || posY > screen->h ||
+					   posX < -tileWidth || posY < -tileHeight)
+						continue;
 
-						tileSet->render(index - 1, posX, posY);
-					}
+					tileSet->render(index - 1, posX, posY);
 				}
-	}
+			}
 }
 
-int TileMap::width ()
+int TileMap::width() const
 {
 	return mapWidth;
 }
 
-int TileMap::height ()
+int TileMap::height() const
 {
 	return mapHeight;
 }
 
-int TileMap::layers ()
+int TileMap::layers() const
 {
 	return mapLayers;
 }

@@ -35,6 +35,7 @@ class AccObject: public GameObject
 		float vx, vy, throttle;
 		float dashX, dashY;
 		int dashTime, recharge, flybyMs;
+		bool dashTriggered;
 		float rotation;
 		float boostMult;
 		float engine = 1;
@@ -43,12 +44,16 @@ class AccObject: public GameObject
 	public:
 		int hp;
 		AccObject(Sprite* sprite, float x, float y, float w, float h, int hp);
-		virtual ~AccObject();
-		void render(float cameraX, float cameraY);
-		void update(int dt);
+		virtual ~AccObject() {}
+		void render(float cameraX, float cameraY) override;
+		void update(int dt) override;
 		void stop();
 		void rechargeDash() { recharge = 0; }
+		bool consumeDash();
 		void setEngine(float factor) { engine = factor; }
+		float engineFactor() const { return engine; }
+		void setVelocity(float newVx, float newVy) { vx = newVx; vy = newVy; }
+		void setRotation(float deg) { rotation = deg; }
 		void attract(const GameObject &body, float range, float strength, int dt, bool flyby = false);
 		void constrain(int width, int height);
 		int dashCooldown() const { return recharge; }
@@ -60,10 +65,10 @@ class AccObject: public GameObject
 		void setShield(int durationMs);
 		int getShieldTime() const;
 		float getRotation() const;
-		bool isAccelerating();
+		bool isAccelerating() const;
 		// Componentes da velocidade (px/ms) para o lookahead da Camera.
-		virtual float getVelX() const;
-		virtual float getVelY() const;
+		virtual float getVelX() const override;
+		virtual float getVelY() const override;
 };
 
 #endif /* ACCOBJECT_H_ */

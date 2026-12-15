@@ -1,5 +1,5 @@
 /*
- * GameManager.h
+ * StateGame.h
  *
  *  Created on: 16/04/2013
  *      Author: Victor
@@ -8,128 +8,108 @@
 #ifndef GAMEMANAGER_H_
 #define GAMEMANAGER_H_
 
-#include <iostream>
-#include <string>
-#include "Animation.h"
 #include "AccObject.h"
-#include "Sprite.h"
-#include "Camera.h"
-#include "PlanetRed.h"
+#include "Animation.h"
 #include "Asteroid.h"
-#include "Mine.h"
-#include "Earth.h"
-#include "Moon.h"
-#include "TileSet.h"
-#include "TileMap.h"
-#include "InputManager.h"
-#include "FollowerObject.h"
-#include "PowerUp.h"
-#include "PlayStats.h"
-#include "GameSettings.h"
-#include "Turret.h"
-#include <stdlib.h>
-#include <vector>
-#include "State.h"
 #include "Audio.h"
-#include "Text.h"
-#include "Timer.h"
-#include "HUD.h"
+#include "Camera.h"
+#include "Earth.h"
 #include "Expedition.h"
+#include "FleetDirector.h"
 #include "FlightEffects.h"
 #include "FlightRadio.h"
+#include "FloatingTextPool.h"
+#include "FollowerObject.h"
+#include "GameSettings.h"
+#include "HUD.h"
+#include "InputManager.h"
+#include "Mine.h"
+#include "Moon.h"
+#include "PlanetRed.h"
+#include "PlayStats.h"
+#include "PowerUp.h"
+#include "ProjectileSystem.h"
+#include "Sprite.h"
+#include "State.h"
+#include "Text.h"
+#include "TileMap.h"
+#include "TileSet.h"
+#include "Turret.h"
+#include <array>
+#include <memory>
+#include <string>
+#include <vector>
 
-using namespace std;
+struct StateGameTestProbe;
 
 class StateGame: public State
 {
 	private:
-		// TileSet e TileMap (mapa aleatorio gerado a cada partida)
-		TileSet *tileSet;
-		TileMap *tileMap;
-		int worldWidth, worldHeight; // limites do mapa atual (px)
+		friend struct StateGameTestProbe;
 
-		// Planetas perigosos (vermelho e roxo; surgem sozinhos em ritmo crescente)
-		Sprite *redPlanetSprite;
-		Sprite *purplePlanetSprite;
-		std::vector<Planet*> planetArray;
-		int redPlanetCooldown;
+		// Mapa e limites do mundo
+		std::unique_ptr<TileSet> tileSet;
+		std::unique_ptr<TileMap> tileMap;
+		int worldWidth = 0, worldHeight = 0;
 
-		// Minas de proximidade (explodem em area e detonam umas as outras)
-		Sprite *mineSprite;
-		std::vector<Mine*> mineArray;
+		// Entidades de perigo e sprites compartilhadas
+		std::unique_ptr<Sprite> redPlanetSprite;
+		std::unique_ptr<Sprite> purplePlanetSprite;
+		std::vector<std::unique_ptr<PlanetRed>> planetArray;
+		int redPlanetCooldown = 0;
 
-		// Asteroides pequenos: perigos atravessaveis que ja nascem na partida
-		Sprite *asteroidSprite;
-		std::vector<Asteroid*> asteroidArray;
+		std::unique_ptr<Sprite> mineSprite;
+		std::vector<std::unique_ptr<Mine>> mineArray;
 
-		// Terra
-		Sprite *earthSprite;
-		Earth *earth;
+		std::unique_ptr<Sprite> asteroidSprite;
+		std::vector<std::unique_ptr<Asteroid>> asteroidArray;
 
-		// A travessia pede uma de duas passagens antes da chegada.
-		struct Gate { float x, y; Text *label; };
+		std::unique_ptr<Sprite> earthSprite;
+		std::unique_ptr<Earth> earth;
+
+		struct Gate
+		{
+			float x = 0.0f, y = 0.0f;
+			std::unique_ptr<Text> label;
+		};
 		Gate gates[2];
-		bool gatePassed, earthWarning;
+		bool gatePassed = false, earthWarning = false;
 		void buildGates();
 		void checkGates();
 		void keepShipInBounds();
 
-		// Lua (perigo em orbita)
-		Sprite *moonSprite;
-		Moon *moon;
+		std::unique_ptr<Sprite> moonSprite;
+		std::unique_ptr<Moon> moon;
 
-		// UFO (perseguidor autonomo, chefe em ondas)
-		Sprite *ufoSprite;
-		FollowerObject *ufo;
-		int wave;                 // onda atual do chefe (1, 2, 3...)
-		int ufoRespawnTimer;      // ms ate a proxima onda (0 = sem respawn)
-		int ufoShootTimer;        // cadencia de tiros do chefe (fase 2+)
-		int ufoSummonTimer;       // invocacao de planetas (fase 3)
-		int ufosKilledThisRun;
-		enum Boss { SCOUT, LANCER, HIVE, REGENT };
-		struct Attack
-		{
-			Boss kind = SCOUT;
-			int cooldown = 4200, warning = 0, dash = 0, volley = 3200;
-			float dx = 0, dy = 0;
-		} attack;
-		struct Drone
-		{
-			float x, y;
-			bool gunner;
-			int hp, timer, life;
-		};
-		std::vector<Drone> drones;
-		int patrolTimer, patrolIndex;
-		void prepareBoss();
-		const char *bossName() const;
-		bool specialAttack(int dt, float targetX, float targetY);
-		void launchDrone(float x, float y, bool gunner);
-		void updateDrones(int dt);
-		bool hitDrone(float x, float y);
-		void renderFleet(float cameraX, float cameraY);
-		// Explosao em cadeia quando o chefe morre (multiplos "booms")
-		int chainTimer, chainTick;
-		float chainX, chainY;
+		// Chefe e frota inimiga
+		std::unique_ptr<Sprite> ufoSprite;
+		std::unique_ptr<FollowerObject> ufo;
+		FleetDirector fleet;
+		int wave = 1;
+		int ufoRespawnTimer = 0;
+		int ufoShootTimer = 0;
+		int ufoSummonTimer = 0;
+		int ufosKilledThisRun = 0;
+		int chainTimer = 0, chainTick = 0;
+		float chainX = 0.0f, chainY = 0.0f;
 
-		// Torres fixas nos paineis solidos do mapa (cada uma com sua sprite,
-		// porque o rotoZoom da mira e por sprite).
-		std::vector<Turret*> turretArray;
+		std::vector<std::unique_ptr<Turret>> turretArray;
 
-		// Nave
-		Sprite *shipSprite;
-		AccObject *ship;
+		// Nave, efeitos e jornada
+		std::unique_ptr<Sprite> shipSprite;
+		std::unique_ptr<AccObject> ship;
 		FlightEffects effects;
 		Expedition run;
 		ChoicePanel choices;
 		struct Anchor : GameObject
 		{
-			Anchor() : GameObject(0,0,0,0) {}
+			Anchor() : GameObject(0, 0, 0, 0) {}
 			void render(float, float) override {}
 			void update(int) override {}
 		} echo, wells[2], pursuer;
 		std::unique_ptr<Text> targetLabel, sectorTip, loadout;
-		std::array<std::unique_ptr<Text>,2> modules;
+		std::array<std::unique_ptr<Text>, 2> modules;
+
 		void createSector(int health);
 		void clearSector();
 		void newBeacon();
@@ -144,117 +124,74 @@ class StateGame: public State
 		void updatePanel();
 		void updatePause();
 		int collisionCost(int damage);
-		int bossHP() const;
 
-		// Projeteis: tiros da nave e do chefe/torres (flag "enemy")
-		struct Bullet
-		{
-			float x, y;
-			float vx, vy;
-			int life;    // ms restantes
-			int damage;  // dano ao jogador (so para tiros inimigos)
-			int grace;   // ms em que o tile solido da origem nao "engole" o tiro
-			bool enemy;
-		};
-		std::vector<Bullet> bulletArray;
-		int shootCooldown;
-		struct Impact { int x, y, w, h, life; };
-		std::vector<Impact> impacts;
+		// Projeteis, impactos e textos flutuantes
+		ProjectileSystem projectiles;
+		int shootCooldown = 0;
+		FloatingTextPool floaters;
 
 		// Pontuacao e combo
-		int score;
-		int comboStreak;     // abates emendados sem deixar o timer vencer
-		int comboTimer;      // ms restantes da janela de combo
-		float comboMult;     // multiplicador atual (exibido no HUD)
-		int bestStreak;      // maior sequencia da partida (estatistica final)
-		int survivalTimer;   // acumula 10 s de sobrevivencia -> +10 pontos
+		int score = 0;
+		int comboStreak = 0;
+		int comboTimer = 0;
+		float comboMult = 1.0f;
+		int bestStreak = 0;
+		int survivalTimer = 0;
 
 		// Combustivel
-		float fuel;          // 0..100 (%); drena com o tempo de partida
-		int fuelDamageTimer; // 1 s sem combustivel = 3 de vida
-		bool fuelAnnounced;  // toast de "sem combustivel" so uma vez
-		bool fuelLowAnnounced; // aviso de "combustivel baixo" (25%) so uma vez
+		float fuel = 100.0f;
+		int fuelDamageTimer = 0;
+		bool fuelAnnounced = false;
+		bool fuelLowAnnounced = false;
 
-		// Textos flutuantes (pool de Text pre-alocado)
-		struct Floater
-		{
-			Text *text;
-			bool active;
-			bool big;
-			float x, y;   // posicao no mundo
-			int life;     // ms restantes
-			int total;    // vida inicial (para a subida ser linear)
-		};
-		std::vector<Floater> floaters;
-
-		// Flags de partida (conquistas)
-		bool tookDamage;
+		// Conquistas e tutorial
+		bool tookDamage = false;
+		bool survWarnShown = false;
+		bool tutThrustDone = false, tutTurnDone = false, tutShotDone = false;
+		bool tutThrustShown = false, tutTurnShown = false, tutShotShown = false;
 		void explode();
 		void damageShip(int amount, const char *cause);
-		bool survWarnShown; // aviso de 30 s no modo pontos (uma vez)
-
-		// Tutorial dos primeiros 12 s: so mostra a dica de quem ainda nao
-		// fez a acao (acelerar, girar, atirar) e ensina a manobra de re em Pontos.
-		bool tutThrustDone, tutTurnDone, tutShotDone;
-		bool tutThrustShown, tutTurnShown, tutShotShown;
 		void updateTutorial();
 
-		// Contador de disparos inimigos emitidos (torres + chefe) e timer do
-		// JSON de diagnostico (publicado em window.__lokuras_debug no web).
-		int enemyShotsFired;
-		int debugMs;
+		int debugMs = 0;
 
-		// Música e Sons
-		Audio *music;
+		// Audio e radio
+		std::unique_ptr<Audio> music;
 		FlightScore soundtrack;
 		FlightRadio radio;
 		int dangerLevel() const;
 		std::unique_ptr<Audio> dashSound, installSound, jumpSound, reserveSound;
-		Audio *sfx;
-		Audio *sfxPickup;
-		Audio *sfxEngine;
+		std::unique_ptr<Audio> sfx;
+		std::unique_ptr<Audio> sfxPickup;
+		std::unique_ptr<Audio> sfxEngine;
 
-		// HUD
-		HUD *hud;
-
-		// Explosão (one-shot)
-		Animation *boom;
-		float boomX, boomY;
-		bool boomActive;
+		// HUD e explosao
+		std::unique_ptr<HUD> hud;
+		std::unique_ptr<Animation> boom;
+		float boomX = 0.0f, boomY = 0.0f;
+		bool boomActive = false;
 
 		// Power-ups
-		std::vector<PowerUp*> powerUpArray;
-		Sprite *powerUpSprites[4];
-		int powerUpCooldown;
+		std::vector<std::unique_ptr<PowerUp>> powerUpArray;
+		std::array<std::unique_ptr<Sprite>, 4> powerUpSprites;
+		int powerUpCooldown = 0;
 
 		// Estado da partida
-		Timer *gameTimer;
-		int gameTimeMs;
-		int destroyedCount;
-		int invulnTime;     // ms de i-frames restantes
-		int shakeTime;      // ms de tremor de tela restantes
-		bool paused;
+		int gameTimeMs = 0;
+		int destroyedCount = 0;
+		int invulnTime = 0;
+		int shakeTime = 0;
+		bool paused = false;
 
-		// Variáveis de retorno
-		int returnState;
-		int returnStack;
+		int returnState = 0;
+		int returnStack = 0;
 
-		void buildRandomMap();
-		void placeEarthAndUfo();
-		void spawnInitialPlanets();
-		void spawnInitialAsteroids();
-		void buildTurrets();
 		void updateTurrets(int dt);
-		bool lineIsClear(float x0, float y0, float x1, float y1);
 		void checkCollision(int dt);
-		void shoot();
-		void addEnemyShot(float fromX, float fromY, float targetX, float targetY,
-		                  float speed, int damage, int spreadDeg);
 		void updateBullets(int dt);
-		bool bulletHit(const Bullet &bullet, GameObject *object);
 		void addPlanet();
 		void spawnMineAt(int px, int py);
-		void detonateMine(std::vector<Mine*>::iterator vitima);
+		void detonateMine(size_t index);
 		int nextPlanetInterval();
 		void spawnPowerUp();
 		void makeRoomForItem();
@@ -267,21 +204,20 @@ class StateGame: public State
 		void updateUfoBehavior(int dt);
 		void updateFuel(int dt);
 		void updateSurvivalScore(int dt);
-		void addFloater(string text, float x, float y, SDL_Color color, bool big, int lifeMs);
-		void toast(string text);
-		void updateFloaters(int dt);
-		void renderFloaters(float cameraX, float cameraY);
 		void tryAch(int id);
 		void checkAchievements();
 		void endGame(bool win);
 		void renderNavigation(float cameraX, float cameraY);
+
+		StateGame(const StateGame&) = delete;
+		StateGame& operator=(const StateGame&) = delete;
 	public:
 		StateGame() {}
-		virtual ~StateGame() {}
-		void load(int stack = 0);
-		int unload();
-		int update(int dt);
-		void render();
+		virtual ~StateGame();
+		void load(int stack = 0) override;
+		int unload() override;
+		int update(int dt) override;
+		void render() override;
 };
 
 #endif /* GAMEMANAGER_H_ */

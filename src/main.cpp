@@ -7,8 +7,8 @@
 
 #include "StateManager.h"
 #include "GameSettings.h"
-#include <cstdlib> // atoi
-#include <cstring> // strcmp
+#include <cstdlib>
+#include <cstring>
 
 int main(int argc, char *argv[])
 {
@@ -18,13 +18,12 @@ int main(int argc, char *argv[])
 	for(int i = 1; i < argc; ++i)
 	{
 		if(!strcmp(argv[i], "--seed") && i + 1 < argc)
-			GameSettings::seed() = (unsigned int)atoi(argv[++i]);
+			GameSettings::seed() = static_cast<unsigned int>(atoi(argv[++i]));
 		else if(!strcmp(argv[i], "--daily"))
 			GameSettings::daily() = true;
 	}
 
-	StateManager *state = new StateManager();
-	state->run();
-	delete(state);
+	StateManager manager;
+	manager.run();
 	return 0;
 }

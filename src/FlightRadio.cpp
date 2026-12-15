@@ -12,8 +12,8 @@ const char *names[] = {"BIA    /    IA DE BORDO","LIA    /    MECÂNICA","NILO  
 void FlightRadio::start()
 {
 	heard.reset();
-	speaker.reset(new Text(UI_FONT,"",13,0,{130,229,255}));
-	message.reset(new Text(UI_FONT,"",16,0,{235,246,255}));
+	speaker.reset(new Text(UI_FONT,"",13,0,{130,229,255,255}));
+	message.reset(new Text(UI_FONT,"",16,0,{235,246,255,255}));
 	chime.reset(new Audio("sfx/radio.wav",AUDIOTYPE_SOUND));
 }
 
@@ -34,17 +34,19 @@ void FlightRadio::clear()
 void FlightRadio::enter(int n)
 {
 	clear();
-	sector = n;
+	sector = (n >= 0 && n <= Expedition::LAST) ? n : 0;
 	elapsed = chapter = 0;
 }
 
 void FlightRadio::say(Voice who, const char *line)
 {
+	if(!speaker || !message || !chime) return;
 	voice = who;
 	speaker->setText(names[voice]);
 	int color = palette[voice];
-	SDL_Color ink = {};
-	ink.r = color>>16; ink.g = color>>8; ink.b = color;
+	SDL_Color ink = {static_cast<Uint8>((color>>16)&0xFF),
+	                 static_cast<Uint8>((color>>8)&0xFF),
+	                 static_cast<Uint8>(color&0xFF), 255};
 	speaker->setColor(ink);
 	message->setText(line);
 	remaining = DURATION;
@@ -54,6 +56,7 @@ void FlightRadio::say(Voice who, const char *line)
 
 void FlightRadio::react(Cue cue)
 {
+	if(cue < 0 || cue >= COUNT) return;
 	if(!PlayStats::radioOn() || heard[cue] || pending == REGENT_DOWN) return;
 	// Uma reacao curta expira se o canal estiver ocupado. A queda do
 	// Regente encerra o arco da Jornada e tem prioridade sobre as piadas.
@@ -80,7 +83,7 @@ void FlightRadio::update(int dt, Expedition::Event event)
 	// Cada setor tem uma transmissao e uma resposta. A historia nao
 	// depende das rotas, do equipamento nem de um sorteio de combate.
 	struct Line { Voice who; const char *text; };
-	static const Line story[][2] = {
+	static const Line story[Expedition::LAST + 1][2] = {
 		{{BIA,"Três minutos. Prometo não perguntar se já chegamos."},
 		 {BIA,"Detectei vida inteligente nas proximidades. Finalmente."}},
 		{{BIA,"Achei o sinal da Terra. Está vindo daquele UFO."},
@@ -98,11 +101,12 @@ void FlightRadio::update(int dt, Expedition::Event event)
 	};
 	if(chapter < 2 && elapsed >= (chapter ? 24500 : 4200))
 	{
-		const Line &line = story[sector][chapter++];
+		int s = (sector >= 0 && sector <= Expedition::LAST) ? sector : 0;
+		const Line &line = story[s][chapter++];
 		say(line.who,line.text);
 		return;
 	}
-	if(chapter == 2 && elapsed >= 40000 && event != Expedition::NONE)
+	if(chapter == 2 && elapsed >= 40000 && event >= 0 && event < Expedition::NONE)
 	{
 		++chapter;
 		static const char *replies[] = {
@@ -147,7 +151,7 @@ void FlightRadio::update(int dt, Expedition::Event event)
 
 bool FlightRadio::visible() const
 {
-	return PlayStats::radioOn() && remaining > 0;
+	return PlayStats::radioOn() && remaining > 0 && speaker && message;
 }
 
 void FlightRadio::render(bool above) const

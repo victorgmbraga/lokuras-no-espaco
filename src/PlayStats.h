@@ -122,6 +122,8 @@ class PlayStats
 
 		static std::string raceTime(int ms)
 		{
+			if (ms < 0)
+				ms = 0;
 			char frac[8];
 			snprintf(frac, sizeof(frac), ",%02d", ms / 10 % 100);
 			return formatTime(ms) + frac;
@@ -231,12 +233,15 @@ class PlayStats
 					totalUfos() = v;
 				else if (!strcmp(key, "ach"))
 				{
-					for (int i = 0; i < ACH_COUNT; ++i)
+					const char *p = eq + 1;
+					for (int i = 0; i < ACH_COUNT && *p != '\0'; ++i)
 					{
-						// lista no formato "0,1,0,0,0,0"
-						int bit = 0;
-						if (sscanf(eq + 1 + i * 2, "%d", &bit) == 1)
-							achFlags()[i] = (bit != 0);
+						char *end = NULL;
+						long bit = strtol(p, &end, 10);
+						if (end == p)
+							break;
+						achFlags()[i] = (bit != 0);
+						p = (*end == ',') ? end + 1 : end;
 					}
 				}
 			}
@@ -346,10 +351,18 @@ class PlayStats
 		{
 			agora -= 3 * 3600;
 			struct tm *lt = gmtime(&agora);
-			char buf[16];
+			if (!lt)
+				return "19700101";
+			char buf[40];
 			snprintf(buf, sizeof(buf), "%04d%02d%02d",
 				lt->tm_year + 1900, lt->tm_mon + 1, lt->tm_mday);
 			return std::string(buf);
+		}
+
+		static void clearCachedMaps()
+		{
+			dailyMap().clear();
+			times().clear();
 		}
 
 		// AAAAMMDD -> DD/MM para exibir no menu.

@@ -439,13 +439,18 @@ int lokurasSDL12PollEvent(SDL_Event *event)
 		{
 			case SDL_KEYDOWN:
 			case SDL_KEYUP:
+			{
 				if(e.type == SDL_KEYDOWN && e.key.repeat)
 					continue; // SDL 1.2 entrega um unico evento por toque.
 				// keysym da SDL 2 -> SDLK_* da SDL 1.2 (modificadores e
 				// scancode continuam os da SDL 2; KMOD_* tem os mesmos bits).
-				e.key.keysym.sym = (SDL_Keycode)mapaTeclas[e.key.keysym.scancode];
+				int sc = static_cast<int>(e.key.keysym.scancode);
+				e.key.keysym.sym = (sc >= 0 && sc < SDL_NUM_SCANCODES)
+					? static_cast<SDL_Keycode>(mapaTeclas[sc])
+					: 0;
 				*event = e;
 				return 1;
+			}
 
 			case SDL_MOUSEWHEEL:
 			{
@@ -465,7 +470,8 @@ int lokurasSDL12PollEvent(SDL_Event *event)
 				up.button.state = SDL_RELEASED;
 				up.button.x = mx;
 				up.button.y = my;
-				filaEventos[filaEventosCount++] = up;
+				if (filaEventosCount < 4)
+					filaEventos[filaEventosCount++] = up;
 
 				memset(event, 0, sizeof(*event));
 				event->type = SDL_MOUSEBUTTONDOWN;

@@ -14,11 +14,12 @@
 #include "SDLBase.h"
 #include <array>
 #include <memory>
+#include <string>
 
 class Audio
 {
 	private:
-		string fileName;
+		std::string fileName;
 		Mix_Chunk *sound;
 		Mix_Music *music;
 		int channel;
@@ -31,13 +32,18 @@ class Audio
 		static int soundVolume;   // 0..MIX_MAX_VOLUME
 		static bool muted;
 		static bool captionActive; // o titulo da janela mostra o volume?
+
+		Audio(const Audio&) = delete;
+		Audio& operator=(const Audio&) = delete;
 	public:
-		Audio(string fileName, int type);
+		Audio(const std::string &fileName, int type);
 		virtual ~Audio();
 		void play(int n);
 		void stop();
 		// Volume desta instancia (0..128): Mix_VolumeChunk ou Mix_VolumeMusic.
 		void setVolume(int volume);
+		bool hasSound() const { return sound != NULL; }
+		int activeChannel() const { return channel; }
 
 		static int getMusicVolume();
 		static int getSoundVolume();
@@ -62,6 +68,7 @@ public:
 	bool start();
 	void update(int dt, int danger, bool quiet);
 	void stop();
+	int layerVolume(int index) const { return (index >= 0 && index < 3) ? volume[index] : 0; }
 };
 
 #endif /* AUDIO_H_ */

@@ -9,6 +9,7 @@ class FlightRadio
 {
 public:
 	enum Cue { LOW_FUEL, LOW_HP, FLYBY, COMBO, FIRST_UFO, CLONE, WARP, REGENT_DOWN, COUNT };
+	enum Voice { BIA, LIA, NILO, IRIS };
 	void start();
 	void enter(int sector);
 	void react(Cue cue);
@@ -17,8 +18,13 @@ public:
 	bool visible() const;
 	void clear();
 	void stop();
+	void resetHeard() { heard.reset(); }
+	Voice currentVoice() const { return voice; }
+	int remainingMs() const { return remaining; }
+	int currentChapter() const { return chapter; }
+	Cue pendingCue() const { return pending; }
+	float messageWidth() const { return message ? message->getWidth() : 0.0f; }
 private:
-	enum Voice { BIA, LIA, NILO, IRIS };
 	void say(Voice who, const char *line);
 	std::unique_ptr<Audio> chime;
 	std::unique_ptr<Text> speaker, message;

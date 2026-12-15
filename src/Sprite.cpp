@@ -7,21 +7,25 @@
 
 #include "Sprite.h"
 
-Sprite::Sprite(string arquivo)
+Sprite::Sprite(const std::string &arquivo)
 {
 	surface = NULL;
 	surfaceRotoZoom = NULL;
+	clipRect = {};
 	angle = 0;
 	scaleX = 1;
 	scaleY = 1;
 	load(arquivo);
 }
 
-Sprite::Sprite(SDL_Surface *owned): surface(owned), surfaceRotoZoom(NULL), angle(0), scaleX(1), scaleY(1)
+Sprite::Sprite(SDL_Surface *owned)
+	: surface(owned), clipRect{}, surfaceRotoZoom(NULL), angle(0), scaleX(1), scaleY(1)
 {
-	clipRect.x = clipRect.y = 0;
-	clipRect.w = surface->w;
-	clipRect.h = surface->h;
+	if (surface != NULL)
+	{
+		clipRect.w = static_cast<Uint16>(surface->w);
+		clipRect.h = static_cast<Uint16>(surface->h);
+	}
 }
 
 Sprite::~Sprite()
@@ -29,35 +33,32 @@ Sprite::~Sprite()
 	if (surface != NULL)
 		SDL_FreeSurface(surface);
 
-	// A surface rotacionada, se houver, tambem pertence ao Sprite: sem
-	// liberar aqui ela vaza em cada objeto que usou rotoZoom.
+	// A surface rotacionada, se houver, tambem pertence ao Sprite.
 	if (surfaceRotoZoom != NULL)
 		SDL_FreeSurface(surfaceRotoZoom);
 	surfaceRotoZoom = NULL;
 }
 
-void Sprite::load(string arquivo)
+void Sprite::load(const std::string &arquivo)
 {
-	// Limpa a surface se não vazia
+	restore();
 	if (surface != NULL)
 		SDL_FreeSurface(surface);
 
-	// Carrega a imagem na surface
 	surface = SDLBase::loadImage(arquivo);
 
 	// Asset ausente e fatal: encerra com mensagem clara.
 	if (surface == NULL)
 	{
-		cerr << "Sprite::load: asset essencial ausente ou corrompido: '" << arquivo << "'" << endl;
+		std::cerr << "Sprite::load: asset essencial ausente ou corrompido: '" << arquivo << "'" << std::endl;
 		SDLBase::unloadSDL();
 		exit(1);
 	}
 
-	// Define o retângulo de clipping (mostrando a imagem toda)
 	clipRect.x = 0;
 	clipRect.y = 0;
-	clipRect.w = surface->w;
-	clipRect.h = surface->h;
+	clipRect.w = static_cast<Uint16>(surface->w);
+	clipRect.h = static_cast<Uint16>(surface->h);
 }
 
 void Sprite::clip(int x, int y, int w, int h)
@@ -66,14 +67,11 @@ void Sprite::clip(int x, int y, int w, int h)
 	// desnecessariamente em todo frame - a animacao chama clip() sempre).
 	bool mudou = (clipRect.x != x || clipRect.y != y || clipRect.w != w || clipRect.h != h);
 
-	clipRect.x = x;
-	clipRect.y = y;
-	clipRect.w = w;
-	clipRect.h = h;
+	clipRect.x = static_cast<Sint16>(x);
+	clipRect.y = static_cast<Sint16>(y);
+	clipRect.w = static_cast<Uint16>(w);
+	clipRect.h = static_cast<Uint16>(h);
 
-	// Caso o clip seja alterado e a surfaceRotoZoom não seja nula, devemos
-	// recalcular as transformações. Para isso, basta chamar o método rotoZoom
-	// com os parâmetros atuais e a variável force == true.
 	if (mudou && surfaceRotoZoom)
 		rotoZoom(angle, scaleX, scaleY, true);
 }
@@ -85,26 +83,18 @@ SDL_Rect* Sprite::getClip()
 
 void Sprite::render(int x, int y)
 {
+	if (!surface)
+		return;
+
 	SDL_Rect dst;
-
-	// Temos 2 surfaces diferentes em
-	// cada Sprite, temos que decidir qual mostrar na tela.
-	// Para isso, basta checar	se a surfaceRotoZoom existe.
-	// Se existir, mostramos ela, senão mostramos a normal.
-	if(surfaceRotoZoom)
+	if (surfaceRotoZoom)
 	{
-		// Ao mostrar na tela a surfaceRotoZoom
-		// será necessário fazer um ajuste de posição,
-		// pois a rotação da imagem não é feita �pelo
-		// centro�. Para isso basta calcular a diferença
-		// entre o ponto central do cliprect e o ponto
-		// central da surfaceRotoZoom e adicionar esse
-		// valor à posição na hora de mostrar na tela.
-		Sint16 xOffset = clipRect.w/2 - surfaceRotoZoom->w/2;
-		Sint16 yOffset = clipRect.h/2 - surfaceRotoZoom->h/2;
+		// A rotação expande o retângulo da surface: ajusta o deslocamento pelo centro.
+		Sint16 xOffset = static_cast<Sint16>(clipRect.w / 2 - surfaceRotoZoom->w / 2);
+		Sint16 yOffset = static_cast<Sint16>(clipRect.h / 2 - surfaceRotoZoom->h / 2);
 
-		dst.x = x + xOffset;
-		dst.y = y + yOffset;
+		dst.x = static_cast<Sint16>(x + xOffset);
+		dst.y = static_cast<Sint16>(y + yOffset);
 		dst.w = 0;
 		dst.h = 0;
 
@@ -112,8 +102,8 @@ void Sprite::render(int x, int y)
 	}
 	else
 	{
-		dst.x = x;
-		dst.y = y;
+		dst.x = static_cast<Sint16>(x);
+		dst.y = static_cast<Sint16>(y);
 		dst.w = 0;
 		dst.h = 0;
 
@@ -121,24 +111,24 @@ void Sprite::render(int x, int y)
 	}
 }
 
-int Sprite::getWidth()
+int Sprite::getWidth() const
 {
-	return surface->w;
+	return surface ? surface->w : 0;
 }
 
-int Sprite::getHeight()
+int Sprite::getHeight() const
 {
-	return surface->h;
+	return surface ? surface->h : 0;
 }
 
-int Sprite::getRenderWidth()
+int Sprite::getRenderWidth() const
 {
-	return surfaceRotoZoom ? surfaceRotoZoom->w : surface->w;
+	return surfaceRotoZoom ? surfaceRotoZoom->w : getWidth();
 }
 
-int Sprite::getRenderHeight()
+int Sprite::getRenderHeight() const
 {
-	return surfaceRotoZoom ? surfaceRotoZoom->h : surface->h;
+	return surfaceRotoZoom ? surfaceRotoZoom->h : getHeight();
 }
 
 void Sprite::scale(float factor)
@@ -146,7 +136,6 @@ void Sprite::scale(float factor)
 	if (surface == NULL || factor <= 0.0f || factor == 1.0f)
 		return;
 
-	// Mesma estrategia do resizeCover: rotozoom e otimizacao da surface.
 	SDL_Surface *scaled = SDLBase::rotoZoom(surface, 0, factor, factor);
 	if (scaled == NULL)
 		return;
@@ -160,23 +149,14 @@ void Sprite::scale(float factor)
 		scaled = optimized;
 	}
 
-	// A escala vai para a surface em si; nao existe mais versao rotacionada.
-	if (surfaceRotoZoom)
-	{
-		SDL_FreeSurface(surfaceRotoZoom);
-		surfaceRotoZoom = NULL;
-	}
-	angle = 0;
-	scaleX = 1;
-	scaleY = 1;
-
+	restore();
 	SDL_FreeSurface(surface);
 	surface = scaled;
 
 	clipRect.x = 0;
 	clipRect.y = 0;
-	clipRect.w = surface->w;
-	clipRect.h = surface->h;
+	clipRect.w = static_cast<Uint16>(surface->w);
+	clipRect.h = static_cast<Uint16>(surface->h);
 }
 
 void Sprite::resizeCover(int width, int height)
@@ -184,24 +164,20 @@ void Sprite::resizeCover(int width, int height)
 	if (surface == NULL || width <= 0 || height <= 0)
 		return;
 
-	// Ja esta exatamente no tamanho pedido: nada a fazer.
 	if (surface->w == width && surface->h == height)
 	{
 		clipRect.x = 0;
 		clipRect.y = 0;
-		clipRect.w = width;
-		clipRect.h = height;
+		clipRect.w = static_cast<Uint16>(width);
+		clipRect.h = static_cast<Uint16>(height);
 		return;
 	}
 
-	// Escala uniformemente para cobrir toda a area, mantendo a proporcao
-	// original. O excedente e cortado, ancorado no topo para preservar os
-	// planetas desenhados na parte de cima das telas de fundo.
-	float scaleX = (float)width / surface->w;
-	float scaleY = (float)height / surface->h;
-	float scale = scaleX > scaleY ? scaleX : scaleY;
+	float sx = static_cast<float>(width) / surface->w;
+	float sy = static_cast<float>(height) / surface->h;
+	float factor = sx > sy ? sx : sy;
 
-	SDL_Surface *scaled = SDLBase::rotoZoom(surface, 0, scale, scale);
+	SDL_Surface *scaled = SDLBase::rotoZoom(surface, 0, factor, factor);
 	if (!scaled)
 		return;
 
@@ -214,24 +190,18 @@ void Sprite::resizeCover(int width, int height)
 		scaled = optimized;
 	}
 
-	if (surfaceRotoZoom)
-	{
-		SDL_FreeSurface(surfaceRotoZoom);
-		surfaceRotoZoom = NULL;
-	}
-
+	restore();
 	SDL_FreeSurface(surface);
 	surface = scaled;
 
-	clipRect.x = (surface->w - width) / 2;
+	clipRect.x = static_cast<Sint16>((surface->w - width) / 2);
 	clipRect.y = 0;
-	clipRect.w = width;
-	clipRect.h = height;
+	clipRect.w = static_cast<Uint16>(width);
+	clipRect.h = static_cast<Uint16>(height);
 }
 
 void Sprite::restore()
 {
-	// Deleta a surfaceRotoZoom e encerra o uso de rotacao/zoom no sprite.
 	if (surfaceRotoZoom != NULL)
 		SDL_FreeSurface(surfaceRotoZoom);
 	surfaceRotoZoom = NULL;
@@ -240,37 +210,30 @@ void Sprite::restore()
 	scaleY = 1;
 }
 
-void Sprite::rotoZoom(float angle, float scaleX, float scaleY, bool force)
+void Sprite::rotoZoom(float newAngle, float newScaleX, float newScaleY, bool force)
 {
-	// Checa se é necessário fazer alguma alteração na imagem, ou seja, se angle,
-	// scalex ou scaley são diferentes dos atuais. Caso sejam, é necessário
-	// rotacionar. Se force == true, a rotação também deve ser feita, independente
-	// dos parâmetros passados.
-	if(this->angle != angle || this->scaleX != scaleX || this->scaleY != scaleY || force)
+	if (!surface)
+		return;
+
+	if (this->angle != newAngle || this->scaleX != newScaleX || this->scaleY != newScaleY || force)
 	{
-		// Libera a surfaceRotoZoom anterior, caso houver.
-		if(surfaceRotoZoom)
+		if (surfaceRotoZoom)
 			SDL_FreeSurface(surfaceRotoZoom);
 
-		// Atribui os parâmetros angulo, scalex e scaley.
-		this->angle = angle;
-		this->scaleX = scaleX;
-		this->scaleY = scaleY;
+		this->angle = newAngle;
+		this->scaleX = newScaleX;
+		this->scaleY = newScaleY;
 
-		// O método blit torna indefinidos os valores de w e h do Rect. Para
-		// resolver isso, basta fazer uma cópia do rect e passar essa copia para o
-		// método clip.
 		SDL_Rect newClipRect = clipRect;
 
-		// Confere se qualquer um dos valores do cliprect foi alterado, ou seja, se a
-		// surface usa clip. Caso use, é necessário �clipar� a surface antes de alter�-la.
-		if(clipRect.x != 0 || clipRect.y != 0 || clipRect.w != surface->w || clipRect.h != surface->h)
+		// Se a surface usa recorte, recorta antes de rotacionar/escalar.
+		if (clipRect.x != 0 || clipRect.y != 0 || clipRect.w != surface->w || clipRect.h != surface->h)
 		{
 			SDL_Surface *tempSurface = SDLBase::clip(surface, &newClipRect);
-			surfaceRotoZoom = SDLBase::rotoZoom(tempSurface, angle, scaleX, scaleY);
+			surfaceRotoZoom = SDLBase::rotoZoom(tempSurface, newAngle, newScaleX, newScaleY);
 			SDL_FreeSurface(tempSurface);
 		}
 		else
-			surfaceRotoZoom = SDLBase::rotoZoom(surface, angle, scaleX, scaleY);
+			surfaceRotoZoom = SDLBase::rotoZoom(surface, newAngle, newScaleX, newScaleY);
 	}
 }

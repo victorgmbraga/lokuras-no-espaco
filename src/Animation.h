@@ -15,20 +15,19 @@ class Animation: public Sprite
 	private:
 		int n_sprites;
 		int time;
-		int frameSkip;
 		int frameTime;
 		bool oneShot;
 		bool finished;
 	public:
-		Animation(string filename, int frameTime, int n_sprites);
-		virtual ~Animation();
-		void update(int dt);
+		Animation(const std::string &filename, int frameTime, int n_sprites);
+		virtual ~Animation() {}
+		void update(int dt) override;
 		void setFrame(int frame);
 		void setFrameTime(int time);
-		int getFrameTime();
+		int getFrameTime() const;
 		// Toca uma unica vez ate o ultimo quadro e para (explosao).
 		void setOneShot(bool value);
-		bool isFinished();
+		bool isFinished() const;
 		// Volta ao primeiro quadro e habilita a animacao de novo.
 		void restart();
 };

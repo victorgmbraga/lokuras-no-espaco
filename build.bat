@@ -39,13 +39,14 @@ exit /b 1
 :compilar
 if not exist bin mkdir bin
 
-"%GXX%" -std=gnu++11 -O2 -w -Dmain=SDL_main ^
+"%GXX%" -std=gnu++11 -O2 -Wall -Wextra -Dmain=SDL_main ^
   -I"lib\include" -I"lib\include\SDL" -I"src" ^
   src\AccObject.cpp src\Animation.cpp src\Audio.cpp src\Camera.cpp src\Earth.cpp src\Expedition.cpp ^
-  src\FollowerObject.cpp src\FlightEffects.cpp src\FlightRadio.cpp src\GameObject.cpp src\HUD.cpp src\InputManager.cpp src\main.cpp ^
-  src\Moon.cpp src\Planet.cpp src\PlanetRed.cpp src\Point.cpp src\SDLBase.cpp src\SpaceArt.cpp ^
-  src\Sprite.cpp src\StateGame.cpp src\StateGameJourney.cpp src\StateGameFleet.cpp src\StateManager.cpp src\StateMenu.cpp src\StateMenuHangar.cpp ^
-  src\StateWinLose.cpp src\Text.cpp src\TileMap.cpp src\TileSet.cpp src\Timer.cpp src\Turret.cpp ^
+  src\FleetDirector.cpp src\FlightEffects.cpp src\FlightRadio.cpp src\FloatingTextPool.cpp src\FollowerObject.cpp ^
+  src\GameObject.cpp src\HUD.cpp src\InputManager.cpp src\main.cpp ^
+  src\Moon.cpp src\Planet.cpp src\PlanetRed.cpp src\ProjectileSystem.cpp src\SDLBase.cpp src\SpaceArt.cpp ^
+  src\Sprite.cpp src\StateGame.cpp src\StateGameJourney.cpp src\StateManager.cpp src\StateMenu.cpp src\StateMenuHangar.cpp ^
+  src\StateWinLose.cpp src\Text.cpp src\TileMap.cpp src\TileSet.cpp src\Timer.cpp src\Turret.cpp src\WorldGen.cpp ^
   -o bin\game.exe ^
   -mwindows -L"lib\lib" -lmingw32 -lSDLmain -lSDL_gfx -lSDL_image -lSDL_ttf -lSDL_mixer -lSDL ^
   -static-libgcc -static-libstdc++

@@ -16,24 +16,27 @@ Timer::Timer()
 
 Timer::~Timer()
 {
-	// TODO Auto-generated destructor stub
 }
 
 void Timer::start()
 {
-	initialTime = SDL_GetTicks();
+	initialTime = static_cast<int>(SDL_GetTicks());
 	paused = false;
 }
 
 void Timer::pause()
 {
-	pauseTime = SDL_GetTicks();
+	if (paused)
+		return;
+	pauseTime = static_cast<int>(SDL_GetTicks());
 	paused = true;
 }
 
 void Timer::resume()
 {
-	initialTime = SDL_GetTicks() - (pauseTime - initialTime);
+	if (!paused)
+		return;
+	initialTime = static_cast<int>(SDL_GetTicks()) - (pauseTime - initialTime);
 	paused = false;
 }
 
@@ -42,5 +45,5 @@ int Timer::getTime()
 	if(paused)
 		return (pauseTime - initialTime);
 	else
-		return (SDL_GetTicks() - initialTime);
+		return (static_cast<int>(SDL_GetTicks()) - initialTime);
 }

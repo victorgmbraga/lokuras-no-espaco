@@ -4,6 +4,8 @@
 #include <cmath>
 
 using E = Expedition;
+using std::string;
+using std::to_string;
 
 namespace
 {
@@ -19,21 +21,15 @@ void pull(float &x, float &y, float dx, float dy, float range, float step)
 void centered(Text &text, const string &value, int y)
 {
 	text.setText(value);
-	text.setPos((SCREEN_W-text.getWidth())/2,y);
+	text.setPos(static_cast<int>((SCREEN_W-text.getWidth())/2), y);
 }
-}
-
-int StateGame::bossHP() const
-{
-	if(run.sector)
-		return GameSettings::ufoBaseHp()/2 + run.sector - 1 + (attack.kind == REGENT ? 9 : 0);
-	return GameSettings::ufoBaseHp() + (wave-1)*GameSettings::ufoHpPerWave();
 }
 
 void StateGame::openChoice()
 {
-	sfxEngine->setVolume(0);
-	choices.open(run, ship->hp, (int)fuel);
+	if(sfxEngine)
+		sfxEngine->setVolume(0);
+	choices.open(run, ship ? ship->hp : 0, static_cast<int>(fuel));
 }
 
 void StateGame::choose(int slot)
@@ -51,7 +47,6 @@ void StateGame::choose(int slot)
 		bool lethal = (run.event == E::STATION && ship->hp <= 10) || (run.event == E::RELAY && ship->hp <= 15);
 		if(accept && (lethal || fuel < cost))
 		{
-			// Nunca cobre vida letal nem aceite uma troca sem saldo.
 			choices.insufficient();
 			return;
 		}
@@ -68,7 +63,7 @@ void StateGame::choose(int slot)
 			case E::SALVAGE: ship->hp = (std::min)(100,ship->hp+35); break;
 			default: break;
 		}
-		toast(E::briefing(run.sector));
+		floaters.toast(E::briefing(run.sector));
 	}
 	else if(run.panel == E::TECHNOLOGY)
 	{
@@ -78,7 +73,7 @@ void StateGame::choose(int slot)
 		{
 			++run.acquired;
 			++run.level[id];
-			toast(string(E::techName(id)) + "   /   Nível " + to_string(run.level[id]));
+			floaters.toast(string(E::techName(id)) + "   /   Nível " + to_string(run.level[id]));
 		}
 		else if(id == E::TECH_COUNT) ship->hp = (std::min)(100, ship->hp+30);
 		else if(id == E::TECH_COUNT+1) fuel = fminf(100, fuel+40);
@@ -91,7 +86,7 @@ void StateGame::choose(int slot)
 
 void StateGame::travel(E::Route route)
 {
-	int hp = ship->hp;
+	int hp = ship ? ship->hp : 100;
 	if(route == E::SAFE) hp = (std::min)(100, hp+20);
 	Camera::getInstance().unBind();
 	clearSector();
@@ -99,32 +94,30 @@ void StateGame::travel(E::Route route)
 	radio.enter(run.sector);
 	jumpSound->play(0);
 	createSector(hp);
-	Camera::getInstance().bind(ship);
+	Camera::getInstance().bind(ship.get());
 	shipSprite->restore();
 	ship->setShield(4000);
 	effects = FlightEffects();
 	effects.paint = PlayStats::hangar().active(Hangar::PAINT);
-	for(auto &f : floaters) f.active = false;
+	floaters.deactivateAll();
 	invulnTime = shakeTime = shootCooldown = comboTimer = comboStreak = 0;
 	comboMult = 1;
 	boomActive = false;
 	powerUpCooldown = route == E::DANGER ? 3500 : route == E::SAFE ? 23000 : 12000;
 	targetLabel->setText("BALIZA");
 	if(run.panel == E::ENCOUNTER) openChoice();
-	else toast(E::briefing(run.sector));
+	else floaters.toast(E::briefing(run.sector));
 	updatePanel();
 }
 
 void StateGame::newBeacon()
 {
-	// O alvo sempre fica longe da ultima coleta. O espaco de jogo inteiro
-	// e atravessavel pela nave, mas preferimos uma baliza sem cobertura.
 	float sx = ship->x+ship->w/2, sy = ship->y+ship->h/2;
 	float best = -1;
 	for(int attempt = 0; attempt < 80; ++attempt)
 	{
-		float x = 160 + run.navigation() % (worldWidth-320);
-		float y = 195 + run.navigation() % (worldHeight-355);
+		float x = static_cast<float>(160 + run.navigation() % (worldWidth-320));
+		float y = static_cast<float>(195 + run.navigation() % (worldHeight-355));
 		float d = hypotf(x-sx, y-sy);
 		if(tileMap->solidAt(x,y)) d *= .45f;
 		if(earth && hypotf(x-earth->x-earth->w/2, y-earth->y-earth->h/2) < 250) d *= .3f;
@@ -151,7 +144,7 @@ void StateGame::updateJourney(int dt)
 		damageShip(damage, name);
 		invulnTime = 950;
 		shakeTime = 180;
-		addFloater("-" + to_string(damage), x, y, {255,126,108}, false, 900);
+		floaters.add("-" + to_string(damage), x, y, {255,126,108,255}, false, 900);
 	};
 	if(run.event == E::STALKER)
 	{
@@ -164,7 +157,7 @@ void StateGame::updateJourney(int dt)
 		if(run.stormClock >= 7000)
 		{
 			run.stormClock -= 7000;
-			run.stormX = (int)x;
+			run.stormX = static_cast<int>(x);
 		}
 		if(run.stormX && run.stormClock >= 1800 && run.stormClock < 2400 &&
 		   fabsf(x-run.stormX) < 115)
@@ -198,7 +191,6 @@ void StateGame::updateJourney(int dt)
 		int protection = run.route == E::DANGER ? 800 : 1250;
 		ship->hp = (std::min)(100, ship->hp + repair);
 		ship->setShield((std::max)(ship->getShieldTime(), protection));
-		// A baliza da uma opcao de combate a quem prefere pilotar.
 		if(ufo)
 		{
 			run.originX = run.targetX;
@@ -208,11 +200,11 @@ void StateGame::updateJourney(int dt)
 			run.pulseMs = 340;
 			ufo->hp -= 2;
 			if(ufo->hp <= 0) killUfo();
-			else addFloater("-2",run.impactX,run.impactY,{95,245,233},false,800);
+			else floaters.add("-2",run.impactX,run.impactY,{95,245,233,255},false,800);
 		}
 		effects.burst(run.targetX,run.targetY,30,0x57F5CA);
 		sfxPickup->play(0);
-		addFloater(fast ? "RÁPIDA +100" : "+50",x,y,{104,255,219},false,900);
+		floaters.add(fast ? "RÁPIDA +100" : "+50",x,y,{104,255,219,255},false,900);
 		if(run.charge < run.required() || (earth && ufo)) newBeacon();
 	}
 	if(run.charge >= run.required() && !(earth && ufo))
@@ -223,7 +215,7 @@ void StateGame::updateJourney(int dt)
 			newBeacon();
 			targetLabel->setText("SALTO");
 		}
-		toast(earth ? "Aproximação liberada! Pouse na Terra." : "Salto pronto! Cruze o portal dourado.");
+		floaters.toast(earth ? "Aproximação liberada! Pouse na Terra." : "Salto pronto! Cruze o portal dourado.");
 	}
 }
 
@@ -269,34 +261,35 @@ void StateGame::updateModules(int dt)
 	ship->setEngine(factor * (run.hull == Hangar::VESPER ? 1.18f : run.hull == Hangar::ATLAS ? .86f : 1.f));
 	int magnet = run.level[E::MAGNET];
 	if(magnet)
-		for(PowerUp *item : powerUpArray)
+		for(const auto &item : powerUpArray)
 		{
 			float dx = ship->x + ship->w/2 - item->x - item->w/2;
 			float dy = ship->y + ship->h/2 - item->y - item->h/2;
 			float old = item->y;
-			pull(item->x,item->y,dx,dy,180+100*magnet,.62f*dt);
+			pull(item->x,item->y,dx,dy,static_cast<float>(180+100*magnet),.62f*dt);
 			item->baseY += item->y-old;
 		}
 	int well = run.level[E::WELL];
 	if(run.echoMs <= 0 || !well) return;
+	float range = static_cast<float>(190 + 70 * well);
 	auto attract = [&](GameObject *obj) {
-		pull(obj->x,obj->y,echo.x-obj->x-obj->w/2,echo.y-obj->y-obj->h/2,190+70*well,.24f*dt);
+		pull(obj->x,obj->y,echo.x-obj->x-obj->w/2,echo.y-obj->y-obj->h/2,range,.24f*dt);
 	};
-	for(auto *p : planetArray) attract(p);
-	for(auto *m : mineArray) attract(m);
-	for(auto *a : asteroidArray) attract(a);
-	if(ufo) attract(ufo);
-	for(auto &d : drones) pull(d.x,d.y,echo.x-d.x,echo.y-d.y,190+70*well,.29f*dt);
-	for(auto &b : bulletArray)
-		if(b.enemy) pull(b.x,b.y,echo.x-b.x,echo.y-b.y,190+70*well,.39f*dt);
+	for(const auto &p : planetArray) attract(p.get());
+	for(const auto &m : mineArray) attract(m.get());
+	for(const auto &a : asteroidArray) attract(a.get());
+	if(ufo) attract(ufo.get());
+	fleet.pullDrones(echo.x, echo.y, range, .29f*dt);
+	projectiles.pullEnemyShots(echo.x, echo.y, range, .39f*dt);
 }
 
 void StateGame::updatePanel()
 {
+	if(!hud || !ship) return;
 	hud->setLife(ship->hp);
-	hud->setFuel((int)ceilf(fuel));
+	hud->setFuel(static_cast<int>(ceilf(fuel)));
 	hud->setFlight(*ship);
-	hud->setBossLife(ufo ? ufo->hp : 0, ufo ? ufo->maxHp : 0, wave, bossName());
+	hud->setBossLife(ufo ? ufo->hp : 0, ufo ? ufo->maxHp : 0, wave, fleet.bossName(run.sector));
 	hud->update(gameTimeMs, destroyedCount, score, comboMult, comboStreak, comboTimer, gatePassed);
 	if(run.sector)
 	{
@@ -321,7 +314,9 @@ void StateGame::updatePause()
 	for(int i = 0; i < E::TECH_COUNT; ++i)
 	{
 		if(!run.level[i]) continue;
-		string &row = rows[count++/4];
+		size_t rowIdx = static_cast<size_t>((std::min)(1, count / 4));
+		++count;
+		string &row = rows[rowIdx];
 		if(!row.empty()) row += "    /    ";
 		row += string(E::techName(i)) + " " + to_string(run.level[i]);
 	}
@@ -335,24 +330,24 @@ void StateGame::renderFields(float cameraX, float cameraY)
 	if(run.sector == 4)
 		for(auto &well : wells)
 		{
-			int x = well.x-cameraX, y = well.y-cameraY;
+			int x = static_cast<int>(well.x-cameraX), y = static_cast<int>(well.y-cameraY);
 			for(int r = 1; r <= 3; ++r)
 				SDLBase::drawCircle(x,y,55+r*11,0x8C78C8);
 			for(int j = -54; j <= 54; j+=3)
 			{
-				int w = (int)sqrtf(54*54-j*j);
+				int w = static_cast<int>(sqrtf(static_cast<float>(54*54-j*j)));
 				SDLBase::drawRect(x-w,y+j,2*w,3,0x040719);
 			}
 			for(int i = 0; i < 45; ++i)
 			{
 				float a = 2*PI*i/45 + run.elapsed*.001f;
 				int radius = 68 + i%5*13;
-				SDLBase::drawRect(x+cosf(a)*radius,y+sinf(a)*radius,5,4,0xFAC086);
+				SDLBase::drawRect(x+static_cast<int>(cosf(a)*radius),y+static_cast<int>(sinf(a)*radius),5,4,0xFAC086);
 			}
 		}
 	if(run.event == E::STALKER)
 	{
-		int x = pursuer.x-cameraX, y = pursuer.y-cameraY;
+		int x = static_cast<int>(pursuer.x-cameraX), y = static_cast<int>(pursuer.y-cameraY);
 		SpaceArt::glow(x,y,SpaceArt::AMBER);
 		redPlanetSprite->render(x-redPlanetSprite->getWidth()/2,y-redPlanetSprite->getHeight()/2);
 		SDLBase::drawCircle(x,y,30,0xFF8F65);
@@ -363,10 +358,11 @@ void StateGame::renderModules(float cameraX, float cameraY)
 {
 	if(run.sector == 3 && ship)
 	{
-		SpaceArt::fog(ship->x+ship->w/2-cameraX,ship->y+ship->h/2-cameraY);
+		SpaceArt::fog(static_cast<int>(ship->x+ship->w/2-cameraX),
+		              static_cast<int>(ship->y+ship->h/2-cameraY));
 		if(run.stormX && run.stormClock < 2400)
 		{
-			int x = run.stormX-cameraX;
+			int x = static_cast<int>(run.stormX-cameraX);
 			bool live = run.stormClock >= 1800;
 			for(int side : {-1,1})
 				SDLBase::drawRect(x+side*115,0,4,WORLD_BUFFER_H,live ? 0xFF9B72 : 0xCF86FF);
@@ -379,17 +375,18 @@ void StateGame::renderModules(float cameraX, float cameraY)
 	}
 	if(run.pulseMs > 0 && !GameSettings::reduceFlash())
 	{
-		int x = run.originX-cameraX, y = run.originY-cameraY;
+		int x = static_cast<int>(run.originX-cameraX), y = static_cast<int>(run.originY-cameraY);
 		float t = 1 - run.pulseMs/340.f;
-		int px = x + (run.impactX-run.originX)*t, py = y + (run.impactY-run.originY)*t;
-		SDLBase::drawCircle(x,y,85+int(120*t),0x6BE8DE);
+		int px = x + static_cast<int>((run.impactX-run.originX)*t);
+		int py = y + static_cast<int>((run.impactY-run.originY)*t);
+		SDLBase::drawCircle(x,y,85+static_cast<int>(120*t),0x6BE8DE);
 		SDLBase::drawLine(x,y,px,py,0x58DAD7,16);
 		SpaceArt::glow(px,py,SpaceArt::CYAN);
 		SDLBase::drawRect(px-5,py-5,10,10,0xCBFFF9);
 	}
 	if(run.echoMs > 0)
 	{
-		int x = echo.x-cameraX, y = echo.y-cameraY;
+		int x = static_cast<int>(echo.x-cameraX), y = static_cast<int>(echo.y-cameraY);
 		SpaceArt::glow(x,y,SpaceArt::VIOLET);
 		if(run.level[E::WELL])
 			for(int r = 0; r < 3; ++r)

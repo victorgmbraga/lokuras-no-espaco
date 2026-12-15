@@ -7,24 +7,18 @@
 
 #include "Turret.h"
 #include <cmath>
+#include <utility>
 
-// AccObject.h define PI, mas a Turret nao depende dele: constante propria.
 static const float TURRET_PI = 3.14159265f;
 
-Turret::Turret(Sprite* sprite, float x, float y):
-	GameObject(x, y, sprite->getRenderWidth(), sprite->getRenderHeight())
+Turret::Turret(std::unique_ptr<Sprite> ownedSprite, float x, float y):
+	GameObject(x, y, ownedSprite ? static_cast<float>(ownedSprite->getRenderWidth()) : 0.0f,
+	           ownedSprite ? static_cast<float>(ownedSprite->getRenderHeight()) : 0.0f),
+	sprite(std::move(ownedSprite))
 {
-	this->sprite = sprite;
 	hp = 2;
 	cooldown = 1200; // pequena espera para nao atirar no instante em que nasce
 	angle = 0;       // cano para cima
-}
-
-Turret::~Turret()
-{
-	// A torreta e a unica dona da sua sprite (cada uma rotaciona a sua).
-	delete(sprite);
-	sprite = NULL;
 }
 
 void Turret::update(int dt)
@@ -33,9 +27,6 @@ void Turret::update(int dt)
 		cooldown -= dt;
 }
 
-// Convencao identica a da nave (AccObject): angulo 0 = cano para cima,
-// +90 = para a esquerda. Dado o vetor (dx, dy) ate o alvo em coordenadas
-// de tela (y cresce para baixo): angulo = 90 + atan2(dy, -dx).
 void Turret::aimAt(float targetX, float targetY)
 {
 	float cx = x + w / 2;
@@ -43,8 +34,7 @@ void Turret::aimAt(float targetX, float targetY)
 	float dx = targetX - cx;
 	float dy = targetY - cy;
 
-	float angulo = 90.0f + atan2f(dy, -dx) * 180.0f / TURRET_PI;
-	angle = angulo;
+	angle = 90.0f + atan2f(dy, -dx) * 180.0f / TURRET_PI;
 }
 
 void Turret::render(float cameraX, float cameraY)
@@ -52,7 +42,6 @@ void Turret::render(float cameraX, float cameraY)
 	if(!sprite)
 		return;
 
-	// O rotoZoom so refaz a surface quando o angulo muda.
 	sprite->rotoZoom(angle);
-	sprite->render(x - cameraX, y - cameraY);
+	sprite->render(static_cast<int>(x - cameraX), static_cast<int>(y - cameraY));
 }

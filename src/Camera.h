@@ -23,7 +23,6 @@ class Camera
 	private:
 		float x, y;
 		float widen = 0;
-		static Camera *instance;
 		GameObject *bindObject;
 		int boundW, boundH;  // limites do mundo atual (px); sem limites = livre
 		bool hasBounds;
@@ -35,8 +34,8 @@ class Camera
 	public:
 		static Camera& getInstance();
 		void update(int dt);
-		inline float getX() { return x; }
-		inline float getY() { return y; }
+		inline float getX() const { return x; }
+		inline float getY() const { return y; }
 		int width() const { return SCREEN_W + (int)(widen + 0.5f); }
 		int height() const { return (width() * SCREEN_H + SCREEN_W/2) / SCREEN_W; }
 		float scale() const { return (float)SCREEN_W / width(); }

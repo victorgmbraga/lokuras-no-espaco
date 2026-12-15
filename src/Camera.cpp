@@ -8,8 +8,6 @@
 #include "Camera.h"
 #include <cmath>
 
-Camera* Camera::instance = NULL;
-
 Camera::Camera(float x, float y, GameObject *bindObject)
 {
 	this->x = x;
@@ -22,9 +20,8 @@ Camera::Camera(float x, float y, GameObject *bindObject)
 
 Camera& Camera::getInstance()
 {
-	if (!instance)
-		instance = new Camera();
-	return *instance;
+	static Camera instance;
+	return instance;
 }
 
 void Camera::update(int dt)

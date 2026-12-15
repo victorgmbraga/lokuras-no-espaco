@@ -6,8 +6,9 @@
  */
 
 #include "AccObject.h"
-#include <cmath>
 #include "GameSettings.h"
+#include <algorithm>
+#include <cmath>
 
 AccObject::AccObject(Sprite *sprite, float x, float y, float w, float h, int hp): GameObject(x, y, w, h)
 {
@@ -21,14 +22,10 @@ AccObject::AccObject(Sprite *sprite, float x, float y, float w, float h, int hp)
 	this->hp = hp;
 }
 
-AccObject::~AccObject()
-{
-	// TODO Auto-generated destructor stub
-}
-
 void AccObject::render(float cameraX, float cameraY)
 {
-	sprite->render(x - cameraX, y - cameraY);
+	if (sprite)
+		sprite->render(static_cast<int>(x - cameraX), static_cast<int>(y - cameraY));
 }
 
 void AccObject::update(int dt)
@@ -38,9 +35,9 @@ void AccObject::update(int dt)
 	float turn = im.getJoyAxisRaw(0);
 	float pedal = -im.getJoyAxisRaw(1);
 	if(im.isKeyPressed(SDLK_a) || im.isKeyPressed(SDLK_d))
-		turn = im.isKeyPressed(SDLK_d) - im.isKeyPressed(SDLK_a);
+		turn = static_cast<float>(im.isKeyPressed(SDLK_d) - im.isKeyPressed(SDLK_a));
 	if(im.isKeyPressed(SDLK_w) || im.isKeyPressed(SDLK_s))
-		pedal = im.isKeyPressed(SDLK_w) - im.isKeyPressed(SDLK_s);
+		pedal = static_cast<float>(im.isKeyPressed(SDLK_w) - im.isKeyPressed(SDLK_s));
 	throttle = fabsf(pedal) > JOY_DEAD ? pedal : 0;
 	if(fabsf(turn) > JOY_DEAD)
 		rotation = remainderf(rotation - ROTATION_SPEED * turn * dt, 360);
@@ -54,6 +51,7 @@ void AccObject::update(int dt)
 		recharge = DASH_RECHARGE;
 		dashX = fx * 0.72f;
 		dashY = fy * 0.72f;
+		dashTriggered = true;
 	}
 
 	// Em voo assistido, os propulsores laterais corrigem a deriva sob
@@ -89,7 +87,8 @@ void AccObject::update(int dt)
 	y += vy * dt + dashY * burst;
 	dashTime -= burst;
 
-	sprite->rotoZoom(rotation);
+	if (sprite)
+		sprite->rotoZoom(rotation);
 
 	// Timers dos power-ups (contam em tempo de partida).
 	if(boostTime > 0)
@@ -109,6 +108,14 @@ void AccObject::stop()
 {
 	vx = vy = throttle = dashX = dashY = 0;
 	dashTime = flybyMs = 0;
+	dashTriggered = false;
+}
+
+bool AccObject::consumeDash()
+{
+	bool fired = dashTriggered;
+	dashTriggered = false;
+	return fired;
 }
 
 void AccObject::attract(const GameObject &body, float range, float strength, int dt, bool flyby)
@@ -173,7 +180,7 @@ float AccObject::getRotation() const
 	return rotation;
 }
 
-bool AccObject::isAccelerating()
+bool AccObject::isAccelerating() const
 {
 	return throttle != 0 || dashing();
 }

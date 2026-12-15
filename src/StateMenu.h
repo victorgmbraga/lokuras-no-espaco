@@ -14,6 +14,7 @@
 #include "Text.h"
 #include "Audio.h"
 #include "PlayStats.h"
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -31,30 +32,34 @@ class StateMenu: public State
 		void refreshHangar();
 		void updateHangar();
 		void renderHangar();
-		Text *pressEnter;
-		Text *title;
-		Text *recordText;  // recorde do modo e dificuldade (NULL se ainda nao existe)
-		Text *options[6];
-		Text *achTitle, *itemsTitle;
-		Text *diffDesc;      // o que muda em cada dificuldade
-		Text *modeDescText;  // objetivo de cada modo
-		Text *dailyText;     // desafio diario: melhor de hoje
-		Text *hintText;    // semente/desafio do dia
-		Text *achTexts[MENU_ACH_LINHAS]; // lista de conquistas (lado esquerdo)
-		Text *legendTexts[MENU_LEG_LINHAS]; // legenda dos power-ups (lado direito)
-		Audio *music;
-		float menuTime;    // para a deriva da nave
-		int returnState;
-		int shownDifficulty; // última dificuldade refletida nos textos
-		int shownMode;       // ultimo modo refletido nos textos
+		std::unique_ptr<Text> pressEnter;
+		std::unique_ptr<Text> title;
+		std::unique_ptr<Text> recordText;
+		std::array<std::unique_ptr<Text>, 6> options;
+		std::unique_ptr<Text> achTitle, itemsTitle;
+		std::unique_ptr<Text> diffDesc;
+		std::unique_ptr<Text> modeDescText;
+		std::unique_ptr<Text> dailyText;
+		std::unique_ptr<Text> hintText;
+		std::array<std::unique_ptr<Text>, MENU_ACH_LINHAS> achTexts;
+		std::array<std::unique_ptr<Text>, MENU_LEG_LINHAS> legendTexts;
+		std::unique_ptr<Audio> music;
+		float menuTime = 0;
+		int returnState = 0;
+		int shownDifficulty = -1;
+		int shownMode = -1;
 		void refreshTexts();
+
+		StateMenu(const StateMenu&) = delete;
+		StateMenu& operator=(const StateMenu&) = delete;
 	public:
 		StateMenu() {}
 		virtual ~StateMenu() {}
-		void load(int stack = 0);
-		int unload();
-		int update(int dt);
-		void render();
+		void load(int stack = 0) override;
+		int unload() override;
+		int update(int dt) override;
+		void render() override;
+		bool isInHangar() const { return inHangar; }
 };
 
 #endif /* STATEMENU_H_ */

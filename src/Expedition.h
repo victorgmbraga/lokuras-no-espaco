@@ -6,6 +6,7 @@
 #include <array>
 #include <memory>
 #include <random>
+#include <string>
 
 // Tudo aqui pertence a uma unica tentativa, inclusive o sorteio das ofertas.
 // Setores sao numerados de 1 a 6. Zero e um dos modos curtos.
@@ -53,17 +54,19 @@ class ChoicePanel
 	struct Card
 	{
 		std::unique_ptr<Text> title, subtitle, detail, extra;
-		int icon, color;
+		int icon = 0, color = 0;
 	};
 	std::array<Card,3> cards;
 	std::unique_ptr<Text> heading, caption, help;
 	int selected = 0, count = 3, destination = 0;
-	void card(int slot, int icon, int color, string title, string subtitle, string detail, string extra);
+	void card(int slot, int icon, int color, const std::string &title,
+	          const std::string &subtitle, const std::string &detail, const std::string &extra);
 	SDL_Rect bounds(int slot) const;
 public:
 	void open(const Expedition &run, int hp, int fuel);
 	void insufficient();
 	int input();
+	int selectedIndex() const { return selected; }
 	void render() const;
 	static void icon(int type, int x, int y, int color, int unit);
 };

@@ -6,32 +6,68 @@
  */
 
 #include "Text.h"
+#include <map>
+#include <tuple>
 
-Text::Text(string fontFile, string text, int ptsize, int style, SDL_Color color, int x, int y)
+namespace
 {
-	// O redraw() abaixo libera surfaces: zera os ponteiros ANTES.
+using FontKey = std::tuple<std::string, int, int>;
+std::map<FontKey, TTF_Font*>& fontCache()
+{
+	static std::map<FontKey, TTF_Font*> cache;
+	return cache;
+}
+
+TTF_Font* acquireFont(const std::string &fontFile, int ptsize, int style)
+{
+	FontKey key(fontFile, ptsize, style);
+	auto &cache = fontCache();
+	auto it = cache.find(key);
+	if (it != cache.end())
+		return it->second;
+
+	TTF_Font *opened = TTF_OpenFont(fontFile.c_str(), ptsize);
+	if (opened == NULL)
+	{
+		std::cerr << "Text: fonte '" << fontFile << "' nao encontrada: " << TTF_GetError() << std::endl;
+		SDLBase::unloadSDL();
+		exit(1);
+	}
+	TTF_SetFontStyle(opened, style);
+	cache[key] = opened;
+	return opened;
+}
+}
+
+void Text::releaseFontCache()
+{
+	auto &cache = fontCache();
+	for (auto &entry : cache)
+	{
+		if (entry.second != NULL)
+			TTF_CloseFont(entry.second);
+	}
+	cache.clear();
+}
+
+Text::Text(const std::string &fontFile, const std::string &text, int ptsize, int style,
+           SDL_Color color, int x, int y)
+{
 	font = NULL;
 	textSurface = NULL;
 
 	this->fontFile = fontFile;
-	this->ptsize = ptsize;
+	this->ptsize = ptsize > 0 ? ptsize : 10;
 	this->color = color;
 	this->style = style;
 
-	font = TTF_OpenFont(fontFile.c_str(), ptsize);
-	if (font == NULL)
-	{
-		cerr << "Text: fonte '" << fontFile << "' nao encontrada: " << TTF_GetError() << endl;
-		SDLBase::unloadSDL();
-		exit(1);
-	}
-	TTF_SetFontStyle(font, style);
+	font = acquireFont(this->fontFile, this->ptsize, this->style);
 
 	this->text = text;
 	redraw();
 
-	dstRect.x = x;
-	dstRect.y = y;
+	dstRect.x = static_cast<Sint16>(x);
+	dstRect.y = static_cast<Sint16>(y);
 	dstRect.w = 0;
 	dstRect.h = 0;
 }
@@ -40,45 +76,42 @@ Text::~Text()
 {
 	if (textSurface != NULL)
 		SDL_FreeSurface(textSurface);
-	if (font != NULL)
-		TTF_CloseFont(font);
 }
 
-// (Re)renderiza a surface do texto com os atributos atuais. Chamada pelo
-// construtor e por todos os setters - antes eles mudavam os atributos sem
-// refletir nada na tela.
+// (Re)renderiza a surface do texto com os atributos atuais.
 void Text::redraw()
 {
 	if (textSurface != NULL)
 		SDL_FreeSurface(textSurface);
 	textSurface = NULL;
 
-	textSurface = TTF_RenderUTF8_Blended(font, text.c_str(), color);
+	if (!text.empty() && font != NULL)
+		textSurface = TTF_RenderUTF8_Blended(font, text.c_str(), color);
 
 	srcRect.x = 0;
 	srcRect.y = 0;
 	if (textSurface != NULL)
 	{
-		srcRect.w = textSurface->w;
-		srcRect.h = textSurface->h;
+		srcRect.w = static_cast<Uint16>(textSurface->w);
+		srcRect.h = static_cast<Uint16>(textSurface->h);
 	}
 	else
 		srcRect.w = srcRect.h = 0;
 }
 
-void Text::render(int cameraX, int cameraY)
+void Text::render()
 {
-	if(textSurface)
+	if (textSurface)
 		SDLBase::renderSurface(textSurface, &srcRect, &dstRect);
 }
 
 void Text::setPos(int x, int y)
 {
-	dstRect.x = x;
-	dstRect.y = y;
+	dstRect.x = static_cast<Sint16>(x);
+	dstRect.y = static_cast<Sint16>(y);
 }
 
-void Text::setText (string text)
+void Text::setText(const std::string &text)
 {
 	// Texto identico: evita re-renderizar em todo frame.
 	if (this->text == text)
@@ -88,22 +121,25 @@ void Text::setText (string text)
 	redraw();
 }
 
-void Text::setText (int number)
+void Text::setText(int number)
 {
 	setText(std::to_string(number));
 }
 
 void Text::setColor(SDL_Color color)
 {
+	if (this->color.r == color.r && this->color.g == color.g && this->color.b == color.b)
+		return;
 	this->color = color;
 	redraw();
 }
 
 void Text::setStyle(int style)
 {
+	if (this->style == style)
+		return;
 	this->style = style;
-	if (font != NULL)
-		TTF_SetFontStyle(font, style);
+	font = acquireFont(fontFile, ptsize, style);
 	redraw();
 }
 
@@ -113,29 +149,16 @@ void Text::setSize(int ptsize)
 		return;
 
 	this->ptsize = ptsize;
-
-	// A fonte fixa o tamanho na abertura: reabre com o novo tamanho.
-	if (font != NULL)
-	{
-		TTF_CloseFont(font);
-		font = TTF_OpenFont(fontFile.c_str(), ptsize);
-		if (font == NULL)
-		{
-			cerr << "Text: falha ao reabrir a fonte '" << fontFile << "': " << TTF_GetError() << endl;
-			SDLBase::unloadSDL();
-			exit(1);
-		}
-		TTF_SetFontStyle(font, style);
-	}
+	font = acquireFont(fontFile, ptsize, style);
 	redraw();
 }
 
-float Text::getWidth()
+float Text::getWidth() const
 {
-	return textSurface ? textSurface->w : 0;
+	return textSurface ? static_cast<float>(textSurface->w) : 0.0f;
 }
 
-float Text::getHeight()
+float Text::getHeight() const
 {
-	return textSurface ? textSurface->h : 0;
+	return textSurface ? static_cast<float>(textSurface->h) : 0.0f;
 }

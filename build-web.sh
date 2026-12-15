@@ -87,8 +87,9 @@ mkdir -p "$OUT_DIR"
 # Flags do em++: mesma linguagem/otimizacao do build do desktop, a pagina do
 # jogo e os ports (SDL 2 + image/ttf/mixer/gfx). -lidbfs.js da o /save
 # persistente (IndexedDB); web/pre.js monta/sincroniza esse diretorio.
+# Preload apenas os assets usados em runtime (economiza ~590 KB no index.data).
 echo "Compilando para WebAssembly: $EMCC_BIN ..."
-"$EMCC_BIN" -std=gnu++11 -O2 -w -Isrc -Iweb/compat \
+"$EMCC_BIN" -std=gnu++11 -O2 -Wall -Wextra -Isrc -Iweb/compat \
 	src/*.cpp web/compat/sdl12_web.cpp \
 	-o "$OUT_HTML" \
 	-sUSE_SDL=2 -sUSE_SDL_IMAGE=2 -sSDL2_IMAGE_FORMATS=png,jpg \
@@ -98,8 +99,22 @@ echo "Compilando para WebAssembly: $EMCC_BIN ..."
 	-sENVIRONMENT=web -lidbfs.js \
 	--pre-js web/pre.js \
 	--shell-file web/shell.html \
-	--preload-file img@img --preload-file sfx@sfx \
-	--preload-file map@map --preload-file ttf@ttf
+	--preload-file img/Asteroide.png@img/Asteroide.png \
+	--preload-file img/BoomSheet.png@img/BoomSheet.png \
+	--preload-file img/Lua.png@img/Lua.png \
+	--preload-file img/Mina.png@img/Mina.png \
+	--preload-file img/PlanetaRoxo.png@img/PlanetaRoxo.png \
+	--preload-file img/PlanetaTerra.png@img/PlanetaTerra.png \
+	--preload-file img/PlanetaVermelho.png@img/PlanetaVermelho.png \
+	--preload-file img/PowerCombustivel.png@img/PowerCombustivel.png \
+	--preload-file img/PowerEscudo.png@img/PowerEscudo.png \
+	--preload-file img/PowerTurbo.png@img/PowerTurbo.png \
+	--preload-file img/PowerVida.png@img/PowerVida.png \
+	--preload-file img/Torreta.png@img/Torreta.png \
+	--preload-file img/ufo.png@img/ufo.png \
+	--preload-file sfx@sfx \
+	--preload-file ttf/DejaVuSans-Bold.ttf@ttf/DejaVuSans-Bold.ttf \
+	--preload-file ttf/SpaceAge.ttf@ttf/SpaceAge.ttf
 
 status=$?
 

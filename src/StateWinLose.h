@@ -17,27 +17,32 @@
 #include "Text.h"
 #include "Audio.h"
 #include "PlayStats.h"
+#include <memory>
 
 class StateWinLose: public State
 {
 	private:
-		bool victory;
-		Text *txt;
-		Text *epilogue;
-		Text *statsText;   // tempo, planetas e pontos da partida
-		Text *resultText;
-		Text *waveText, *scrapText;    // UFOs destruidos e melhor sequencia de combo
-		Text *recordText;  // "NOVO RECORDE!" quando for o caso (NULL senao)
-		Text *pressEnter;
-		Audio *music;
-		int returnState;
+		bool victory = false;
+		std::unique_ptr<Text> txt;
+		std::unique_ptr<Text> epilogue;
+		std::unique_ptr<Text> statsText;
+		std::unique_ptr<Text> resultText;
+		std::unique_ptr<Text> waveText, scrapText;
+		std::unique_ptr<Text> recordText;
+		std::unique_ptr<Text> pressEnter;
+		std::unique_ptr<Audio> music;
+		int returnState = 0;
+
+		StateWinLose(const StateWinLose&) = delete;
+		StateWinLose& operator=(const StateWinLose&) = delete;
 	public:
 		StateWinLose() {}
 		virtual ~StateWinLose() {}
-		void load(int stack = 0);
-		int unload();
-		int update(int dt);
-		void render();
+		void load(int stack = 0) override;
+		int unload() override;
+		int update(int dt) override;
+		void render() override;
+		const Text* epilogueText() const { return epilogue.get(); }
 };
 
 #endif /* STATEWINLOSE_H_ */

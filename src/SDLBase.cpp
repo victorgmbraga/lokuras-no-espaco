@@ -8,6 +8,21 @@
 #include "SDLBase.h"
 #include "SpaceArt.h"
 #include "Audio.h"
+#include "InputManager.h"
+#include "Text.h"
+
+namespace
+{
+SDL_Surface *overlaySurface = NULL;
+
+Uint32 mapColor(SDL_Surface *surface, int rgb)
+{
+	return SDL_MapRGB(surface->format,
+	                  static_cast<Uint8>((rgb >> 16) & 0xFF),
+	                  static_cast<Uint8>((rgb >> 8) & 0xFF),
+	                  static_cast<Uint8>(rgb & 0xFF));
+}
+}
 
 SDL_Surface* SDLBase::screen = NULL;
 SDL_Surface* SDLBase::display = NULL;
@@ -20,14 +35,14 @@ void SDLBase::loadSDL()
 
 	// Joystick/gamepad: opcional, nao impede o jogo de rodar se faltar.
 	if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) < 0)
-		cerr << "SDL: joystick indisponivel: " << SDL_GetError() << endl;
+		std::cerr << "SDL: joystick indisponivel: " << SDL_GetError() << std::endl;
 
 	fullscreen = false;
 	screen = SDL_SetVideoMode(SCREEN_W, SCREEN_H, 32, SDL_SWSURFACE);
 	if (!screen)
 	{
-		cerr << "Nao foi possivel criar a janela " << SCREEN_W << "x" << SCREEN_H
-		     << ": " << SDL_GetError() << endl;
+		std::cerr << "Nao foi possivel criar a janela " << SCREEN_W << "x" << SCREEN_H
+		          << ": " << SDL_GetError() << std::endl;
 		exit(1);
 	}
 	SDL_PixelFormat *f = screen->format;
@@ -35,7 +50,7 @@ void SDLBase::loadSDL()
 	                             f->BitsPerPixel, f->Rmask, f->Gmask, f->Bmask, f->Amask);
 	if(!world)
 	{
-		cerr << "SDL: " << SDL_GetError() << endl;
+		std::cerr << "SDL: " << SDL_GetError() << std::endl;
 		exit(1);
 	}
 	TTF_Init();
@@ -46,9 +61,21 @@ void SDLBase::loadSDL()
 
 void SDLBase::unloadSDL()
 {
+	InputManager::getInstance().shutdown();
+	Text::releaseFontCache();
 	SpaceArt::release();
-	SDL_FreeSurface(world);
-	world = NULL;
+	if (overlaySurface != NULL)
+	{
+		SDL_FreeSurface(overlaySurface);
+		overlaySurface = NULL;
+	}
+	if (world != NULL)
+	{
+		SDL_FreeSurface(world);
+		world = NULL;
+	}
+	screen = NULL;
+	display = NULL;
 	Mix_CloseAudio();
 	TTF_Quit();
 	SDL_Quit();
@@ -70,8 +97,8 @@ void SDLBase::endWorld(int width, int height)
 {
 	screen = display;
 	SDL_Rect view = {};
-	view.w = width;
-	view.h = height;
+	view.w = static_cast<Uint16>(width);
+	view.h = static_cast<Uint16>(height);
 	if(SDL_SoftStretch(world, &view, screen, NULL) < 0)
 		SDL_BlitSurface(world, &view, screen, NULL);
 }
@@ -95,8 +122,8 @@ bool SDLBase::toggleFullscreen()
 	SDL_Surface *newScreen = SDL_SetVideoMode(SCREEN_W, SCREEN_H, 32, flags);
 	if (!newScreen)
 	{
-		cerr << "Nao foi possivel alternar para "
-		     << (target ? "tela cheia" : "janela") << ": " << SDL_GetError() << endl;
+		std::cerr << "Nao foi possivel alternar para "
+		          << (target ? "tela cheia" : "janela") << ": " << SDL_GetError() << std::endl;
 		return false;
 	}
 
@@ -111,148 +138,121 @@ bool SDLBase::isFullscreen()
 	return fullscreen;
 }
 
-SDL_Surface* SDLBase::loadImage(string arquivo)
+SDL_Surface* SDLBase::loadImage(const std::string &arquivo)
 {
-	SDL_Surface *surface = 0;
-	SDL_Surface *surface_aux  = 0;
-
-	// Carrega a imagem
-	surface = IMG_Load(arquivo.c_str());
+	SDL_Surface *surface = IMG_Load(arquivo.c_str());
 
 	// Asset ausente/corrompido e fatal: reporta com clareza em vez de
 	// estourar segfault mais adiante.
 	if (surface == NULL)
 	{
-		cerr << "SDLBase::loadImage: nao foi possivel carregar '" << arquivo
-		     << "': " << IMG_GetError() << endl;
+		std::cerr << "SDLBase::loadImage: nao foi possivel carregar '" << arquivo
+		          << "': " << IMG_GetError() << std::endl;
 		return NULL;
 	}
 
-	// Verifica se há transparência na imagem e otimiza ela p/ o tamanho da tela
-	if (surface->format->Amask != 0)
-		surface_aux = SDL_DisplayFormatAlpha(surface);
-	else
-		surface_aux = SDL_DisplayFormat(surface);
+	// Verifica se há transparência na imagem e otimiza para o formato da tela.
+	SDL_Surface *surface_aux = (surface->format->Amask != 0)
+		? SDL_DisplayFormatAlpha(surface)
+		: SDL_DisplayFormat(surface);
 
-	// Limpa a surface não otimizada
 	SDL_FreeSurface(surface);
-
-	// Retorna a surface otimizada
 	return surface_aux;
 }
 
-
-
-void SDLBase::renderSurface(SDL_Surface* surface, SDL_Rect* clip = NULL, SDL_Rect* dst = NULL)
+void SDLBase::renderSurface(SDL_Surface* surface, SDL_Rect* clip, SDL_Rect* dst)
 {
-	// surface � a superf�cie que ser� colada
-	// clip � o ret�ngulo da superf�cie a ser colado
-	// screen � a superf�cie destino
-	// dst � ret�ngulo onde a superf�cie ser� colada
-
-	// "Cola" a surface na tela (screen)
-	SDL_BlitSurface(surface, clip, screen, dst);
+	// surface: superfície de origem; clip: recorte; dst: posição destino na tela.
+	if (surface != NULL && screen != NULL)
+		SDL_BlitSurface(surface, clip, screen, dst);
 }
 
 void SDLBase::atualizarTela()
 {
-	// Atualiza a tela com as altera��es
-	SDL_Flip(screen);
+	if (screen != NULL)
+		SDL_Flip(screen);
 }
 
 void SDLBase::drawLine(int x1, int y1, int x2, int y2, int rgb, int spacing)
 {
-	int deltax = abs(x2 - x1); // The difference between the x's
-	int deltay = abs(y2 - y1); // The difference between the y's
-	int x = x1;                // Start x off at the first pixel
-	int y = y1;                // Start y off at the first pixel
-	int xinc1 = 0;
-	int yinc1 = 0;
-	int xinc2 = 0;
-	int yinc2 = 0;
+	if (!screen)
+		return;
+
+	Uint32 color = mapColor(screen, rgb);
+	int deltax = abs(x2 - x1);
+	int deltay = abs(y2 - y1);
+	int x = x1;
+	int y = y1;
+	int xinc1 = (x2 >= x1) ? 1 : -1;
+	int xinc2 = xinc1;
+	int yinc1 = (y2 >= y1) ? 1 : -1;
+	int yinc2 = yinc1;
 	int den = 0;
 	int num = 0;
 	int numadd = 0;
 	int numpixels = 0;
 
-	if (x2 >= x1)              // The x-values are increasing
+	if (deltax >= deltay)
 	{
-		xinc1 = 1;
-		xinc2 = 1;
-	}
-	else                       // The x-values are decreasing
-	{
-		xinc1 = -1;
-		xinc2 = -1;
-	}
-
-	if (y2 >= y1)              // The y-values are increasing
-	{
-		yinc1 = 1;
-		yinc2 = 1;
-	}
-	else                       // The y-values are decreasing
-	{
-		yinc1 = -1;
-		yinc2 = -1;
-	}
-
-	if (deltax >= deltay)		// There is at least one x-value for every y-value
-	{
-		xinc1 = 0;				// Don't change the x when numerator >= denominator
-		yinc2 = 0;				// Don't change the y for every iteration
+		xinc1 = 0;
+		yinc2 = 0;
 		den = deltax;
 		num = deltax / 2;
 		numadd = deltay;
-		numpixels = deltax;		// There are more x-values than y-values
+		numpixels = deltax;
 	}
-	else						// There is at least one y-value for every x-value
+	else
 	{
-		xinc2 = 0;				// Don't change the x for every iteration
-		yinc1 = 0;				// Don't change the y when numerator >= denominator
+		xinc2 = 0;
+		yinc1 = 0;
 		den = deltay;
 		num = deltay / 2;
 		numadd = deltax;
-		numpixels = deltay;		// There are more y-values than x-values
+		numpixels = deltay;
 	}
 
 	for (int curpixel = 1; curpixel <= numpixels; curpixel++)
 	{
-		if (spacing == 0)
+		if (spacing <= 0 || curpixel % spacing >= spacing / 2)
 		{
 			SDL_Rect pixel = {static_cast<Sint16>(x), static_cast<Sint16>(y), 1, 1};
-			SDL_FillRect(screen,&pixel,rgb);
-		}
-		else if (curpixel % spacing >= spacing/2)
-		{
-			SDL_Rect pixel = {static_cast<Sint16>(x), static_cast<Sint16>(y), 1, 1};
-			SDL_FillRect(screen,&pixel,rgb);
+			SDL_FillRect(screen, &pixel, color);
 		}
 
-		num += numadd;         // Increase the numerator by the top of the fraction
-		if (num >= den)        // Check if numerator >= denominator
+		num += numadd;
+		if (num >= den)
 		{
-			num -= den;         // Calculate the new numerator value
-			x += xinc1;         // Change the x as appropriate
-			y += yinc1;         // Change the y as appropriate
+			num -= den;
+			x += xinc1;
+			y += yinc1;
 		}
-		x += xinc2;             // Change the x as appropriate
-		y += yinc2;             // Change the y as appropriate
+		x += xinc2;
+		y += yinc2;
 	}
 }
 
 SDL_Surface* SDLBase::clip(SDL_Surface* original, SDL_Rect* clip)
 {
-	// Surface nova por chamada (antes era um static, que era sobrescrito a
-	// cada clip - fragil se duas superficies usassem o clip na mesma frame).
-	SDL_Surface *new_surface = NULL;
+	if (!original || !clip || !screen)
+		return NULL;
 
-	float width = clip->w;
-	float height = clip->h;
+	SDL_PixelFormat *fmt = original->format;
+	bool hasAlpha = fmt->Amask != 0;
+	SDL_Surface *new_surface = SDL_CreateRGBSurface(
+		SDL_SWSURFACE, clip->w, clip->h, fmt->BitsPerPixel,
+		fmt->Rmask, fmt->Gmask, fmt->Bmask, fmt->Amask);
+	if (!new_surface)
+		return NULL;
 
-	new_surface = SDL_CreateRGBSurface(screen->flags, width, height, screen->format->BitsPerPixel, 0 , 0, 0, 0);
-
+	// Copia os canais (inclusive alpha) sem misturar sobre fundo preto.
+	if (hasAlpha)
+		SDL_SetAlpha(original, 0, SDL_ALPHA_OPAQUE);
 	SDL_BlitSurface(original, clip, new_surface, NULL);
+	if (hasAlpha)
+	{
+		SDL_SetAlpha(original, SDL_SRCALPHA, SDL_ALPHA_OPAQUE);
+		SDL_SetAlpha(new_surface, SDL_SRCALPHA, SDL_ALPHA_OPAQUE);
+	}
 
 	return new_surface;
 }
@@ -267,9 +267,10 @@ SDL_Surface* SDLBase::rotoZoom(SDL_Surface* surface, float angle, float scalex, 
 // Circulo por Bresenham (8 octantes), pixel a pixel sobre a tela.
 void SDLBase::drawCircle(int cx, int cy, int r, int rgb)
 {
-	if (r <= 0)
+	if (r <= 0 || !screen)
 		return;
 
+	Uint32 color = mapColor(screen, rgb);
 	int x = r;
 	int y = 0;
 	int err = 1 - r;
@@ -277,21 +278,21 @@ void SDLBase::drawCircle(int cx, int cy, int r, int rgb)
 	while (x >= y)
 	{
 		SDL_Rect pixel = {static_cast<Sint16>(cx + x), static_cast<Sint16>(cy + y), 1, 1};
-		SDL_FillRect(screen, &pixel, rgb);
-		pixel.x = cx + y; pixel.y = cy + x;
-		SDL_FillRect(screen, &pixel, rgb);
-		pixel.x = cx - y; pixel.y = cy + x;
-		SDL_FillRect(screen, &pixel, rgb);
-		pixel.x = cx - x; pixel.y = cy + y;
-		SDL_FillRect(screen, &pixel, rgb);
-		pixel.x = cx - x; pixel.y = cy - y;
-		SDL_FillRect(screen, &pixel, rgb);
-		pixel.x = cx - y; pixel.y = cy - x;
-		SDL_FillRect(screen, &pixel, rgb);
-		pixel.x = cx + y; pixel.y = cy - x;
-		SDL_FillRect(screen, &pixel, rgb);
-		pixel.x = cx + x; pixel.y = cy - y;
-		SDL_FillRect(screen, &pixel, rgb);
+		SDL_FillRect(screen, &pixel, color);
+		pixel.x = static_cast<Sint16>(cx + y); pixel.y = static_cast<Sint16>(cy + x);
+		SDL_FillRect(screen, &pixel, color);
+		pixel.x = static_cast<Sint16>(cx - y); pixel.y = static_cast<Sint16>(cy + x);
+		SDL_FillRect(screen, &pixel, color);
+		pixel.x = static_cast<Sint16>(cx - x); pixel.y = static_cast<Sint16>(cy + y);
+		SDL_FillRect(screen, &pixel, color);
+		pixel.x = static_cast<Sint16>(cx - x); pixel.y = static_cast<Sint16>(cy - y);
+		SDL_FillRect(screen, &pixel, color);
+		pixel.x = static_cast<Sint16>(cx - y); pixel.y = static_cast<Sint16>(cy - x);
+		SDL_FillRect(screen, &pixel, color);
+		pixel.x = static_cast<Sint16>(cx + y); pixel.y = static_cast<Sint16>(cy - x);
+		SDL_FillRect(screen, &pixel, color);
+		pixel.x = static_cast<Sint16>(cx + x); pixel.y = static_cast<Sint16>(cy - y);
+		SDL_FillRect(screen, &pixel, color);
 
 		y++;
 		if (err < 0)
@@ -305,42 +306,39 @@ void SDLBase::drawCircle(int cx, int cy, int r, int rgb)
 }
 
 // Retangulo preto semitransparente cobrindo a tela toda (fade de transicao e
-// pausa). O overlay e criado uma unica vez e a opacidade e ajustada a cada uso.
+// pausa). O overlay e criado uma unica vez e liberado em unloadSDL().
 void SDLBase::drawOverlay(int alpha)
 {
-	if (alpha <= 0)
+	if (alpha <= 0 || !screen)
 		return;
 
-	static SDL_Surface *overlay = NULL;
-
-	if (overlay == NULL)
+	if (overlaySurface == NULL)
 	{
-		overlay = SDL_CreateRGBSurface(SDL_SWSURFACE | SDL_SRCALPHA,
+		overlaySurface = SDL_CreateRGBSurface(SDL_SWSURFACE | SDL_SRCALPHA,
 			SCREEN_W, SCREEN_H, 32, 0, 0, 0, 0);
-		if (overlay == NULL)
+		if (overlaySurface == NULL)
 			return;
-		SDL_FillRect(overlay, NULL, SDL_MapRGBA(overlay->format, 0, 0, 0, SDL_ALPHA_OPAQUE));
+		SDL_FillRect(overlaySurface, NULL,
+			SDL_MapRGBA(overlaySurface->format, 0, 0, 0, SDL_ALPHA_OPAQUE));
 	}
 
 	if (alpha > 255)
 		alpha = 255;
 
-	SDL_SetAlpha(overlay, SDL_SRCALPHA | SDL_RLEACCEL, alpha);
-	SDL_BlitSurface(overlay, NULL, screen, NULL);
+	SDL_SetAlpha(overlaySurface, SDL_SRCALPHA | SDL_RLEACCEL, static_cast<Uint8>(alpha));
+	SDL_BlitSurface(overlaySurface, NULL, screen, NULL);
 }
 
 void SDLBase::drawRect(int x, int y, int w, int h, int rgb)
 {
+	if (!screen || w <= 0 || h <= 0)
+		return;
+
 	SDL_Rect rect;
-	rect.x = x;
-	rect.y = y;
-	rect.w = w;
-	rect.h = h;
+	rect.x = static_cast<Sint16>(x);
+	rect.y = static_cast<Sint16>(y);
+	rect.w = static_cast<Uint16>(w);
+	rect.h = static_cast<Uint16>(h);
 
-	SDL_FillRect(screen, &rect, rgb);
+	SDL_FillRect(screen, &rect, mapColor(screen, rgb));
 }
-
-
-
-
-

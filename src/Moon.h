@@ -11,7 +11,7 @@
 #define MOON_SPEED 0.0005 // rad/ms
 
 #include "Planet.h"
-#include <math.h> // sin/cos (o Windows aceitava "Math.h", mas o Linux diferencia maiusculas)
+#include <cmath>
 
 class Moon: public Planet
 {
@@ -20,10 +20,8 @@ class Moon: public Planet
 		float angle;
 		Planet* center;
 	public:
-		Moon(Sprite* sprite, int hp = 1, Planet* center = NULL);
-		virtual void update(int dt);
+		Moon(Sprite* sprite, int hp, Planet* center);
+		void update(int dt) override;
 };
-
-
 
 #endif /* MOON_H_ */

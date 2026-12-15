@@ -1,5 +1,6 @@
 #include "SpaceArt.h"
 #include "TileMap.h"
+#include <algorithm>
 #include <cmath>
 #include <random>
 
@@ -16,11 +17,22 @@ SDL_Surface *canvas(int w, int h, bool alpha = false)
 		0xff0000, 0xff00, 0xff, alpha ? 0xff000000 : 0);
 	if(!s)
 	{
-		cerr << "SDL: " << SDL_GetError() << endl;
+		std::cerr << "SDL: " << SDL_GetError() << std::endl;
 		exit(1);
 	}
 	SDL_FillRect(s, NULL, 0);
 	return s;
+}
+
+SDL_Surface *optimize(SDL_Surface *s, bool alpha)
+{
+	if(!s || !SDLBase::getScreen())
+		return s;
+	SDL_Surface *converted = alpha ? SDL_DisplayFormatAlpha(s) : SDL_DisplayFormat(s);
+	if(!converted)
+		return s;
+	SDL_FreeSurface(s);
+	return converted;
 }
 
 void block(SDL_Surface *s, int x, int y, int w, int h, Uint32 color)
@@ -51,7 +63,10 @@ float clouds(float x, float y)
 
 int rgb(int r, int g, int b)
 {
-	return ((std::min)(255, r)<<16) | ((std::min)(255, g)<<8) | (std::min)(255, b);
+	r = (std::max)(0, (std::min)(255, r));
+	g = (std::max)(0, (std::min)(255, g));
+	b = (std::max)(0, (std::min)(255, b));
+	return (r << 16) | (g << 8) | b;
 }
 
 SDL_Surface *makeSky(int sector)
@@ -111,7 +126,7 @@ SDL_Surface *makeSky(int sector)
 		int size = i%8 ? 1 : 2;
 		block(s, x, y, size, size, i%3 ? 0x49598A : 0x819DC5);
 	}
-	return s;
+	return optimize(s, false);
 }
 
 void station(int x, int y, bool wreck)
@@ -219,6 +234,7 @@ void SpaceArt::fog(int x, int y)
 				r.x = i; r.y = j; r.w = r.h = 8;
 				SDL_FillRect(mist, &r, (alpha<<24)|0x301650);
 			}
+		mist = optimize(mist, true);
 	}
 	SDL_Rect dst = {};
 	dst.x = x-WORLD_BUFFER_W; dst.y = y-WORLD_BUFFER_H;
@@ -241,6 +257,7 @@ void SpaceArt::glow(int x, int y, Light light)
 				Uint32 alpha = (Uint32)(160*(1-d)*(1-d));
 				SDL_FillRect(s, &r, hues[light] | (alpha<<24));
 			}
+		lights[light] = optimize(s, true);
 	}
 	SDL_Rect dst = {};
 	dst.x = x-36; dst.y = y-36;
@@ -353,7 +370,7 @@ SDL_Surface *SpaceArt::ship(int hull, int paint)
 			for(int sign : {-1,1})
 				block(s,45+sign*4*j,4*i,4,4,color);
 		}
-	return s;
+	return optimize(s, true);
 }
 
 SDL_Surface *SpaceArt::panels()
@@ -409,5 +426,5 @@ SDL_Surface *SpaceArt::panels()
 				if(tile%2) rect(28,36,10,3,0x539DB1);
 		}
 	}
-	return s;
+	return optimize(s, true);
 }

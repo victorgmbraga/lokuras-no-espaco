@@ -7,89 +7,66 @@
 
 #include "Animation.h"
 
-Animation::Animation(string filename, int frameTime, int n_sprites): Sprite(filename)
+Animation::Animation(const std::string &filename, int frameTime, int n_sprites): Sprite(filename)
 {
-	this->frameTime = frameTime;
-	this->n_sprites = n_sprites;
-	frameSkip = 0;
+	this->frameTime = frameTime > 0 ? frameTime : 1;
+	this->n_sprites = n_sprites > 0 ? n_sprites : 1;
 	time = 0;
 	oneShot = false;
 	finished = false;
 
-	clipRect.w = surface->w/n_sprites;
-	clipRect.h = surface->h;
-}
-
-Animation::~Animation()
-{
-	// TODO Auto-generated destructor stub
+	clipRect.w = static_cast<Uint16>(surface->w / this->n_sprites);
+	clipRect.h = static_cast<Uint16>(surface->h);
 }
 
 void Animation::update(int dt)
 {
-	// Animacao de uso unico terminada: congela no ultimo quadro e não avança.
+	// Animacao de uso unico terminada: congela no ultimo quadro e nao avanca.
 	if (oneShot && finished)
 		return;
 
-	// Some dt ao tempo
 	time += dt;
-
-	// Divida a variável do tempo pelo valor do tempo do frame, e o quociente da
-	// divisão deve ser atribuído à variável saltoFrame, que é justamente o número
-	// de frames que devem ser saltados.
-	// A explicação é a seguinte: consideremos que o tempo de frame seja 30. Se a
-	// variável de tempo estiver entre 30 e 59, significa que teremos de pular um
-	// frame. Agora se estiver entre 60 e 89, significa que teremos de pular dois
-	// frames.
-	int saltoFrame = time/frameTime;
-
-	// O resto da divisão deve ser atribuído a própria variável de tempo.
+	int saltoFrame = time / frameTime;
 	time = time % frameTime;
 
-	// O valor de clipRect.x deve ser incrementado em clipRect.w*saltoFrames, o
-	// que fará com que o srcrect mova para frente, seguindo para a próxima
-	// animação, saltando um número �saltoFrames� de vezes.
-	clipRect.x += clipRect.w * saltoFrame;
+	int nextX = clipRect.x + clipRect.w * saltoFrame;
 
 	// Em modo one-shot, para no ultimo quadro.
 	if (oneShot)
 	{
 		int lastX = clipRect.w * (n_sprites - 1);
-		if (clipRect.x >= lastX)
+		if (nextX >= lastX)
 		{
-			clipRect.x = lastX;
+			nextX = lastX;
 			finished = true;
 		}
 	}
-	// Em modo normal (laco), o clipRect.x retorna para a posição apropriada.
-	else if (clipRect.x >= surface->w)
-		clipRect.x = (clipRect.x - surface->w) % surface->w;
+	else if (surface->w > 0 && nextX >= surface->w)
+		nextX = (nextX - surface->w) % surface->w;
 
-	// Por fim, fazemos o clip da imagem na posição calculada.
-	clip(clipRect.x, clipRect.y, clipRect.w, clipRect.h);
+	// Passa o novo X para clip() sem mutar clipRect antes, garantindo que
+	// surfaceRotoZoom seja atualizada quando a animacao estiver rotacionada.
+	clip(nextX, clipRect.y, clipRect.w, clipRect.h);
 }
 
 void Animation::setFrame(int frame)
 {
-	// Método para definir o próximo sprite a ser renderizado.
-	// Para isso, basta ajustar clipRect.x para a posicao desejada (clipRect.w *
-	// frame) e fazer o clip.
-	clipRect.x = clipRect.w * frame;
+	int nextX = clipRect.w * frame;
+	if (surface->w > 0 && nextX >= surface->w)
+		nextX = (nextX - surface->w) % surface->w;
+	if (nextX < 0)
+		nextX = 0;
 
-	if(clipRect.x >= surface->w)
-		clipRect.x = (clipRect.x - surface->w) % surface->w;
-
-	clip(clipRect.x, clipRect.y, clipRect.w, clipRect.h);
+	clip(nextX, clipRect.y, clipRect.w, clipRect.h);
 }
 
-void Animation::setFrameTime(int time)
+void Animation::setFrameTime(int newTime)
 {
-	// Redefine o valor de frametime.
-	if(time >= 0)
-		frameTime = time;
+	if (newTime > 0)
+		frameTime = newTime;
 }
 
-int Animation::getFrameTime()
+int Animation::getFrameTime() const
 {
 	return frameTime;
 }
@@ -101,7 +78,7 @@ void Animation::setOneShot(bool value)
 		finished = false;
 }
 
-bool Animation::isFinished()
+bool Animation::isFinished() const
 {
 	return oneShot && finished;
 }
@@ -110,6 +87,5 @@ void Animation::restart()
 {
 	time = 0;
 	finished = false;
-	clipRect.x = 0;
-	clip(clipRect.x, clipRect.y, clipRect.w, clipRect.h);
+	clip(0, clipRect.y, clipRect.w, clipRect.h);
 }

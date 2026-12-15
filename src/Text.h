@@ -9,34 +9,41 @@
 #define TEXT_H_
 
 #include "SDLBase.h"
+#include <string>
 
 constexpr const char *UI_FONT = "ttf/DejaVuSans-Bold.ttf";
 
 class Text
 {
 	private:
-		TTF_Font *font;
+		TTF_Font *font;          // emprestada do cache compartilhado (nao e dona)
 		SDL_Surface *textSurface;
-		string fontFile;
-		string text;
+		std::string fontFile;
+		std::string text;
 		int style;
 		int ptsize;
 		SDL_Color color;
 		SDL_Rect srcRect;
 		SDL_Rect dstRect;
 		void redraw();
+
+		Text(const Text&) = delete;
+		Text& operator=(const Text&) = delete;
 	public:
-		Text(string fontFile, string text, int ptsize = 10, int style = 0, SDL_Color color = {0, 0, 0}, int x = 0, int y = 0);
+		Text(const std::string &fontFile, const std::string &text, int ptsize = 10, int style = 0,
+		     SDL_Color color = {0, 0, 0, 255}, int x = 0, int y = 0);
 		virtual ~Text();
-		void render(int cameraX = 0, int cameraY = 0);
+		static void releaseFontCache();
+		void render();
 		void setPos(int x, int y);
-		void setText (string text);
-		void setText (int number);
+		void setText(const std::string &text);
+		void setText(int number);
+		const std::string& getText() const { return text; }
 		void setColor(SDL_Color color);
-		void setStyle (int style);
+		void setStyle(int style);
 		void setSize(int ptsize);
-		float getWidth();
-		float getHeight();
+		float getWidth() const;
+		float getHeight() const;
 };
 
 #endif /* TEXT_H_ */

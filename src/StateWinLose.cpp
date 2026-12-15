@@ -7,36 +7,27 @@
 
 #include "StateWinLose.h"
 #include "InputManager.h"
-#include <string>
 #include "SpaceArt.h"
+#include <string>
 
 void StateWinLose::load(int stack)
 {
-	txt = NULL;
-	epilogue = NULL;
-	statsText = NULL;
-	waveText = NULL;
-	recordText = NULL;
-	pressEnter = NULL;
-	music = NULL;
+	unload();
 	returnState = 0;
-
-	// Qualquer stack inesperado cai em derrota (antes, sem o else,
-	// esses casos deixavam TUDO nulo e explodiam ao renderizar).
 	victory = stack == WIN;
 
 	if(victory)
 	{
 		if(GameSettings::gameMode() == MODE_PTS)
-			txt = new Text(UI_FONT, "VOCÊ SOBREVIVEU!", 39, 0, {255, 255, 255}, 0, 0);
+			txt.reset(new Text(UI_FONT, "VOCÊ SOBREVIVEU!", 39, 0, {255, 255, 255, 255}, 0, 0));
 		else
-			txt = new Text(UI_FONT, "MISSÃO CUMPRIDA!", 39, 0, {255, 255, 255}, 0, 0);
-		music = new Audio("sfx/stateWin.ogg", AUDIOTYPE_MUSIC);
+			txt.reset(new Text(UI_FONT, "MISSÃO CUMPRIDA!", 39, 0, {255, 255, 255, 255}, 0, 0));
+		music.reset(new Audio("sfx/stateWin.ogg", AUDIOTYPE_MUSIC));
 	}
 	else
 	{
-		txt = new Text(UI_FONT, "NAVE DESTRUÍDA", 39, 0, {255, 255, 255}, 0, 0);
-		music = new Audio("sfx/stateLose.ogg", AUDIOTYPE_MUSIC);
+		txt.reset(new Text(UI_FONT, "NAVE DESTRUÍDA", 39, 0, {255, 255, 255, 255}, 0, 0));
+		music.reset(new Audio("sfx/stateLose.ogg", AUDIOTYPE_MUSIC));
 	}
 
 	music->play(-1);
@@ -49,15 +40,15 @@ void StateWinLose::load(int stack)
 			"BIA    /    Demos a volta completa. Infelizmente, por dentro.",
 			"LIA    /    Trouxe as peças. Da próxima vez, entramos pela cozinha.",
 			"ÍRIS    /    Vi seu rastro daqui. A pista continua acesa."};
+		int sec = PlayStats::lastSector();
+		if (sec < 0 || sec > 6) sec = 0;
 		const char *line = victory ? "ÍRIS    /    Farol aceso. Pode desligar o rádio. Agora dá pra ouvir o mar." :
-		                   lost[PlayStats::lastSector()];
-		epilogue = new Text(UI_FONT,line,17,0,{195,220,250});
-		epilogue->setPos((SCREEN_W-epilogue->getWidth())/2,293);
+		                   lost[sec];
+		epilogue.reset(new Text(UI_FONT,line,17,0,{195,220,250,255}));
+		epilogue->setPos(static_cast<int>((SCREEN_W-epilogue->getWidth())/2),293);
 	}
 
-	int textPosX = SCREEN_W/2 - txt->getWidth()/2;
-	int textPosY = (SCREEN_H/4) * 1;
-	txt->setPos(textPosX, textPosY);
+	txt->setPos(static_cast<int>(SCREEN_W/2 - txt->getWidth()/2), SCREEN_H/4);
 
 	bool race = GameSettings::gameMode() == MODE_TRAV;
 	std::string result = PlayStats::lastResult();
@@ -65,29 +56,26 @@ void StateWinLose::load(int stack)
 		result = "Causa da derrota   |   " + result;
 	else if(GameSettings::gameMode() == MODE_PTS)
 		result = "Resistência   |   +500 pontos";
-	resultText = new Text(UI_FONT, result, 21, 0, {128, 228, 255});
-	resultText->setPos((SCREEN_W - resultText->getWidth())/2, 240);
+	resultText.reset(new Text(UI_FONT, result, 21, 0, {128, 228, 255, 255}));
+	resultText->setPos(static_cast<int>((SCREEN_W - resultText->getWidth())/2), 240);
 
 	std::string elapsed = race ? PlayStats::raceTime(PlayStats::lastTimeMs())
 	                           : PlayStats::formatTime(PlayStats::lastTimeMs());
-	statsText = new Text(UI_FONT,
+	statsText.reset(new Text(UI_FONT,
 		"Tempo: " + elapsed +
 		"   |   Alvos comuns: " + std::to_string(PlayStats::lastDestroyed()) +
 		"   |   Pontos: " + std::to_string(PlayStats::lastScore()),
-		21, 0, {255, 230, 130}, 0, 0);
-	textPosX = SCREEN_W/2 - statsText->getWidth()/2;
-	textPosY = SCREEN_H/2 - statsText->getHeight()/2;
-	statsText->setPos(textPosX, textPosY);
+		21, 0, {255, 230, 130, 255}, 0, 0));
+	statsText->setPos(static_cast<int>(SCREEN_W/2 - statsText->getWidth()/2),
+	                  static_cast<int>(SCREEN_H/2 - statsText->getHeight()/2));
 
-	// Onda do chefe alcancada e melhor sequência de combo da partida.
-	waveText = new Text(UI_FONT,
+	waveText.reset(new Text(UI_FONT,
 		"UFOs destruídos: " + std::to_string(PlayStats::lastWave() - 1) +
 		"   |   Melhor sequência de combo: " + std::to_string(PlayStats::lastCombo()) +
 		(PlayStats::lastCombo() == 1 ? " abate" : " abates"),
-		17, 0, {180, 200, 230}, 0, 0);
-	textPosX = SCREEN_W/2 - waveText->getWidth()/2;
-	textPosY = SCREEN_H/2 - statsText->getHeight()/2 + statsText->getHeight() + 8;
-	waveText->setPos(textPosX, textPosY);
+		17, 0, {180, 200, 230, 255}, 0, 0));
+	waveText->setPos(static_cast<int>(SCREEN_W/2 - waveText->getWidth()/2),
+	                 static_cast<int>(SCREEN_H/2 - statsText->getHeight()/2 + statsText->getHeight() + 8));
 
 	std::string record = "Mapa " + std::to_string(PlayStats::runSeed());
 	int best = PlayStats::bestTime(PlayStats::runSeed());
@@ -96,38 +84,35 @@ void StateWinLose::load(int stack)
 		          PlayStats::raceTime(best);
 	if(PlayStats::beatRecord())
 		record += "   |   Recorde de pontos!";
-	recordText = new Text(UI_FONT, record, 17, 0, {130, 255, 160});
-	recordText->setPos((SCREEN_W - recordText->getWidth())/2, SCREEN_H/2 + 90);
+	recordText.reset(new Text(UI_FONT, record, 17, 0, {130, 255, 160, 255}));
+	recordText->setPos(static_cast<int>((SCREEN_W - recordText->getWidth())/2), SCREEN_H/2 + 90);
 
-	scrapText = new Text(UI_FONT, "+" + std::to_string(PlayStats::lastScrap()) + " sucata    /    Saldo " +
+	scrapText.reset(new Text(UI_FONT, "+" + std::to_string(PlayStats::lastScrap()) + " sucata    /    Saldo " +
 	                     std::to_string(PlayStats::hangar().scrap) +
 	                     (PlayStats::newLog() ? "    /    Novo registro no diário do hangar!" : "    /    G no menu abre o hangar"),
-	                     16, 0, {255,199,121});
-	scrapText->setPos((SCREEN_W-scrapText->getWidth())/2,482);
-	pressEnter = new Text(UI_FONT, "ENTER repetir mapa    |    ESC menu", 21, 0, {255, 255, 255}, 0, 0);
-	textPosX = SCREEN_W/2 - pressEnter->getWidth()/2;
-	textPosY = (SCREEN_H/4) * 3;
-	pressEnter->setPos(textPosX, textPosY);
+	                     16, 0, {255,199,121,255}));
+	scrapText->setPos(static_cast<int>((SCREEN_W-scrapText->getWidth())/2),482);
+	pressEnter.reset(new Text(UI_FONT, "ENTER repetir mapa    |    ESC menu", 21, 0, {255, 255, 255, 255}, 0, 0));
+	pressEnter->setPos(static_cast<int>(SCREEN_W/2 - pressEnter->getWidth()/2), (SCREEN_H/4) * 3);
 }
 
 int StateWinLose::unload()
 {
-	delete(txt);
-	delete(epilogue);
-	delete(resultText);
-	delete(statsText);
-	delete(waveText);
-	delete(scrapText);
-	delete(recordText);
-	delete(music);
-	delete(pressEnter);
+	txt.reset();
+	epilogue.reset();
+	resultText.reset();
+	statsText.reset();
+	waveText.reset();
+	scrapText.reset();
+	recordText.reset();
+	music.reset();
+	pressEnter.reset();
 
 	return returnState == STATE_GAME ? RETRY_MAP : 0;
 }
 
-int StateWinLose::update(int dt)
+int StateWinLose::update(int /*dt*/)
 {
-
 	InputManager &im = InputManager::getInstance();
 
 	if(im.isKeyDown(SDLK_RETURN))
@@ -160,8 +145,6 @@ void StateWinLose::render()
 	statsText->render();
 	waveText->render();
 	scrapText->render();
-
 	recordText->render();
-
 	pressEnter->render();
 }

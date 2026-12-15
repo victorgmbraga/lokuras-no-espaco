@@ -16,24 +16,27 @@ constexpr int RACE_EXTRA_TILES = 4;
 #define TILE_SIZE 75
 
 #include "TileSet.h"
-#include <stdlib.h>
-#include <iostream>
 #include <fstream>
-using namespace std;
+#include <iostream>
+#include <stdlib.h>
+#include <string>
+#include <vector>
 
 class TileMap
 {
 	private:
-		std::vector<std::vector <std::vector <int> > > tileMatrix;
+		std::vector<std::vector<std::vector<int>>> tileMatrix;
 		TileSet *tileSet;
 		int mapWidth, mapHeight, mapLayers;
 
 	public:
 		TileMap(int mapWidth, int mapHeight, int mapLayers = 1, TileSet* tileSet = NULL);
-		TileMap(std::string mapa, TileSet* tileSet = NULL);
-		void load(std::string mapPath);
+		TileMap(const std::string &mapa, TileSet* tileSet = NULL);
+		void load(const std::string &mapPath);
 		void setTileSet(TileSet* tileSet);
 		int& at(int x, int y, int z = 0);
+		bool inBounds(int x, int y, int z = 0) const;
+		const std::vector<std::vector<std::vector<int>>>& cells() const { return tileMatrix; }
 		// Colisao com o mapa: a camada 1 anda 1:1 com a camera (mesma "escala"
 		// dos objetos do mundo), entao os tiles dela sao solidos para tiros,
 		// planetas e linha de visada. A nave atravessa (nao ha colisao com a
@@ -44,10 +47,9 @@ class TileMap
 			return 0.25f + 0.75f * (layer + 1) / layers;
 		}
 		void render(float cameraX = 0.0, float cameraY = 0.0);
-		int width();
-		int height();
-		int layers();
+		int width() const;
+		int height() const;
+		int layers() const;
 };
-
 
 #endif /* TILEMAP_H_ */

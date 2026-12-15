@@ -20,26 +20,18 @@ int Audio::soundVolume = MIX_MAX_VOLUME;
 bool Audio::muted = false;
 bool Audio::captionActive = false;
 
-Audio::Audio(string fileName, int type)
+Audio::Audio(const std::string &fileName, int type)
+	: fileName(fileName), sound(NULL), music(NULL), channel(-1)
 {
-	this->fileName = fileName;
-	channel = -1;
-
 	if(type == AUDIOTYPE_SOUND)
-	{
 		sound = Mix_LoadWAV(fileName.c_str());
-		music = NULL;
-	}
 	else if(type == AUDIOTYPE_MUSIC)
-	{
 		music = Mix_LoadMUS(fileName.c_str());
-		sound = NULL;
-	}
 
 	// Asset ausente/corrompido: mensagem clara em vez de NULL por ai.
 	if (sound == NULL && music == NULL)
-		cerr << "Audio: nao foi possivel carregar '" << fileName << "': "
-		     << Mix_GetError() << endl;
+		std::cerr << "Audio: nao foi possivel carregar '" << fileName << "': "
+		          << Mix_GetError() << std::endl;
 }
 
 Audio::~Audio()
@@ -157,12 +149,12 @@ void Audio::toggleMute()
 
 void Audio::refreshCaption()
 {
-	string caption;
+	std::string caption;
 
 	if (muted)
-		caption = string(GAME_NAME) + " | MUDO (M)";
+		caption = std::string(GAME_NAME) + " | MUDO (M)";
 	else
-		caption = string(GAME_NAME) + " | Musica: " + std::to_string(musicVolume * 100 / MIX_MAX_VOLUME) + "% (+/-)" +
+		caption = std::string(GAME_NAME) + " | Musica: " + std::to_string(musicVolume * 100 / MIX_MAX_VOLUME) + "% (+/-)" +
 		          " | SFX: " + std::to_string(soundVolume * 100 / MIX_MAX_VOLUME) + "% (9/0)";
 
 	SDL_WM_SetCaption(caption.c_str(), caption.c_str());

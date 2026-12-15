@@ -187,6 +187,7 @@
     // ?selftest=1 publica o resultado no titulo da pagina.
     (function () {
       if (!/[?&]selftest=1/.test(location.search)) return;
+      window.__lokuras_selftest = true;
 
       function publicar(ok, frames) {
         document.title = (ok ? 'LOKURAS_SELFTEST_PASS' : 'LOKURAS_SELFTEST_FAIL') + ' frames=' + frames;

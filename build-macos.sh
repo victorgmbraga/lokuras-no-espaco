@@ -48,7 +48,7 @@ done
 # Mesmas flags do build.sh/build.bat, sem o que e exclusivo do Windows e com
 # o alvo minimo de macOS. -Wno-c++11-narrowing e especifico do clang e entra
 # so quando ele for o compilador (o g++ do macOS costuma ser o proprio clang).
-CFLAGS="-std=gnu++11 -O2 -w"
+CFLAGS="-std=gnu++11 -O2 -Wall -Wextra"
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
 
 # --- Compilador ------------------------------------------------------------
