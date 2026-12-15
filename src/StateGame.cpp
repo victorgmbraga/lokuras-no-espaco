@@ -130,6 +130,7 @@ void StateGame::load(int stack)
 	tileSet.reset(new TileSet(TILE_SIZE, TILE_SIZE, new Sprite(SpaceArt::panels())));
 	const auto &profile = PlayStats::hangar();
 	shipSprite.reset(new Sprite(SpaceArt::ship(profile.active(Hangar::HULL), profile.active(Hangar::PAINT))));
+	cinema = Cinema();
 	effects = FlightEffects();
 	effects.paint = profile.active(Hangar::PAINT);
 
@@ -541,6 +542,7 @@ void StateGame::killUfo()
 	float ux = ufo->x + ufo->w/2;
 	float uy = ufo->y + ufo->h/2;
 
+	bossImpact(ux,uy);
 	addKillScore(300 * wave, ux, uy);
 	floaters.toast("UFO DESTRUÍDO!");
 	++ufosKilledThisRun;
@@ -661,6 +663,7 @@ void StateGame::damageShip(int amount, const char *cause)
 	if(!ship || ship->hp <= 0)
 		return;
 	effects.burst(ship->x + ship->w/2, ship->y + ship->h/2, 15, 0xFF7752);
+	if(amount > 0) InputManager::getInstance().rumble(65,110);
 	ship->hp -= amount;
 	hud->setLife(ship->hp);
 	tookDamage = true;
@@ -791,6 +794,8 @@ void StateGame::clearSector()
 
 int StateGame::unload()
 {
+	if(shipSprite) InputManager::getInstance().rumble(0,0);
+	cinema = Cinema();
 	clearSector();
 	tileSet.reset();
 	redPlanetSprite.reset();
@@ -902,8 +907,21 @@ void StateGame::checkCollision(int /*dt*/)
 	auto &bullets = projectiles.allBullets();
 	for(auto b = bullets.begin(); b != bullets.end(); )
 	{
+		if(b->enemy && run.vortexMs && hypotf(b->x-scx,b->y-scy) <= 119)
+		{
+			effects.burst(b->x,b->y,7,0xBD9DFF);
+			b = bullets.erase(b);
+			continue;
+		}
 		if(b->enemy && ProjectileSystem::hitTest(*b, *ship))
 		{
+			if(run.moonBlocks && ship->getShieldTime() <= 0 && invulnTime <= 0)
+			{
+				--run.moonBlocks;
+				effects.burst(b->x,b->y,12,0xC29AFF);
+				b = bullets.erase(b);
+				continue;
+			}
 			if(ship->getShieldTime() <= 0 && beam.rocks)
 			{
 				--beam.rocks;
@@ -1141,6 +1159,7 @@ void StateGame::updateBullets(int dt)
 		if(!remove && !it->enemy && ufo && ProjectileSystem::hitTest(*it, *ufo))
 		{
 			ufo->hp -= it->damage;
+			if(ufo->hp > 0) effects.debris(it->x,it->y,2);
 			if(ufo->hp <= 0)
 			{
 				killUfo();
@@ -1353,7 +1372,8 @@ void StateGame::endGame(bool win)
 		               (!tookDamage || gameTimeMs <= 9000 ? "PRATA" : "BRONZE");
 		PlayStats::lastResult() = medal + (tookDamage ? "" : "   |   INTACTO");
 	}
-	PlayStats::saveRun(scoreFinal, destroyedCount, ufosKilledThisRun, win, run.sector);
+	if(run.sector && !GameSettings::daily()) PlayStats::hangar().contacts = run.contacts;
+	PlayStats::saveRun(scoreFinal, destroyedCount, ufosKilledThisRun, win, run.sector, run.scrapTrade);
 
 	if(ship)
 	{
@@ -1417,17 +1437,22 @@ int StateGame::update(int dt)
 	if(im.isKeyDown(SDLK_f))
 	{
 		GameSettings::reduceFlash() = !GameSettings::reduceFlash();
+		if(GameSettings::reduceFlash())
+		{
+			cinema = Cinema();
+			im.rumble(0,0);
+		}
 		floaters.toast(GameSettings::reduceFlash() ? "Efeitos reduzidos" : "Efeitos completos");
 	}
 
 	if(im.isKeyDown(SDLK_ESCAPE))
 	{
 		paused = !paused;
-		if(paused) updatePause();
+		if(paused) { im.rumble(0,0); updatePause(); }
 		sfxEngine->setVolume(0);
 	}
 
-	bool quiet = paused || run.panel != Expedition::FLIGHT;
+	bool quiet = paused || cinema.jumpMs || cinema.impactMs || run.panel != Expedition::FLIGHT;
 	if(!music) soundtrack.update(dt, quiet ? 0 : dangerLevel(), quiet);
 	if(paused)
 	{
@@ -1440,6 +1465,8 @@ int StateGame::update(int dt)
 
 	if(im.quitGame())
 		returnState = STATE_QUIT;
+
+	if(advanceCinema(dt)) return returnState;
 
 	if(run.panel != Expedition::FLIGHT)
 	{
@@ -1555,7 +1582,10 @@ int StateGame::update(int dt)
 	float oldX = ship->x + ship->w/2, oldY = ship->y + ship->h/2;
 	ship->update(dt);
 	if(ship->consumeDash())
+	{
+		im.rumble(33,65);
 		dashModules(oldX, oldY);
+	}
 	keepShipInBounds();
 	effects.update(dt, *ship);
 	checkGates();
@@ -1575,6 +1605,7 @@ int StateGame::update(int dt)
 			projectiles.allBullets().back().damage += fury;
 		}
 		shootCooldown = 220-30*run.level[Expedition::RAPID];
+		if(run.warrantyMs) shootCooldown /= 2;
 	}
 	updateBullets(dt);
 	if(run.panel != Expedition::FLIGHT)
@@ -1616,8 +1647,10 @@ int StateGame::update(int dt)
 	if(boomActive && boom->isFinished())
 		boomActive = false;
 
-	Camera::getInstance().update(dt);
+	updateCamera(dt);
 	checkCollision(dt);
+	if(ship && returnState == STATE && run.panel == Expedition::FLIGHT)
+		checkNearMiss(oldX,oldY,dt);
 
 	if(returnState == STATE_WINLOSE)
 	{
@@ -1736,6 +1769,11 @@ void StateGame::renderNavigation(float cameraX, float cameraY)
 
 void StateGame::render()
 {
+	if(cinema.jumpMs && !paused && ship)
+	{
+		renderJump();
+		return;
+	}
 	float cameraX = Camera::getInstance().getX();
 	float cameraY = Camera::getInstance().getY();
 	cameraY -= fmaxf(0, 72 / Camera::getInstance().scale() - cameraY * 0.25f);
@@ -1756,7 +1794,11 @@ void StateGame::render()
 	projectiles.renderImpacts(cameraX, cameraY);
 	renderFields(cameraX, cameraY);
 
-	for(const auto &p : planetArray) p->render(cameraX, cameraY);
+	for(const auto &p : planetArray)
+	{
+		p->render(cameraX,cameraY);
+		FlightEffects::scars(p->x+p->w/2-cameraX,p->y+p->h/2-cameraY,p->hp,p->maxHp,0,p->w/54);
+	}
 	for(const auto &a : asteroidArray) a->render(cameraX, cameraY);
 	for(const auto &m : mineArray)
 		if(m->fuse < 0 || GameSettings::reduceFlash() || (gameTimeMs / 120) % 2 == 0)
@@ -1764,7 +1806,11 @@ void StateGame::render()
 
 	if(earth) earth->render(cameraX, cameraY);
 	if(moon) moon->render(cameraX, cameraY);
-	for(const auto &t : turretArray) t->render(cameraX, cameraY);
+	for(const auto &t : turretArray)
+	{
+		t->render(cameraX,cameraY);
+		FlightEffects::scars(t->x+t->w/2-cameraX,t->y+t->h/2-cameraY,t->hp,2,t->angle,.65f);
+	}
 
 	for(const auto &item : powerUpArray)
 	{
@@ -1806,12 +1852,14 @@ void StateGame::render()
 		ufo->render(cameraX, cameraY);
 	}
 
+	if(ufo) FlightEffects::scars(ufo->x+ufo->w/2-cameraX,ufo->y+ufo->h/2-cameraY,ufo->hp,ufo->maxHp);
 	projectiles.renderBullets(cameraX, cameraY);
 	renderModules(cameraX, cameraY);
 	if(run.sector && ship)
 	{
 		renderMission(cameraX, cameraY);
 		renderBeam(cameraX, cameraY);
+		renderGift(cameraX,cameraY);
 	}
 	effects.render(cameraX, cameraY);
 
@@ -1826,7 +1874,11 @@ void StateGame::render()
 			               ship->dashing() ? SpaceArt::VIOLET : (ship->boosted() ? SpaceArt::AMBER : SpaceArt::CYAN));
 		}
 		if(invulnTime <= 0 || GameSettings::reduceFlash() || (gameTimeMs / 90) % 2 == 0)
+		{
 			ship->render(cameraX, cameraY);
+			FlightEffects::scars(ship->x+ship->w/2-cameraX,ship->y+ship->h/2-cameraY,
+			                     ship->hp,100,ship->getRotation());
+		}
 
 		if(ship->getShieldTime() > 0)
 		{
@@ -1862,6 +1914,7 @@ void StateGame::render()
 
 	SDLBase::endWorld(Camera::getInstance().width(), Camera::getInstance().height());
 
+	renderCues(cameraX,cameraY);
 	renderNavigation(cameraX, cameraY);
 	floaters.render(cameraX, cameraY, Camera::getInstance().scale());
 
@@ -1901,6 +1954,6 @@ void StateGame::render()
 		if(run.sector) bonusLabel->render();
 		loadout->render();
 	}
-	else if(run.panel != Expedition::FLIGHT && returnState == STATE)
+	else if(!cinema.impactMs && run.panel != Expedition::FLIGHT && returnState == STATE)
 		choices.render();
 }

@@ -130,6 +130,9 @@ void StateGame::updateBeamPanel()
 	status += "   " + to_string(100*beam.heat/TractorBeam::HEAT_LIMIT) + "%";
 	if(beam.ally) status += "   Aliado " + to_string((beam.ally+999)/1000) + "s";
 	if(run.phaseCores) status += "   Fase " + to_string(run.phaseCores);
+	if(run.moonBlocks) status += "   Lua ×"+to_string(run.moonBlocks);
+	if(run.warrantyMs) status += "   2× "+to_string((run.warrantyMs+999)/1000)+"s";
+	if(run.vortexMs) status += "   Vórtice "+to_string((run.vortexMs+999)/1000)+"s";
 	beamLabel->setText(status);
 }
 

@@ -29,6 +29,10 @@ class InputManager
 		bool mouseDown[N_MOUSE_BUTTONS], mouseUp[N_MOUSE_BUTTONS];
 		int mouseX, mouseY;
 		SDL_Joystick *joystick;
+#ifndef __EMSCRIPTEN__
+		void *rumbleLibrary = nullptr;
+#endif
+		Uint32 rumbleUntil = 0;
 		bool joyButtonState[N_JOY_BUTTONS];
 		bool joyButtonUp[N_JOY_BUTTONS];
 		InputManager();
@@ -40,6 +44,7 @@ class InputManager
 		static InputManager& getInstance();
 		void update();
 		void shutdown();
+		void rumble(int strength, int durationMs);
 		bool isKeyDown(int key) const;
 		bool isKeyUp(int key) const;
 		bool isKeyPressed(int key) const;

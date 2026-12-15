@@ -26,6 +26,9 @@ struct StateGameTestProbe
 	int shotCooldown() const { return g.shootCooldown; }
 	void updateJourney(int dt) { g.updateJourney(dt); }
 	ChoicePanel &choices() { return g.choices; }
+	const StateGame::Cinema &cinema() { return g.cinema; }
+	void checkNearMiss(float x, float y, int dt) { g.checkNearMiss(x,y,dt); }
+	void updateCamera(int dt) { g.updateCamera(dt); }
 	FlightEffects &effects() { return g.effects; }
 	FlightRadio &radio() { return g.radio; }
 	FlightScore &soundtrack() { return g.soundtrack; }

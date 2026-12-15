@@ -99,6 +99,18 @@ class StateGame: public State
 		std::unique_ptr<Sprite> shipSprite;
 		std::unique_ptr<AccObject> ship;
 		FlightEffects effects;
+		struct Cinema
+		{
+			int impactMs = 0, introMs = 0, jumpMs = 0, slowMs = 0, cooldown = 0, remainder = 0;
+			float x = 0, y = 0;
+			std::unique_ptr<Text> title;
+		} cinema;
+		void bossImpact(float x, float y);
+		void checkNearMiss(float oldX, float oldY, int dt);
+		bool advanceCinema(int &dt);
+		void updateCamera(int dt);
+		void renderJump();
+		void renderCues(float cameraX, float cameraY);
 		Expedition run;
 		ChoicePanel choices;
 		struct Anchor : GameObject
@@ -148,6 +160,8 @@ class StateGame: public State
 		std::unique_ptr<Text> beamLabel, bonusLabel;
 		void openChoice();
 		void choose(int slot);
+		bool resolveMeeting(int slot);
+		void renderGift(float cx, float cy);
 		void travel(Expedition::Route route);
 		void updateJourney(int dt);
 		void updateModules(int dt);

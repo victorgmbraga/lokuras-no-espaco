@@ -27,7 +27,8 @@ struct Expedition
 	std::string techDetail(int id) const;
 	std::string techValue(int id) const;
 	enum Route { SAFE, UNKNOWN, DANGER, START };
-	enum Event { STATION, HITCHHIKER, WORMHOLE, STALKER, TRADER, RELAY, SALVAGE, NONE };
+	enum Event { STATION, HITCHHIKER, WORMHOLE, STALKER, TRADER, RELAY, SALVAGE,
+	             BLITZ, PIX, TOLL, CRISIS, BAZAAR, POCKET, NONE };
 	enum Panel { FLIGHT, TECHNOLOGY, ROUTE, ENCOUNTER };
 	static constexpr int LAST = 6;
 	static const char *sectorName(int sector);
@@ -46,6 +47,12 @@ struct Expedition
 	std::array<int,3> offer{};
 	std::array<Event,5> events{{STATION,HITCHHIKER,WORMHOLE,STALKER,TRADER}};
 	std::minstd_rand technology, navigation;
+	std::array<int,3> contacts{};
+	int scrapTrade = 0, moonBlocks = 0, warrantyMs = 0, vortexMs = 0;
+	bool hasContact() const { return event >= BLITZ && event < NONE; }
+	int contact() const;
+	std::string greeting() const;
+	void remember(int slot);
 	float targetX = 0, targetY = 0;
 	bool ready = false;
 	int stormX = 0, stormClock = 0;
@@ -96,7 +103,9 @@ class ChoicePanel
 	};
 	std::array<Card,3> cards;
 	std::unique_ptr<Text> heading, caption, help;
-	int selected = 0, count = 3, destination = 0;
+	int selected = 0, count = 3, destination = 0, portrait = -1;
+	void meeting(const Expedition &r);
+	void renderPortrait() const;
 	void card(int slot, int icon, int color, const std::string &title,
 	          const std::string &subtitle, const std::string &detail, const std::string &extra);
 	SDL_Rect bounds(int slot) const;

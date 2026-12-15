@@ -207,6 +207,8 @@ class PlayStats
 				else if (!strcmp(key, "scrap")) profile.scrap = v;
 				else if (!strcmp(key, "owned")) profile.owned = v;
 				else if (!strcmp(key, "logs")) profile.logs = v;
+				else if (!strncmp(key, "contact", 7) && strlen(key) == 8 && key[7] >= '0' && key[7] <= '2')
+					profile.contacts[key[7]-'0'] = v;
 				else if (!strncmp(key,"equip",5) && strlen(key)==6 && key[5]>='0' && key[5]<'0'+Hangar::LOGS)
 					profile.equipped[key[5]-'0'] = v;
 				else if (!strcmp(key, "best0"))
@@ -257,11 +259,11 @@ class PlayStats
 		// Fecha uma partida: acumula contadores, atualiza o recorde do
 		// modo e dificuldade atuais e persiste tudo. Define beatRecord().
 		// No desafio diario (?daily=1) tambem guarda a melhor do dia.
-		static void saveRun(int score, int destroyedThisRun, int ufosKilledThisRun, bool won, int sector = 0)
+		static void saveRun(int score, int destroyedThisRun, int ufosKilledThisRun, bool won, int sector = 0, int trade = 0)
 		{
 			lastSector() = sector;
 			int oldLogs = hangar().logs;
-			lastScrap() = hangar().reward(sector,ufosKilledThisRun,won,lastTimeMs()/1000);
+			lastScrap() = hangar().reward(sector,ufosKilledThisRun,won,lastTimeMs()/1000,trade);
 			newLog() = oldLogs != hangar().logs;
 			totalPlanets() += destroyedThisRun;
 			totalUfos()    += ufosKilledThisRun;

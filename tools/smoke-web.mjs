@@ -296,6 +296,23 @@ try {
       console.log("OK: feixe gravitacional");
     }
 
+    const avaliar = async (expression) =>
+      (await devtools.enviar("Runtime.evaluate", { expression, returnByValue: true })).result.value;
+    // Simula um controle com motor. A rejeição de playEffect não deve
+    // interromper o voo quando o navegador não autoriza a vibração.
+    await avaliar(`(() => {
+      window.__pulsos = [];
+      const pad = {
+        connected: true, index: 0, id: 'Teste', mapping: 'standard', axes: [0,0,0,0],
+        buttons: [], timestamp: 1, vibrationActuator: {
+          playEffect(tipo, efeitos) {
+            window.__pulsos.push({tipo, ...efeitos});
+            return Promise.reject(new Error('Controle simulado'));
+          }
+        }
+      };
+      Object.defineProperty(navigator, 'getGamepads', {configurable: true, value: () => [pad]});
+    })()`);
     // A camera deve abrir durante o impulso, mesmo sem segurar W.
     for (const [key, code, vk] of [["c", "KeyC", 67], ["Shift", "ShiftLeft", 16]]) {
       for (const type of ["rawKeyDown", "keyUp"]) {
@@ -319,6 +336,10 @@ try {
     } else {
       console.log("OK: Shift, voo livre e zoom");
     }
+
+    if (!await avaliar("window.__pulsos.some(p => p.tipo === 'dual-rumble' && p.duration === 65 && p.strongMagnitude > 0)"))
+      throw new Error("o impulso não acionou a vibração do controle");
+    console.log("OK: vibração do impulso no controle simulado");
 
     // Dispara por ~0,4 s: cobre a criacao, atualizacao e render dos tiros.
     const atirar = {
@@ -381,14 +402,17 @@ try {
 
     // Usa a derrota do chefe pelo gancho existente. A escolha congela
     // o relogio ate que o jogador instale um modulo.
-    const avaliar = async (expression) =>
-      (await devtools.enviar("Runtime.evaluate", { expression, returnByValue: true })).result.value;
-    await avaliar("window.__lokuras_killBoss = 1");
+    await tocar("f", "KeyF", 70);
+    await avaliar("window.__pulsos.length = 0; window.__lokuras_killBoss = 1");
     for (let i = 0; i < 60 && await avaliar("window.__lokuras_killBoss"); ++i) await dormir(75);
     const congelado = await avaliar("window.__lokuras_debug");
     await dormir(400);
     if (await avaliar("window.__lokuras_killBoss") || congelado !== await avaliar("window.__lokuras_debug"))
       throw new Error("a escolha de tecnologia nao pausou o jogo");
+    if (await avaliar("window.__pulsos.some(p => p.duration > 0)"))
+      throw new Error("vibração ativada com efeitos reduzidos");
+    await avaliar("delete navigator.getGamepads; delete window.__pulsos");
+    await tocar("f", "KeyF", 70);
     for (const type of ["rawKeyDown", "keyUp"]) {
       await devtools.enviar("Input.dispatchKeyEvent", {
         type, key: "2", code: "Digit2", windowsVirtualKeyCode: 50, nativeVirtualKeyCode: 50,

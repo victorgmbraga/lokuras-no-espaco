@@ -263,6 +263,8 @@ static void testArcade()
 	int previous = p.gameTimeMs();
 	g.update(16);
 	assert(p.gameTimeMs() == previous && p.ufoRespawnTimer() == 6500);
+	assert(p.cinema().impactMs == 94);
+	g.update(94);
 	press(g, SDLK_2);
 	assert(p.run().level[p.run().offer[1]] == 1 && p.run().panel == Expedition::FLIGHT);
 	p.gameTimeMs() = SURVIVAL_MS - 8;
@@ -355,6 +357,7 @@ static void testBeam(Uint8 *keys)
 	assert(!p.ufo() && p.run().phaseCores == 1 && p.run().panel == E::TECHNOLOGY);
 	keys[SDLK_e] = 0;
 	p.powerUps().clear();
+	g.update(110);
 	press(g,SDLK_1);
 	press(g,SDLK_LSHIFT);
 	assert(p.ship()->getShieldTime() == 550);
@@ -362,6 +365,7 @@ static void testBeam(Uint8 *keys)
 	assert(!beam.active && !beam.heat && beam.scrap.empty() && p.run().phaseCores == 1);
 	while(!p.earth()) p.travel(E::SAFE);
 	p.killUfo();
+	g.update(110);
 	press(g,SDLK_1);
 	assert(!p.run().ready);
 	for(int i = 0; i < 3; ++i)
@@ -397,6 +401,7 @@ static void testJourney()
 	assert(offer[0] != offer[1] && offer[0] != offer[2] && offer[1] != offer[2]);
 	int t = p.gameTimeMs();
 	float fuel = p.fuel();
+	g.update(110);
 	snapshot(g, "tecnologias");
 	press(g, SDLK_RIGHT);
 	press(g, SDLK_RETURN);
@@ -447,7 +452,11 @@ static void testJourney()
 				for(int tick = 0; tick < 200 && m.steps == j; ++tick) p.updateJourney(16);
 			}
 			assert(m.steps == j+1);
-			if(p.run().panel == E::TECHNOLOGY) press(g,SDLK_1);
+			if(p.run().panel == E::TECHNOLOGY)
+			{
+				if(p.cinema().impactMs) g.update(110);
+				press(g,SDLK_1);
+			}
 		}
 		assert(p.run().ready && !p.earth() && p.run().panel == E::FLIGHT);
 		assert(p.run().charge >= p.run().required());
@@ -461,6 +470,12 @@ static void testJourney()
 		if(i == 1) snapshot(g, "rotas");
 		press(g, i == 1 ? SDLK_1 : i == 2 ? SDLK_2 : SDLK_3);
 		assert(p.run().sector == i+1 && !p.run().ready && !p.run().charge);
+		assert(p.cinema().jumpMs == 760);
+		g.update(380);
+		if(i == 1) snapshot(g,"salto");
+		if(i == 2) press(g,SDLK_RETURN);
+		else g.update(380);
+		assert(!p.cinema().jumpMs && !p.run().elapsed);
 		assert(p.run().level[offer[1]] >= 1 && p.score() == score && p.gameTimeMs() == time);
 		assert(p.ship()->hp == 90 && p.ship()->getShieldTime() == 4000);
 		assert(p.projectiles().empty() && p.mines().empty() && !p.chainTimer());
@@ -473,7 +488,7 @@ static void testJourney()
 		{
 			assert(p.run().panel == E::ENCOUNTER);
 			snapshot(g, "evento");
-			press(g, SDLK_2);
+			press(g, p.run().event == E::TOLL ? SDLK_3 : SDLK_2);
 			assert(p.run().event == E::NONE && p.run().panel == E::FLIGHT);
 			p.run().stormClock = 6999;
 			g.update(16);
@@ -533,6 +548,7 @@ static void testJourney()
 	p.ship()->x = p.earth()->x;
 	p.ship()->y = p.earth()->y;
 	assert(!p.ufo() && !p.ufoRespawnTimer() && p.run().panel == E::TECHNOLOGY && p.run().ready);
+	g.update(110);
 	press(g, SDLK_1);
 	assert(g.update(16) == STATE_WINLOSE && p.returnStack() == WIN);
 	assert(PlayStats::lastResult().find("Terra alcançada") == 0);
@@ -807,6 +823,11 @@ static void testPursuit()
 	assert(!w.motherHP);
 	p.updatePursuit(1);
 	assert(w.motherHP == E::Pursuit::MAX_HP && p.dangerLevel() == 2);
+	assert(p.cinema().introMs == 1500);
+	g.update(16);
+	for(int frame = 0; frame < 45; ++frame) g.update(16);
+	assert(p.cinema().introMs == 764 && Camera::getInstance().width() > SCREEN_W);
+	snapshot(g,"chegada");
 	p.updatePanel();
 	snapshot(g,"nave-mae");
 	press(g,SDLK_ESCAPE);
@@ -1116,6 +1137,209 @@ static void testDaily()
 	assert(PlayStats::dailyBestToday() == 123);
 }
 
+static void testCinema()
+{
+	using E = Expedition;
+	GameSettings::gameMode() = MODE_JOURNEY;
+	GameSettings::seed() = 42;
+	GameSettings::reduceFlash() = false;
+	StateGame g;
+	g.load();
+	StateGameTestProbe p(g);
+	p.travel(E::SAFE);
+	auto &s = *p.ship();
+	auto &fx = p.effects();
+	p.planets().clear();
+	p.asteroids().resize(1);
+	auto &a = *p.asteroids()[0];
+	float x = s.x+s.w/2, y = s.y+s.h/2;
+	a.x = s.x-a.w-2;
+	a.y = s.y-a.h-9;
+	p.checkNearMiss(x-5,y,16);
+	assert(!p.cinema().slowMs); // escudo
+	s.setShield(0);
+	p.checkNearMiss(x-3,y,16);
+	assert(!p.cinema().slowMs); // deriva lenta
+	p.checkNearMiss(x-5,y,16);
+	assert(p.cinema().slowMs == 320);
+	a.vx = a.vy = 0;
+	press(g,SDLK_ESCAPE);
+	g.update(100);
+	assert(p.cinema().slowMs == 320 && !p.run().elapsed);
+	press(g,SDLK_ESCAPE);
+	g.update(304);
+	assert(!p.cinema().slowMs && p.run().elapsed == 128 && p.gameTimeMs() == 128);
+	p.checkNearMiss(x-5,y,16);
+	assert(!p.cinema().slowMs && p.cinema().cooldown == 5180 && !p.tookDamage());
+
+	fx.debris(x,y,100);
+	assert(fx.shardCount() == 72);
+	s.setVelocity(.5f,0);
+	fx.update(1500,s);
+	assert(fx.shardCount() == 72 && fx.trailCount() == 2);
+	s.stop();
+	fx.update(6000,s);
+	assert(!fx.shardCount() && !fx.trailCount());
+	s.hp = 30;
+	p.ufo()->x = s.x+180;
+	p.ufo()->y = s.y-130;
+	p.ufo()->hp = 1;
+	p.updatePanel();
+	snapshot(g,"avarias");
+	p.killUfo();
+	snapshot(g,"impacto");
+	press(g,SDLK_1);
+	assert(p.cinema().impactMs == 94 && p.run().panel == E::TECHNOLOGY);
+	press(g,SDLK_f);
+	assert(GameSettings::reduceFlash() && !p.cinema().impactMs);
+	press(g,SDLK_1);
+	p.run().panel = E::ROUTE;
+	p.openChoice();
+	press(g,SDLK_1);
+	assert(!p.cinema().jumpMs);
+	p.run().wanted.provoke(22);
+	p.updatePursuit(2400);
+	assert(p.run().wanted.motherHP && !p.cinema().introMs);
+	p.killUfo();
+	assert(!p.cinema().impactMs && !fx.shardCount());
+	p.ship()->setVelocity(.5f,0);
+	fx.update(16,*p.ship());
+	assert(!fx.trailCount());
+	g.unload();
+	GameSettings::reduceFlash() = false;
+}
+
+static void testMeetings(Uint8 *keys)
+{
+	using E = Expedition;
+	GameSettings::gameMode() = MODE_JOURNEY;
+	GameSettings::daily() = false;
+	bool seen[E::NONE] = {};
+	for(int seed = 1; seed <= 100; ++seed)
+	{
+		E a,b;
+		a.begin(seed);
+		b.begin(seed);
+		assert(a.events == b.events);
+		int friends[3] = {};
+		for(auto event : a.events)
+		{
+			assert(event < E::NONE && std::count(a.events.begin(),a.events.end(),event) == 1);
+			seen[event] = true;
+			a.event = event;
+			if(a.hasContact()) ++friends[a.contact()];
+		}
+		assert(friends[0]+friends[1]+friends[2] == 3);
+		assert(friends[0] == 2 || friends[1] == 2 || friends[2] == 2);
+	}
+	for(int i = E::BLITZ; i < E::NONE; ++i) assert(seen[i]);
+
+	StateGame g;
+	g.load();
+	StateGameTestProbe p(g);
+	auto &r = p.run();
+	auto meet = [&](E::Event event) {
+		r.event = event;
+		r.panel = E::ENCOUNTER;
+		p.openChoice();
+	};
+	r.events[0] = E::BLITZ;
+	p.travel(E::UNKNOWN);
+	snapshot(g,"blitz");
+	p.ship()->hp = 60;
+	p.fuel() = 50;
+	press(g,SDLK_1);
+	assert(p.ship()->hp == 80 && p.fuel() == 35);
+	meet(E::TOLL);
+	assert(r.greeting().find("renovou") != std::string::npos);
+	snapshot(g,"pedagio");
+	press(g,SDLK_1);
+	assert(p.ship()->getShieldTime() == 12000 && p.fuel() == 20);
+	meet(E::TOLL);
+	press(g,SDLK_2);
+	assert(p.ship()->hp == 70 && r.percent() == 25);
+	p.fuel() = 0;
+	meet(E::TOLL);
+	press(g,SDLK_1);
+	assert(r.panel == E::ENCOUNTER && p.choices().selectedIndex() == 2 && r.contacts[0] == 4);
+	press(g,SDLK_RETURN);
+	assert(r.wanted.alert == 4 && r.contacts[0] == 5 && r.event == E::NONE);
+	meet(E::BLITZ);
+	press(g,SDLK_2);
+	assert(r.wanted.alert == 8 && r.contacts[0] == 2);
+	p.fuel() = 60;
+	meet(E::CRISIS);
+	snapshot(g,"pluteco");
+	press(g,SDLK_1);
+	assert(r.moonBlocks == 3 && p.fuel() == 50);
+	p.ship()->setShield(0);
+	auto &shots = p.projectiles().allBullets();
+	float x = p.ship()->x+47, y = p.ship()->y+50;
+	for(int i = 0; i < 3; ++i) shots.emplace_back(x,y,0,0,500,6,0,true);
+	p.checkCollision(0);
+	assert(shots.empty() && p.ship()->hp == 70 && !r.moonBlocks);
+	meet(E::POCKET);
+	assert(r.greeting().find("sua lua") != std::string::npos);
+	snapshot(g,"bolso");
+	p.ship()->hp = 5;
+	press(g,SDLK_1);
+	assert(r.panel == E::ENCOUNTER && !r.vortexMs);
+	p.ship()->hp = 70;
+	press(g,SDLK_1);
+	assert(p.ship()->hp == 65 && r.vortexMs == 8000);
+	shots.emplace_back(x+105,y,0,0,500,6,0,true);
+	shots.emplace_back(x+105,y,0,0,500,6,0,false);
+	shots.emplace_back(x+130,y,0,0,500,6,0,true);
+	p.checkCollision(0);
+	assert(shots.size() == 2 && !shots.front().enemy && shots.back().enemy);
+	shots.clear();
+	p.travel(E::SAFE);
+	assert(!r.vortexMs);
+	meet(E::BAZAAR);
+	snapshot(g,"mercado");
+	press(g,SDLK_1);
+	assert(r.warrantyMs == 15000);
+	keys[SDLK_SPACE] = 1;
+	g.update(16);
+	keys[SDLK_SPACE] = 0;
+	assert(p.shotCooldown() == 110);
+	p.updateJourney(14983);
+	assert(r.warrantyMs == 1);
+	p.updateJourney(1);
+	assert(!r.warrantyMs);
+	meet(E::PIX);
+	assert(r.greeting().find("quinze segundos") != std::string::npos);
+	snapshot(g,"pix");
+	int balance = PlayStats::hangar().scrap;
+	press(g,SDLK_1);
+	int trade = r.scrapTrade;
+	assert((trade == 1 || trade == -1) && balance == PlayStats::hangar().scrap);
+	meet(E::PIX);
+	press(g,SDLK_1);
+	assert(trade == r.scrapTrade);
+	auto contacts = r.contacts;
+	p.endGame(false);
+	assert(PlayStats::hangar().scrap == balance+5+trade);
+	g.unload();
+	PlayStats::hangar().contacts.fill(0);
+	PlayStats::load();
+	assert(PlayStats::hangar().contacts == contacts);
+	E next;
+	next.begin(43);
+	assert(next.contacts == contacts);
+	GameSettings::daily() = true;
+	g.load();
+	assert(!r.contacts[0] && !r.contacts[1] && !r.contacts[2]);
+	meet(E::PIX);
+	press(g,SDLK_2);
+	assert(r.contacts[1] == 2 && !r.scrapTrade);
+	p.endGame(false);
+	g.unload();
+	PlayStats::load();
+	assert(PlayStats::hangar().contacts == contacts);
+	GameSettings::daily() = false;
+}
+
 static void testSafetyRegressions()
 {
 	// Save com linha ach= curta/antiga nao deve ler alem do terminador.
@@ -1191,10 +1415,12 @@ int main()
 	testEvolutions(keys);
 	testPursuit();
 	testFleet();
+	testCinema();
+	testMeetings(keys);
 	testRadio();
 	testDaily();
 	testHangar();
 	testSafetyRegressions();
 	SDLBase::unloadSDL();
-	puts("OK: 24 tecnologias, fusoes, procurado, nave-mae, feixe, missoes, radio, trilha, volume, frota, chefes, hangar, sucata, diario, jornada, setores, rotas, eventos, tecnologias, voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas, recordes e regressoes.");
+	puts("OK: encontros, memoria, impacto, salto, camera lenta, destrocos, 24 tecnologias, fusoes, procurado, nave-mae, feixe, missoes, radio, trilha, volume, frota, chefes, hangar, sucata, diario, jornada, setores, rotas, eventos, tecnologias, voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas, recordes e regressoes.");
 }

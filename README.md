@@ -41,9 +41,31 @@ Use `Esc` para consultar a missão e o desafio opcional. Cada desafio cumprido d
 | 5 · Colônia alienígena | Segure o feixe perto dos 3 terminais e depois no farol central. | Capture um drone antes de extrair o farol. |
 | 6 · Sistema Solar | Intercepte 5 invasores com a nave ou o feixe, derrote o Regente e pouse. O terceiro impacto na Terra encerra a partida. | Evite todos os impactos na Terra. |
 
-A cada salto, escolha a próxima rota. A **segura** repara 20 de vida e reduz as ameaças e os itens. A **perigosa** traz mais ameaças e suprimentos, dobra os pontos dos abates e reduz a proteção das etapas. A **desconhecida** oferece uma decisão extra. Você pode recusar a proposta e seguir viagem.
+A cada salto, escolha a próxima rota. A **segura** repara 20 de vida e reduz as ameaças e os itens. A **perigosa** traz mais ameaças e suprimentos, dobra os pontos dos abates e reduz a proteção das etapas. A **desconhecida** oferece uma decisão extra. Confira o custo antes de aceitar. Fugir da fiscalização aumenta o alerta da frota.
 
 Vida, combustível, pontos e melhorias acompanham a nave entre setores. O combo e os efeitos temporários acabam no salto. Repetir o mapa com `Enter` reinicia a nave e preserva a semente. Repita as mesmas rotas para reencontrar os mesmos mapas.
+
+### Encontros na rota desconhecida
+
+Quem seguir pela rota desconhecida nos cinco saltos encontra três propostas de personagens e duas das propostas originais ou do hangar. Um dos personagens volta durante a viagem e comenta o que você fez no encontro anterior.
+
+| Personagem | Primeiro tipo de encontro | Segundo tipo de encontro |
+| --- | --- | --- |
+| **Dona Zefa** | Na blitz, regularize o documento vencido ou dê no pé. | No pedágio, pague com combustível, negocie um pedaço do casco ou fure a cancela. |
+| **Zig** | No Pix alienígena, arrisque uma sucata do prêmio da viagem para receber duas. | No Mercado Livre Interplanetário, compre um acelerador de disparos usado com 15 segundos de garantia. |
+| **Pluteco** | O planeta em crise quer virar sua lua. Ele bloqueia três tiros. | Abra o buraco negro de bolso para engolir tiros próximos por oito segundos. |
+
+A ordem dos encontros e o resultado do Pix dependem da semente e da rota. O Pix usa apenas sucata do jogo. Ao vencer ou perder, o hangar registra o saldo da viagem e a última resposta dada a cada personagem. Abandonar pelo menu descarta essas escolhas. O desafio diário começa sem lembranças e preserva as das outras partidas.
+
+![Dona Zefa reconhece o piloto no pedágio espacial](docs/pedagio.png)
+
+### Impactos e manobras
+
+A nave e os adversários mostram avarias conforme perdem vida. Em alta velocidade, os rastros ajudam a ler a direção da manobra. Uma passagem rente a um asteroide ou planeta na Jornada pode ativar uma breve câmera lenta. A chegada da nave-mãe amplia o enquadramento e a queda de um chefe congela a ação por um instante.
+
+Durante um salto entre setores, pressione **Espaço**, **Enter**, o botão 0 do controle ou clique para pular a animação. O tempo de voo, a proteção e o consumo de combustível ficam parados até o fim do salto.
+
+Controles compatíveis vibram ao usar o impulso, sofrer dano ou derrotar um chefe. Pressione **F** para desligar a vibração e os efeitos cinematográficos. As avarias e os indicadores de proteção continuam visíveis.
 
 ### Rádio de bordo e música
 
@@ -174,7 +196,7 @@ A indicação **Afinidade** aparece quando há um parceiro instalado. **Evolui**
 - **Invulnerabilidade:** após levar dano a nave fica **0,8 s intocável** (piscando) — vale para planetas, lua, UFO e tiros inimigos; nesse intervalo ela atravessa planetas sem destruí-los.
 - **Primeiros 12 segundos**. O objetivo fica no painel superior. As dicas de manobra aparecem cedo, levando em conta as ações que o jogador já realizou. `H` alterna as instruções do rodapé.
 - **Feedback de combate:** textos flutuantes de **pontos (+25)** e **dano (-30)** nos impactos, "!" sobre a nave quando há **tiro inimigo a menos de 180 px**, avisos grandes na tela ("UFO DESTRUÍDO!", "ONDA 2: o UFO voltou mais forte!", conquistas), barra de vida **fixa ou piscando** conforme o flash reduzido, explosão em **cadeia** ao matar o chefe, tremor de tela e motor da nave com **hum** proporcional à aceleração.
-- **Acessibilidade:** tecla **F** alterna o **flash reduzido** (sem tremor de tela ou piscadas, com menos partículas); volume de **música (+/-)** e de **efeitos (9/0)** separados (título da janela mostra os dois níveis); **M** continua como mudo geral.
+- **Acessibilidade**. A tecla **F** reduz as partículas e desativa tremores, piscadas, vibração, rastros, destroços e efeitos cinematográficos. Ajuste a música com **+/-** e os efeitos com **9/0**. **M** silencia tudo.
 - **Dificuldade (teclas 1/2/3 no menu):** FÁCIL / NORMAL / DIFÍCIL ajustam o ritmo dos spawns, a vida e a velocidade do chefe, a cadência **e o dano** dos tiros inimigos (6/8/10), o número de torretas, o dano recebido e o dreno do combustível. O menu mostra o resumo do que cada nível muda.
 - **Conquistas (salvas):** ATERRISSAGEM, CACADOR DE UFO, EXTERMINADOR (50 planetas somando todas as partidas), INTACTO (chegar à Terra sem dano), SOBREVIVENTE (1 min em Pontos), EM CHAMA (combo ×3 no 9º abate) e RESISTENCIA (vencer no modo pontos) — a lista aparece no menu e cada nova conquista é anunciada na hora.
 - **Desafio do dia**. Use `?daily=1` ou `--daily`. A data da largada em Brasília (UTC−3) determina o mapa e o registro. A melhor pontuação fica separada por modo e dificuldade para as sete datas mais recentes com partidas. Recordes antigos sem categoria continuam no arquivo.
@@ -204,7 +226,7 @@ Veja a [análise de game design](docs/game-design.md) com os resultados antes e 
 | `ESC` | Pausar o jogo; no menu encerra; nas telas finais volta ao menu |
 | `B` | Ligar ou desligar o rádio de bordo, inclusive durante a pausa |
 | `H` | Mostrar/esconder as dicas do rodapé (somem sozinhas aos 12 s) |
-| `F` | Alternar flash reduzido (sem piscadas de alerta) |
+| `F` | Alternar efeitos reduzidos, sem piscadas, vibração ou câmera lenta |
 | `Q` (na pausa) | Voltar ao menu |
 | `+` / `=` e `-` / `KP-` | Volume da música acima/abaixo (mostra no título da janela) |
 | `9` / `0` | Volume dos efeitos abaixo/acima (mostra no título da janela) |

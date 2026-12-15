@@ -104,7 +104,7 @@ static void journey(int seed, int route, Uint8 *keys)
 		keys[SDLK_SPACE] = 1;
 		im.injectKeyDown(SDLK_LSHIFT, fabsf(error) < 7 && hypotf(dx, dy) > 350 && !p.ship()->dashCooldown());
 		int key = SDLK_1 + (p.run().panel == Expedition::ROUTE ? route : 0);
-		if(p.run().panel == Expedition::ENCOUNTER && p.choices().selectedIndex() == 1) key = SDLK_2;
+		if(p.run().panel == Expedition::ENCOUNTER) key += p.choices().selectedIndex();
 		im.injectKeyDown(key, true);
 		int result = g.update(STEP_MS);
 		im.injectKeyDown(key, false);

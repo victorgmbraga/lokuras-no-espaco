@@ -19,6 +19,7 @@ PlanetRed::PlanetRed(Sprite* sprite, float x, float y, int hp,
 	this->mundoW = mundoW;
 	this->mundoH = mundoH;
 	this->mapa = mapa;
+	maxHp = hp;
 	this->valor = valor;
 	this->dropChance = dropChance;
 	this->dano = dano;

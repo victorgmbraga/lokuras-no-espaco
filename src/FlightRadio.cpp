@@ -116,8 +116,15 @@ void FlightRadio::update(int dt, Expedition::Event event)
 			"O planeta ainda está nos seguindo. Você deu comida a ele?",
 			"O mercador aceitou combustível. O cartão foi recusado em três galáxias.",
 			"O relé cobrou em lataria. Pelo menos ficou mais leve.",
-			"Remendaram o casco. A porta do banheiro agora abre pra fora."
+			"Remendaram o casco. A porta do banheiro agora abre pra fora.",
+			"A Zefa pediu o triângulo de emergência. Entreguei a constelação inteira.",
+			"O comprovante do Pix veio desenhado num guardanapo.",
+			"A pista é paga. Os buracos negros são por conta da casa.",
+			"O Pluteco atualizou o cadastro. Agora é lua de família.",
+			"Já venceu a garantia. A avaliação do vendedor ainda está em órbita.",
+			"O manual estava dentro do buraco negro. Que ideia genial."
 		};
+		static_assert(sizeof(replies)/sizeof(*replies) == Expedition::NONE, "Respostas do rádio");
 		say(BIA,replies[event]);
 		return;
 	}

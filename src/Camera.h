@@ -33,7 +33,7 @@ class Camera
 		Camera& operator=(const Camera&) = delete;
 	public:
 		static Camera& getInstance();
-		void update(int dt);
+		void update(int dt, float focusX = 0, float focusY = 0, float weight = 0);
 		inline float getX() const { return x; }
 		inline float getY() const { return y; }
 		int width() const { return SCREEN_W + (int)(widen + 0.5f); }

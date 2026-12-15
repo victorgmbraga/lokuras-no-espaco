@@ -35,7 +35,10 @@ const char *Expedition::routeName(Route r)
 const char *Expedition::eventName(Event e)
 {
 	static const char *names[] = {"Posto clandestino", "Carona alienígena", "Buraco de minhoca",
-		"Planeta perseguidor", "Mercador espacial", "Relé orbital", "Docas de resgate", ""};
+		"Planeta perseguidor", "Mercador espacial", "Relé orbital", "Docas de resgate",
+		"Blitz intergaláctica", "Alienígena do Pix", "Pedágio espacial", "Crise existencial de um planeta",
+		"Mercado Livre Interplanetário", "Buraco negro de bolso", ""};
+	static_assert(sizeof(names)/sizeof(*names) == NONE+1, "Nomes dos eventos");
 	int idx = static_cast<int>(e);
 	return (idx >= 0 && idx <= static_cast<int>(NONE)) ? names[idx] : "";
 }
@@ -59,8 +62,20 @@ void Expedition::begin(unsigned mapSeed)
 			level[starter == 1 ? MAGNET : WARP] = 1;
 			acquired = 1;
 		}
+		// Um reencontro garantido para quem explorar todas as rotas desconhecidas.
+		// O baralho não consome o gerador das missões.
+		if(!GameSettings::daily()) contacts = profile.contacts;
+		std::minstd_rand deck(seed ^ 0x3154dfu);
+		const Event pairs[][2] = {{BLITZ,TOLL},{PIX,BAZAAR},{CRISIS,POCKET}};
+		int pair = deck()%3;
+		events[0] = pairs[pair][0];
+		events[1] = pairs[pair][1];
+		int guest = (pair+1+deck()%2)%3;
+		events[2] = pairs[guest][deck()%2];
 		int signal = profile.active(Hangar::SIGNAL);
-		if(signal) events[navigation()%events.size()] = signal == 1 ? RELAY : SALVAGE;
+		if(signal) events[3] = signal == 1 ? RELAY : SALVAGE;
+		for(int i = 4; i > 0; --i)
+			std::swap(events[i],events[deck()%(i+1)]);
 		next(START);
 	}
 }
@@ -73,6 +88,7 @@ void Expedition::next(Route choice)
 		? events[sector - 2] : NONE;
 	elapsed = charge = echoMs = pulseMs = retreatMs = stormClock = 0;
 	ready = passenger = false;
+	moonBlocks = warrantyMs = vortexMs = 0;
 	mission = Mission();
 	mission.bonus = sector != 5;
 	// Um trajeto pode ser reproduzido mesmo que o combate anterior tenha mudado.
@@ -124,6 +140,7 @@ void ChoicePanel::open(const Expedition &r, int hp, int fuel)
 {
 	using E = Expedition;
 	selected = 0;
+	portrait = -1;
 	destination = r.panel == E::ROUTE ? r.sector+1 : 0;
 	count = r.panel == E::ENCOUNTER ? 2 : 3;
 	string title, sub;
@@ -163,6 +180,12 @@ void ChoicePanel::open(const Expedition &r, int hp, int fuel)
 		card(1, E::WELL, 0xB9ABFF, "Desconhecida", "SINAL NÃO IDENTIFICADO", "Encontre um evento surpresa.", "Você decide se aceita a proposta");
 		card(2, E::UNSTABLE, 0xFF9C70, "Perigosa", "ALTA PRESSÃO", "Mais torres e mais suprimentos.", "Abates valem o dobro de pontos");
 	}
+	else if(r.hasContact())
+	{
+		title = E::eventName(r.event);
+		sub = r.greeting()+"     /     Vida "+to_string(hp)+"     •     Tanque "+to_string(fuel)+"%";
+		meeting(r);
+	}
 	else
 	{
 		title = E::eventName(r.event);
@@ -171,7 +194,7 @@ void ChoicePanel::open(const Expedition &r, int hp, int fuel)
 			"+800 pontos na saída.", "Escolha uma tecnologia extra.", "Comece com 50% de carga.", "Repare até 35 de vida."};
 		static const char *cost[] = {"Custa 10 de vida", "Consumo de combustível +40%", "Gaste 25% do tanque",
 			"Um planeta seguirá sua nave", "Entregue 30% do tanque", "Custa 15 de vida", "Gaste 20% do tanque"};
-		int ev = (r.event >= 0 && r.event < E::NONE) ? static_cast<int>(r.event) : 0;
+		int ev = (r.event >= 0 && r.event < E::BLITZ) ? static_cast<int>(r.event) : 0;
 		card(0, E::WARP, 0xFFBF64, "Aceitar", "ACORDO", gain[ev], cost[ev]);
 		card(1, E::KINETIC, 0x62E5EE, "Passar direto", "SEM TROCA", "Mantenha seus recursos.", "Siga para o próximo setor");
 	}
@@ -183,8 +206,8 @@ void ChoicePanel::open(const Expedition &r, int hp, int fuel)
 
 void ChoicePanel::insufficient()
 {
-	caption = label("Recursos insuficientes para a troca. Escolha passar direto.",18,0xFFB684);
-	selected = 1;
+	caption = label("Recursos insuficientes. Escolha outra opção.",18,0xFFB684);
+	selected = count-1;
 }
 
 int ChoicePanel::input()
@@ -228,7 +251,8 @@ void ChoicePanel::icon(int id, int x, int y, int color, int u)
 
 void ChoicePanel::render() const
 {
-	SDLBase::drawOverlay(198);
+	SDLBase::drawOverlay(portrait >= 0 ? 220 : 198);
+	if(portrait >= 0) renderPortrait();
 	if(destination) SpaceArt::journeyPath(destination,79);
 	center(heading.get(),SCREEN_W/2,112);
 	center(caption.get(),SCREEN_W/2,172);

@@ -27,6 +27,7 @@ class PlanetRed: public Planet
 		float mundoW, mundoH;  // limites do mapa atual (px)
 		TileMap *mapa;         // tiles solidos do mapa atual (NULL = sem tiles)
 	public:
+		int maxHp;
 		int valor;             // pontos quando destruido
 		int dropChance;        // % de chance de dropar power-up
 		int dano;              // dano de colisão com a nave

@@ -13,6 +13,8 @@ struct Hangar
 	enum Ship { HYPERION, VESPER, ATLAS };
 	enum Contract { STANDARD, SIEGE, VACUUM };
 	int scrap = 0, owned = 0, logs = 0;
+	// Cada contato guarda a última escolha. Zero indica primeiro encontro.
+	std::array<int,3> contacts{};
 	static const char *shipName(int i)
 	{
 		static const char *names[] = {"Hyperion","Vesper","Atlas"};
@@ -56,7 +58,7 @@ struct Hangar
 		if(c != PAINT && (GameSettings::daily() || GameSettings::gameMode() != MODE_JOURNEY)) return 0;
 		return equipped[c];
 	}
-	int reward(int sector, int ufos, bool won, int seconds)
+	int reward(int sector, int ufos, bool won, int seconds, int trade = 0)
 	{
 		if(ufos) logs |= 1;
 		if(sector >= 3) logs |= 2;
@@ -64,13 +66,14 @@ struct Hangar
 		int earned = 1 + (std::min)(seconds/30,6) + (std::min)(ufos,8) + (won ? 3 : 0);
 		if(sector) earned += 2*(sector-1) + (won ? 5 : 0);
 		if(active(CONTRACT)) earned += earned/2;
-		earned = (std::min)(earned,999999-scrap);
+		earned = (std::max)(0,(std::min)(earned+trade,999999-scrap));
 		scrap += earned;
 		return earned;
 	}
 	void write(FILE *f) const
 	{
 		fprintf(f,"scrap=%d\nowned=%d\nlogs=%d\n",scrap,owned,logs);
+		for(int i = 0; i < 3; ++i) fprintf(f,"contact%d=%d\n",i,contacts[i]);
 		for(int i = 0; i < LOGS; ++i) fprintf(f,"equip%d=%d\n",i,equipped[i]);
 	}
 	void validate()
@@ -78,6 +81,8 @@ struct Hangar
 		scrap = (std::max)(0,(std::min)(999999,scrap));
 		owned = (std::max)(0,owned) & ((1 << (LOGS*2))-1);
 		logs = (std::max)(0,logs) & 7;
+		for(int i = 0; i < 3; ++i)
+			if(contacts[i] < 0 || contacts[i] > (i == 0 ? 5 : 4)) contacts[i] = 0;
 		for(int i = 0; i < LOGS; ++i)
 			if(equipped[i] < 0 || equipped[i] > 2 || !unlocked(i,equipped[i])) equipped[i] = 0;
 	}

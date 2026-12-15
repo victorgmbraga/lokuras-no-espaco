@@ -8,6 +8,14 @@ O impulso de `Shift` soma 115,2 px de deslocamento em 160 ms. A direção fica d
 
 A câmera amplia a área visível de 1280 × 720 até 1440 × 810 conforme a velocidade e o espaço no mapa. Textos e indicadores continuam em resolução de tela. A nebulosa, as estrelas, a estação e os destroços se deslocam em planos distintos. Só os painéis que interceptam tiros aparecem como blocos. A opção `F` reduz os efeitos e desativa o tremor de tela. As partículas usam um gerador separado, com limite de 320 partículas simultâneas.
 
+### Ritmo e leitura de dano
+
+Ao perder um e dois terços da vida, a nave ganha marcas no casco que acompanham a rotação. A frota perde partes da silhueta sem mudar as áreas de colisão. Há até 72 fragmentos em deriva por 4,2 a 6,8 s e até 96 segmentos de rastro por 285 ms. Esses efeitos usam o gerador visual e desaparecem ao trocar de setor.
+
+O impacto final de um chefe congela o voo por 110 ms. As cartas só aceitam entrada depois do impacto. Nos saltos, a transição dura até 760 ms e o comando que a encerra não confirma uma carta. Na chegada da nave-mãe, a câmera abre por 1,5 s e desloca o foco até 215 px na horizontal e 115 px na vertical. O piloto mantém o controle.
+
+A câmera lenta exige uma velocidade de pelo menos 280 px/s e uma folga de até 14 px ao completar uma passagem pela lateral de um planeta móvel ou asteroide. A nave precisa estar sem proteção. Durante 320 ms, o voo avança a 40% da velocidade, inclusive os relógios das missões e o combustível. Há 5,5 s entre ativações. A pausa interrompe os efeitos e a tecla `F` cancela as sequências, a vibração e a câmera lenta. A vibração usa o controle compatível do navegador, a SDL 2 nos pacotes com sdl12-compat e o XInput no Windows.
+
 ## Rádio, narrativa e trilha adaptativa
 
 O desaparecimento do farol da Terra conecta os seis setores. Cada um tem duas transmissões principais, programadas a partir de 4,2 e 12,6 segundos de voo. A partir dos 21 segundos, uma proposta aceita na rota desconhecida também pode gerar um comentário. A cena final retoma o sinal do rádio. A tela de rota aponta o próximo setor e a de resultado mostra até onde o piloto chegou.
@@ -38,7 +46,11 @@ Cada desafio opcional cumprido guarda um nível extra. Ao instalar um módulo de
 
 A [perseguição](../README.md#procurado-pela-frota) aumenta com os abates e as capturas. Cada estrela acima da primeira soma 25% aos pontos dos abates. Esse percentual e o bônus de Tudo ou nada se somam após os multiplicadores de rota e combo. Aos 4, 9 e 15 pontos de alerta, há uma resposta especial depois de 0,9 s, renovada a cada 18 s divididos pelo fator de risco da rota. Aos 22 pontos, a nave-mãe aparece após 2,4 s com 22 de vida. Com metade da vida ou menos, o intervalo entre rajadas cai de 3,4 para 2,35 s. Ela só pode ser abatida uma vez por tentativa.
 
-A rota desconhecida sorteia os eventos sem repetição. O jogo mostra o custo antes de confirmar e impede trocas sem saldo ou que destruiriam a nave. Os efeitos terminam na saída do setor. A tecnologia adquirida no mercador continua até o fim da partida.
+### Encontros e memória
+
+A rota desconhecida sorteia cinco eventos sem repetição. Um personagem oferece dois encontros diferentes e outro oferece um. Duas vagas ficam para propostas clássicas, uma delas substituível pelo sinal do hangar. O sorteio usa um gerador independente das missões e das tecnologias. A rota segura e a perigosa pulam o evento reservado àquele salto.
+
+As cartas mostram custos e impedem uma troca que esgotaria a vida ou excederia o combustível. A última resposta a cada personagem muda a fala do reencontro, mesmo se o piloto recusou. Vitória e derrota salvam essas respostas no perfil. No desafio diário, as lembranças duram uma tentativa. Proteções temporárias e a garantia terminam no salto. O alerta, o ajuste de sucata e a tecnologia do mercador acompanham a viagem.
 
 | Evento | Benefício | Custo ou risco |
 | --- | --- | --- |
@@ -47,6 +59,12 @@ A rota desconhecida sorteia os eventos sem repetição. O jogo mostra o custo an
 | Buraco de minhoca | Começar com 35% da carga | 25% do tanque |
 | Planeta perseguidor | 800 pontos na saída | Um planeta segue a nave e causa dano por contato |
 | Mercador espacial | Uma escolha de tecnologia | 30% do tanque |
+| Blitz intergaláctica | Reparar até 20 de vida | 15% do tanque ou fugir e somar 4 de alerta |
+| Pedágio espacial | Escudo de 12 s ou 25% da carga inicial | 15% do tanque pelo escudo, 10 de vida pela carga ou 4 de alerta ao fugir |
+| Alienígena do Pix | 50% de chance de receber duas sucatas | Uma sucata do prêmio final |
+| Crise existencial de um planeta | Pluteco bloqueia três tiros que causariam dano | 10% do tanque |
+| Mercado Livre Interplanetário | Metade do intervalo entre disparos por 15 s | 10% do tanque |
+| Buraco negro de bolso | Absorve tiros inimigos num raio de 119 px por 8 s | 5 de vida |
 
 ### Adversários e escolhas de pilotagem
 
@@ -56,7 +74,7 @@ O Aríete exige uma esquiva lateral. A Colmeia cria alvos secundários que dão 
 
 ### Economia do hangar
 
-Uma partida concluída rende uma unidade de sucata, mais uma a cada 30 segundos de voo (até 6), uma por UFO abatido (até 8) e três pela vitória. Na Jornada, cada salto vale mais duas e chegar à Terra acrescenta outras cinco. O bônus de 50% do contrato é aplicado uma vez ao total, arredondado para baixo. As vitórias simuladas renderam 27 ou 28 unidades de sucata sem contrato, o suficiente para comprar as duas naves. Os atributos têm contrapartidas e a dificuldade padrão continua acessível desde o início.
+Uma partida concluída rende uma unidade de sucata, mais uma a cada 30 segundos de voo (até 6), uma por UFO abatido (até 8) e três pela vitória. Na Jornada, cada salto vale mais duas e chegar à Terra acrescenta outras cinco. O bônus de 50% do contrato é aplicado uma vez ao total, arredondado para baixo. O Pix soma ou desconta uma unidade depois do bônus. O resultado da aposta se repete na mesma semente e sequência de rotas. Abandonar pelo menu não altera o saldo. Os atributos têm contrapartidas e a dificuldade padrão continua acessível desde o início.
 
 Os sinais equipados substituem uma única carta da rota desconhecida por uma destas propostas. O relé orbital custa 15 de vida por 50% de carga e as docas de resgate cobram 20% do tanque para reparar até 35 de vida. A semente determina a posição da carta. O desafio diário ignora sinais, tecnologias de largada, contratos e atributos das naves.
 
@@ -67,12 +85,12 @@ O piloto usa a Hyperion sem equipamentos extras e as sementes de 1 a 5, mantém 
 | Rota | Chegadas à Terra | Mediana de voo nas vitórias | UFOs abatidos nas vitórias |
 | --- | ---: | ---: | ---: |
 | Segura | 5/5 | 1 min 51 s | 5–6 |
-| Desconhecida | 4/5 | 1 min 49 s | 5–6 |
+| Desconhecida | 5/5 | 1 min 54 s | 5 |
 | Perigosa | 2/5 | 1 min 54 s | 5–6 |
 
-Nas 11 vitórias, o piloto ativou ao menos uma evolução. Em três delas, ativou duas. Derrubou a nave-mãe duas vezes e pousou com ela ativa nas outras nove. Três das quatro derrotas aconteceram na Nebulosa. Em testes com pessoas, vale observar se os avisos da tempestade continuam legíveis quando o caçador aparece.
+Nas 12 vitórias, o piloto ativou ao menos uma evolução. Em duas delas, ativou duas. Derrubou a nave-mãe duas vezes e pousou com ela ativa nas outras dez. Duas das três derrotas aconteceram na Nebulosa. Em testes com pessoas, vale observar se os avisos da tempestade continuam legíveis quando o caçador aparece.
 
-Essas 15 tentativas verificam o percurso. O tempo exclui a leitura das cartas. A duração de uma partida humana e a dificuldade ainda precisam de testes com jogadores. Vale observar se o jogador entende quando soltar as pedras, como encontrar os transmissores e por que o pouso continua bloqueado após derrubar o Regente.
+Essas 15 tentativas verificam o percurso. O relógio de voo exclui a leitura das cartas, os saltos e o congelamento dos impactos. A duração de uma partida humana e a dificuldade ainda precisam de testes com jogadores. Vale observar se o jogador entende quando soltar as pedras, como encontrar os transmissores e por que o pouso continua bloqueado após derrubar o Regente.
 
 ## Travessia e Pontos
 

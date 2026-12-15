@@ -14,7 +14,7 @@ float bound(float v, float radius, int extent)
 }
 
 // Metade direita de cada silhueta, do eixo central para a asa.
-void hull(int x, int y, const char *const *rows, int height, int cell, int accent)
+void hull(int x, int y, const char *const *rows, int height, int cell, int accent, int damage)
 {
 	for(int j = 0; j < height; ++j)
 		for(int i = 0; rows[j][i]; ++i)
@@ -24,7 +24,10 @@ void hull(int x, int y, const char *const *rows, int height, int cell, int accen
 			int color = pixel == 'w' ? 0xFFF7DD : pixel == 'a' ? accent :
 			            pixel == 's' ? 0x979CC8 : pixel == 'b' ? 0x43436D : 0x10172E;
 			for(int side : {-1, 1})
+			{
+				if(damage >= (side < 0 ? 1 : 2) && i >= (height == 7 ? 3 : 6) && j < height/2) continue;
 				SDLBase::drawRect(x - cell/2 + i*cell*side, y - height*cell/2 + j*cell, cell, cell, color);
+			}
 		}
 }
 }
@@ -217,6 +220,7 @@ bool FleetDirector::hitDrone(float x, float y, FlightEffects &effects,
 		if(hypotf(it->x - x, it->y - y) > 24) continue;
 		effects.burst(it->x, it->y, 12, 0xFFBD61);
 		it->hp -= damage;
+		effects.debris(it->x,it->y,it->hp <= 0 ? 4 : 2);
 		if(it->hp <= 0)
 		{
 			bool gunner = it->gunner;
@@ -265,13 +269,13 @@ void FleetDirector::render(float cx, float cy, const FollowerObject *ufo, int el
 		}
 		SpaceArt::glow(x, y, d.gunner ? SpaceArt::VIOLET : SpaceArt::AMBER);
 		if(d.role == PATROL)
-			hull(x, y, d.gunner ? gunner : seeker, 7, 4, d.gunner ? 0xED85FF : 0xFF8549);
+			hull(x, y, d.gunner ? gunner : seeker, 7, 4, d.gunner ? 0xED85FF : 0xFF8549,d.gunner && d.hp == 1 ? 1 : 0);
 		else
 		{
 			static const char *hunter[] = {"    k","ks ak","bsabk","wwask","aabsk","bsak","  k"};
 			static const char *dart[] = {"  k  "," k sk","asak","wwbsk","asak"," k sk","  k"};
 			int tint = d.role == ELITE ? 0xFF4D82 : d.role == HUNTER ? 0xFFCE58 : 0x74E5FF;
-			hull(x,y,d.gunner ? hunter : dart,7,5,tint);
+			hull(x,y,d.gunner ? hunter : dart,7,5,tint,(d.role == HUNTER ? 4 : 2)-d.hp);
 			for(int i = 0; i < d.hp; ++i) SDLBase::drawRect(x-4*d.hp+8*i,y-27,6,3,tint);
 		}
 	}
@@ -309,7 +313,8 @@ void FleetDirector::render(float cx, float cy, const FollowerObject *ufo, int el
 		}
 	}
 	hull(x, y, regentActive ? regent : attack.kind == HIVE ? hive : lancer, 11, 5,
-	     regentActive ? 0xFFCC58 : attack.kind == HIVE ? 0xDC7FFF : 0xFF604E);
+	     regentActive ? 0xFFCC58 : attack.kind == HIVE ? 0xDC7FFF : 0xFF604E,
+	     ufo->hp*3 <= ufo->maxHp ? 2 : ufo->hp*3 <= 2*ufo->maxHp ? 1 : 0);
 	if(regentActive && attack.volley < 1000 && !attack.warning && !attack.dash)
 		SDLBase::drawCircle(x, y, 42 + attack.volley/22, 0xFFCC58);
 }

@@ -24,7 +24,7 @@ Camera& Camera::getInstance()
 	return instance;
 }
 
-void Camera::update(int dt)
+void Camera::update(int dt, float focusX, float focusY, float weight)
 {
 	// Se a câmera está associada com um GameObject, persegue o centro
 	// dele com lookahead na direcao da velocidade (antecipa a acao) e
@@ -36,13 +36,19 @@ void Camera::update(int dt)
 		float extra = WORLD_BUFFER_W - SCREEN_W;
 		if(hasBounds)
 			extra = fmaxf(0, fminf(extra, boundW - SCREEN_W));
-		float target = extra * fminf(1, speed / 0.54f);
+		float target = extra * fmaxf(weight, fminf(1, speed / 0.54f));
 		widen += (target - widen) * (1 - expf(-dt / 280.0f));
 
 		// Limita a antecipacao durante o impulso para nao perder a nave.
 		float lead = fminf(350, 158 / fmaxf(speed, 0.01f));
 		float alvoX = bindObject->x + bindObject->w/2 - width()/2 + vx * lead;
 		float alvoY = bindObject->y + bindObject->h/2 - height()/2 + vy * lead;
+		if(weight > 0)
+		{
+			float sx = bindObject->x+bindObject->w/2, sy = bindObject->y+bindObject->h/2;
+			alvoX += weight*(sx-width()/2+fmaxf(-215,fminf(215,(focusX-sx)*.45f))-alvoX);
+			alvoY += weight*(sy-height()/2+fmaxf(-115,fminf(115,(focusY-sy)*.45f))-alvoY);
+		}
 		float k = 1 - expf(-dt * 0.006f);
 		x += (alvoX - x) * k;
 		y += (alvoY - y) * k;

@@ -60,6 +60,7 @@ void StateGame::updatePursuit(int dt)
 			return;
 		}
 		w.motherHP = E::Pursuit::MAX_HP;
+		if(!GameSettings::reduceFlash()) cinema.introMs = 1500;
 		w.x = x+(x < worldWidth/2 ? 480 : -480);
 		w.y = y+(y < worldHeight/2 ? 210 : -210);
 		w.volley = 2400;
@@ -97,9 +98,11 @@ bool StateGame::hitMother(const ProjectileSystem::Bullet &b)
 	if(fabsf(b.x-w.x) > 92 || fabsf(b.y-w.y) > 42) return false;
 	effects.burst(b.x,b.y,8,0xFEB559);
 	w.motherHP = (std::max)(0,w.motherHP-b.damage);
+	if(w.motherHP) effects.debris(b.x,b.y,2);
 	if(!w.motherHP)
 	{
-		effects.burst(w.x,w.y,72,0xFF9677);
+		cinema.introMs = 0;
+		bossImpact(w.x,w.y);
 		sfx->play(0);
 		++destroyedCount;
 		score += 1600;
@@ -150,12 +153,13 @@ void StateGame::renderPursuit(float cx, float cy)
 			for(int i = 0; half[j][i]; ++i)
 			{
 				char c = half[j][i];
-				if(c == ' ') continue;
+				if(c == ' ' || (i >= 8 && j < 5 && w.motherHP*3 <= E::Pursuit::MAX_HP*(side < 0 ? 2 : 1))) continue;
 				int color = c == 'a' ? 0xFA6759 : c == 's' ? 0x95A2CD : c == 'w' ? 0xFFF4C3 :
 				            c == 'b' ? 0x48457A : 0x151531;
 				SDLBase::drawRect(x+side*i*8-4,y+(j-5)*8-4,8,8,color);
 			}
 	}
+	FlightEffects::scars(x,y,w.motherHP,E::Pursuit::MAX_HP);
 	SDLBase::drawRect(x-75,y-56,150,6,0x302249);
 	SDLBase::drawRect(x-75,y-56,150*w.motherHP/E::Pursuit::MAX_HP,6,0xFF8367);
 	if(w.volley < 800)

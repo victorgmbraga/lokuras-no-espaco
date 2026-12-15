@@ -37,10 +37,20 @@ void StateGame::choose(int slot)
 	if(run.panel == E::ROUTE)
 	{
 		travel(static_cast<E::Route>(slot));
+		if(!GameSettings::reduceFlash())
+		{
+			cinema.jumpMs = 760;
+			cinema.title.reset(new Text(UI_FONT,"Setor "+to_string(run.sector)+"   /   "+E::sectorName(run.sector),
+			                            30,0,{225,247,255,255}));
+		}
 		return;
 	}
 	bool installing = run.panel == E::TECHNOLOGY;
-	if(run.panel == E::ENCOUNTER)
+	if(run.panel == E::ENCOUNTER && run.hasContact())
+	{
+		if(!resolveMeeting(slot)) return;
+	}
+	else if(run.panel == E::ENCOUNTER)
 	{
 		bool accept = slot == 0;
 		int cost = run.event == E::WORMHOLE ? 25 : run.event == E::TRADER ? 30 : run.event == E::SALVAGE ? 20 : 0;
@@ -99,6 +109,7 @@ void StateGame::travel(E::Route route)
 	if(route == E::SAFE) hp = (std::min)(100, hp+20);
 	Camera::getInstance().unBind();
 	clearSector();
+	cinema = Cinema();
 	run.next(route);
 	radio.enter(run.sector);
 	jumpSound->play(0);
@@ -145,6 +156,8 @@ void StateGame::newBeacon()
 void StateGame::updateJourney(int dt)
 {
 	run.elapsed += dt;
+	run.warrantyMs = (std::max)(0,run.warrantyMs-dt);
+	run.vortexMs = (std::max)(0,run.vortexMs-dt);
 	run.pulseMs = (std::max)(0,run.pulseMs-dt);
 	float x = ship->x+ship->w/2, y = ship->y+ship->h/2;
 	auto hazard = [&](int damage, const char *name) {

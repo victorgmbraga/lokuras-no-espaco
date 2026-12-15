@@ -7,6 +7,24 @@
 
 #include "InputManager.h"
 #include <cstring>
+#include "GameSettings.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+
+EM_JS(void, gamepadRumble, (int strength, int duration), {
+	try {
+		if (!navigator.getGamepads) return;
+		const pad = Array.from(navigator.getGamepads()).find(p => p && p.connected);
+		const motor = pad && pad.vibrationActuator;
+		if (!motor || !motor.playEffect) return;
+		const result = !duration && motor.reset ? motor.reset() :
+			motor.playEffect('dual-rumble', {duration: duration, strongMagnitude: strength/100, weakMagnitude: strength/150});
+		if (result && result.catch) result.catch(() => {});
+	} catch (_) {}
+});
+#else
+#include <SDL/SDL_loadso.h>
+#endif
 
 InputManager::InputManager()
 {
@@ -42,8 +60,53 @@ InputManager& InputManager::getInstance()
 	return instance;
 }
 
+void InputManager::rumble(int strength, int durationMs)
+{
+	if(durationMs && GameSettings::reduceFlash()) return;
+	if(!durationMs && !rumbleUntil) return;
+#ifdef __EMSCRIPTEN__
+	gamepadRumble(strength,durationMs);
+#else
+	if(!joystick) return;
+#ifdef _WIN32
+	// O SDL 1.2 do pacote Windows não expõe os motores do XInput.
+	if(!rumbleLibrary) rumbleLibrary = SDL_LoadObject("xinput1_4.dll");
+	if(!rumbleLibrary) rumbleLibrary = SDL_LoadObject("xinput9_1_0.dll");
+	if(!rumbleLibrary) return;
+	struct Motors { Uint16 left, right; };
+	using SetState = unsigned long (__stdcall *)(unsigned long, Motors *);
+	auto setState = reinterpret_cast<SetState>(SDL_LoadFunction(rumbleLibrary,"XInputSetState"));
+	Motors motors = {Uint16(strength*650),Uint16(strength*420)};
+	if(!setState || setState(0,&motors)) return;
+#else
+	// sdl12-compat já abriu o dispositivo na SDL 2. Consulte a instância
+	// real, pois os ponteiros de joystick das duas APIs são incompatíveis.
+#ifdef __APPLE__
+	if(!rumbleLibrary) rumbleLibrary = SDL_LoadObject("libSDL2-2.0.0.dylib");
+#else
+	if(!rumbleLibrary) rumbleLibrary = SDL_LoadObject("libSDL2-2.0.so.0");
+#endif
+	if(!rumbleLibrary) return;
+	using DeviceId = Sint32 (*)(int);
+	using Find = void *(*)(Sint32);
+	using Vibrate = int (*)(void *,Uint16,Uint16,Uint32);
+	auto id = reinterpret_cast<DeviceId>(SDL_LoadFunction(rumbleLibrary,"SDL_JoystickGetDeviceInstanceID"));
+	auto find = reinterpret_cast<Find>(SDL_LoadFunction(rumbleLibrary,"SDL_JoystickFromInstanceID"));
+	auto vibrate = reinterpret_cast<Vibrate>(SDL_LoadFunction(rumbleLibrary,"SDL_JoystickRumble"));
+	void *device = id && find ? find(id(0)) : nullptr;
+	if(!device || !vibrate || vibrate(device,strength*650,strength*420,durationMs)) return;
+#endif
+#endif
+	rumbleUntil = durationMs ? SDL_GetTicks()+durationMs : 0;
+}
+
 void InputManager::shutdown()
 {
+	rumble(0,0);
+#ifndef __EMSCRIPTEN__
+	if(rumbleLibrary) SDL_UnloadObject(rumbleLibrary);
+	rumbleLibrary = nullptr;
+#endif
 	if (joystick != NULL)
 	{
 		if (SDL_WasInit(SDL_INIT_JOYSTICK))
@@ -55,6 +118,13 @@ void InputManager::shutdown()
 
 void InputManager::update()
 {
+	if(rumbleUntil && Sint32(SDL_GetTicks()-rumbleUntil) >= 0)
+	{
+#ifdef _WIN32
+		rumble(0,0);
+#endif
+		rumbleUntil = 0;
+	}
 	SDL_Event event;
 
 	std::memset(keyDown, 0, sizeof(keyDown));
