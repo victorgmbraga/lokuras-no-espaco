@@ -8,10 +8,10 @@
 #include "StateWinLose.h"
 #include "InputManager.h"
 #include <string>
+#include "SpaceArt.h"
 
 void StateWinLose::load(int stack)
 {
-	bg = NULL;
 	txt = NULL;
 	statsText = NULL;
 	waveText = NULL;
@@ -22,24 +22,21 @@ void StateWinLose::load(int stack)
 
 	// Qualquer stack inesperado cai em derrota (antes, sem o else,
 	// esses casos deixavam TUDO nulo e explodiam ao renderizar).
-	bool win = (stack == WIN);
+	victory = stack == WIN;
 
-	if(win)
+	if(victory)
 	{
-		bg = new Sprite("img/stateWin.jpg");
 		if(GameSettings::gameMode() == MODE_PTS)
-			txt = new Text("ttf/PirataOne-Regular.ttf", "VOCÊ SOBREVIVEU!", 34, 0, {255, 255, 255}, 0, 0);
+			txt = new Text(UI_FONT, "VOCÊ SOBREVIVEU!", 39, 0, {255, 255, 255}, 0, 0);
 		else
-			txt = new Text("ttf/PirataOne-Regular.ttf", "MISSÃO CUMPRIDA!", 34, 0, {255, 255, 255}, 0, 0);
+			txt = new Text(UI_FONT, "MISSÃO CUMPRIDA!", 39, 0, {255, 255, 255}, 0, 0);
 		music = new Audio("sfx/stateWin.ogg", AUDIOTYPE_MUSIC);
 	}
 	else
 	{
-		bg = new Sprite("img/stateLose.jpg");
-		txt = new Text("ttf/PirataOne-Regular.ttf", "NAVE DESTRUÍDA", 34, 0, {255, 255, 255}, 0, 0);
+		txt = new Text(UI_FONT, "NAVE DESTRUÍDA", 39, 0, {255, 255, 255}, 0, 0);
 		music = new Audio("sfx/stateLose.ogg", AUDIOTYPE_MUSIC);
 	}
-	bg->resizeCover(SCREEN_W, SCREEN_H);
 
 	music->play(-1);
 
@@ -49,29 +46,29 @@ void StateWinLose::load(int stack)
 
 	bool race = GameSettings::gameMode() == MODE_TRAV;
 	std::string result = PlayStats::lastResult();
-	if(!win)
+	if(!victory)
 		result = "Causa da derrota   |   " + result;
 	else if(!race)
 		result = "Resistência   |   +500 pontos";
-	resultText = new Text("ttf/PirataOne-Regular.ttf", result, 30, 0, {128, 228, 255});
+	resultText = new Text(UI_FONT, result, 21, 0, {128, 228, 255});
 	resultText->setPos((SCREEN_W - resultText->getWidth())/2, 240);
 
 	std::string elapsed = race ? PlayStats::raceTime(PlayStats::lastTimeMs())
 	                           : PlayStats::formatTime(PlayStats::lastTimeMs());
-	statsText = new Text("ttf/PirataOne-Regular.ttf",
+	statsText = new Text(UI_FONT,
 		"Tempo: " + elapsed +
-		"   |   Destruidos: " + std::to_string(PlayStats::lastDestroyed()) +
+		"   |   Destruídos: " + std::to_string(PlayStats::lastDestroyed()) +
 		"   |   Pontos: " + std::to_string(PlayStats::lastScore()),
-		30, 0, {255, 230, 130}, 0, 0);
+		21, 0, {255, 230, 130}, 0, 0);
 	textPosX = SCREEN_W/2 - statsText->getWidth()/2;
 	textPosY = SCREEN_H/2 - statsText->getHeight()/2;
 	statsText->setPos(textPosX, textPosY);
 
-	// Onda do chefe alcancada e melhor sequencia de combo da partida.
-	waveText = new Text("ttf/PirataOne-Regular.ttf",
-		"UFOs destruidos: " + std::to_string(PlayStats::lastWave() - 1) +
-		"   |   Melhor sequencia de combo: " + std::to_string(PlayStats::lastCombo()) + " abates",
-		26, 0, {180, 200, 230}, 0, 0);
+	// Onda do chefe alcancada e melhor sequência de combo da partida.
+	waveText = new Text(UI_FONT,
+		"UFOs destruídos: " + std::to_string(PlayStats::lastWave() - 1) +
+		"   |   Melhor sequência de combo: " + std::to_string(PlayStats::lastCombo()) + " abates",
+		17, 0, {180, 200, 230}, 0, 0);
 	textPosX = SCREEN_W/2 - waveText->getWidth()/2;
 	textPosY = SCREEN_H/2 - statsText->getHeight()/2 + statsText->getHeight() + 8;
 	waveText->setPos(textPosX, textPosY);
@@ -83,10 +80,10 @@ void StateWinLose::load(int stack)
 		          PlayStats::raceTime(best);
 	if(PlayStats::beatRecord())
 		record += "   |   Recorde de pontos!";
-	recordText = new Text("ttf/PirataOne-Regular.ttf", record, 28, 0, {130, 255, 160});
+	recordText = new Text(UI_FONT, record, 17, 0, {130, 255, 160});
 	recordText->setPos((SCREEN_W - recordText->getWidth())/2, SCREEN_H/2 + 90);
 
-	pressEnter = new Text("ttf/PirataOne-Regular.ttf", "ENTER repetir mapa    |    ESC menu", 30, 0, {255, 255, 255}, 0, 0);
+	pressEnter = new Text(UI_FONT, "ENTER repetir mapa    |    ESC menu", 21, 0, {255, 255, 255}, 0, 0);
 	textPosX = SCREEN_W/2 - pressEnter->getWidth()/2;
 	textPosY = (SCREEN_H/4) * 3;
 	pressEnter->setPos(textPosX, textPosY);
@@ -94,7 +91,6 @@ void StateWinLose::load(int stack)
 
 int StateWinLose::unload()
 {
-	delete(bg);
 	delete(txt);
 	delete(resultText);
 	delete(statsText);
@@ -108,7 +104,6 @@ int StateWinLose::unload()
 
 int StateWinLose::update(int dt)
 {
-	bg->update(dt);
 
 	InputManager &im = InputManager::getInstance();
 
@@ -126,7 +121,12 @@ int StateWinLose::update(int dt)
 
 void StateWinLose::render()
 {
-	bg->render(0,0);
+	SpaceArt::background(250, 350);
+	SDLBase::drawRect(191, 139, 898, 468, 0x081427);
+	SDLBase::drawRect(191, 139, 898, 4, victory ? 0x51E1C5 : 0xFF7969);
+	SDLBase::drawRect(248, 298, 784, 2, 0x203754);
+	SDLBase::drawRect(248, 511, 784, 2, 0x203754);
+
 	txt->render();
 	resultText->render();
 	statsText->render();

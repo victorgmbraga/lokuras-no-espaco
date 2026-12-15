@@ -7,6 +7,7 @@
 
 #include "GameRandom.h"
 #include "StateGame.h"
+#include "SpaceArt.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -70,19 +71,15 @@ void StateGame::load(int stack)
 	PlayStats::load();
 	PlayStats::beginRun(stack == RETRY_MAP);
 
-	// Background
-	bg = new Sprite("img/fundo.png");
-	bg->resizeCover(SCREEN_W, SCREEN_H);
-
 	// TileSet e mapa aleatorio, com dimensoes proprias de cada modo.
 	// Os tiles da camada 1 continuam solidos para tiros e planetas, mas a
 	// nave atravessa os paineis (sem quique) para nao confundir o jogador.
-	tileSet = new TileSet(TILE_SIZE, TILE_SIZE, "img/Tileset.png");
+	tileSet = new TileSet(TILE_SIZE, TILE_SIZE, new Sprite(SpaceArt::panels()));
 	buildRandomMap();
 
 	// Nave (criada antes da Terra e do UFO, que precisam da posicao dela)
-	shipAnimation = new Animation("img/NaveSheet.png", 200, 4);
-	ship = new AccObject(shipAnimation, START_X - 47, worldHeight - START_BOTTOM - 50, 94, 100, 100);
+	shipSprite = new Sprite(SpaceArt::ship());
+	ship = new AccObject(shipSprite, START_X - 47, worldHeight - START_BOTTOM - 50, 94, 100, 100);
 
 	// Terra (escala assada na surface: hitbox == imagem renderizada).
 	// No modo pontos nao ha Terra: sobreviver e a vitoria.
@@ -158,7 +155,7 @@ void StateGame::load(int stack)
 	for(int i = 0; i < 10; ++i)
 	{
 		Floater f;
-		f.text = new Text("ttf/PirataOne-Regular.ttf", "", 22, 0, makeColor(255, 230, 130), 0, 0);
+		f.text = new Text(UI_FONT, "", 17, 0, makeColor(255, 230, 130), 0, 0);
 		f.active = false;
 		f.big = false;
 		f.x = f.y = 0;
@@ -167,7 +164,7 @@ void StateGame::load(int stack)
 	}
 	{
 		Floater f;
-		f.text = new Text("ttf/PirataOne-Regular.ttf", "", 26, 0, makeColor(130, 255, 160), 0, 0);
+		f.text = new Text(UI_FONT, "", 18, 0, makeColor(130, 255, 160), 0, 0);
 		f.active = false;
 		f.big = true;
 		f.x = f.y = 0;
@@ -221,16 +218,14 @@ void StateGame::load(int stack)
 	gameTimeMs = 0;
 	destroyedCount = 0;
 	invulnTime = 0;
-	gravX = 0;
-	gravY = 0;
 	shakeTime = 0;
 	shootCooldown = 0;
 	paused = false;
 
 	// Protecao de saida: 3 s de escudo (com anel visivel) para a partida
 	// nao acabar nos primeiros segundos, e dica do objetivo de cada modo.
-	if(ship)
-		ship->setShield(3000);
+	ship->setShield(3000);
+	hud->setFlight(*ship);
 	if(GameSettings::gameMode() == MODE_PTS)
 		toast("Sobreviva por 3 minutos!");
 	else
@@ -342,9 +337,9 @@ void StateGame::buildGates()
 	int sx = 14 + nextRandom() % 2;
 	int sy = tileMap->height() - 3;
 	gates[0] = {(gx + 0.5f) * TILE_SIZE, (gy + 0.5f) * TILE_SIZE,
-	            new Text("ttf/PirataOne-Regular.ttf", "ATALHO", 25, 0, {255, 186, 94})};
+	            new Text(UI_FONT, "ATALHO", 16, 0, {255, 186, 94})};
 	gates[1] = {(sx + 0.5f) * TILE_SIZE, (sy + 0.5f) * TILE_SIZE,
-	            new Text("ttf/PirataOne-Regular.ttf", "ESCUDO", 25, 0, {87, 233, 247})};
+	            new Text(UI_FONT, "ESCUDO", 16, 0, {87, 233, 247})};
 
 	for(int dx = -1; dx <= 1; ++dx)
 		for(int dy = -1; dy <= 1; ++dy)
@@ -370,6 +365,7 @@ void StateGame::checkGates()
 		                   gates[i].x, gates[i].y) > GATE_RADIUS)
 			continue;
 		gatePassed = true;
+		effects.burst(gates[i].x, gates[i].y, 42, i ? 0x57E9F7 : 0xFFBA5E);
 		if(i == 1 && ship->getShieldTime() < 4000)
 			ship->setShield(4000);
 		sfxPickup->play(0);
@@ -380,12 +376,7 @@ void StateGame::checkGates()
 
 void StateGame::keepShipInBounds()
 {
-	// Limita cada eixo separadamente. A nave desliza ao longo da borda,
-	// mantendo a velocidade e espaco para o anel do escudo.
-	const float margin = 64.0f;
-	float cx = ship->x + ship->w/2, cy = ship->y + ship->h/2;
-	ship->x = fmaxf(margin, fminf(worldWidth - margin, cx)) - ship->w/2;
-	ship->y = fmaxf(margin, fminf(worldHeight - margin, cy)) - ship->h/2;
+	ship->constrain(worldWidth, worldHeight);
 }
 
 void StateGame::placeEarthAndUfo()
@@ -825,10 +816,9 @@ void StateGame::updateUfoBehavior(int dt)
 		if(chainTick <= 0 && chainTimer > 0)
 		{
 			chainTick = 170;
-			boomX = chainX + (nextRandom() % 90) - 45;
-			boomY = chainY + (nextRandom() % 90) - 45;
-			boomActive = true;
-			boom->restart();
+			boomX = chainX + effects.scatter();
+			boomY = chainY + effects.scatter();
+			explode();
 			sfx->play(0);
 			if(shakeTime < 300)
 				shakeTime = 300;
@@ -1166,8 +1156,9 @@ void StateGame::renderFloaters(float cameraX, float cameraY)
 		if(!f.active)
 			continue;
 
-		int sx = (int)(f.x - (f.big ? 0 : cameraX) - f.text->getWidth() / 2);
-		int sy = (int)(f.y - (f.big ? 0 : cameraY));
+		float scale = Camera::getInstance().scale();
+		int sx = (int)((f.big ? f.x : (f.x-cameraX)*scale) - f.text->getWidth()/2);
+		int sy = (int)(f.big ? f.y : (f.y-cameraY)*scale);
 		if(f.big)
 			SDLBase::drawRect(sx-12, sy-3, f.text->getWidth()+24, f.text->getHeight()+6, 0x081627);
 
@@ -1204,10 +1195,18 @@ void StateGame::updateTutorial()
 	}
 }
 
+void StateGame::explode()
+{
+	boomActive = true;
+	boom->restart();
+	effects.burst(boomX, boomY, 38, 0xFF924E);
+}
+
 void StateGame::damageShip(int amount, const char *cause)
 {
 	if(ship->hp <= 0)
 		return;
+	effects.burst(ship->x + ship->w/2, ship->y + ship->h/2, 15, 0xFF7752);
 	ship->hp -= amount;
 	hud->setLife(ship->hp);
 	tookDamage = true;
@@ -1259,8 +1258,8 @@ void StateGame::supplyReserve()
 	Sprite *sprite = powerUpSprites[PowerUp::FUEL];
 	float cx = ship->x + ship->w/2;
 	float cy = ship->y + ship->h/2;
-	cx += cx < Camera::getInstance().getX() + SCREEN_W/2 ? 320 : -320;
-	cy += cy < Camera::getInstance().getY() + SCREEN_H/2 ? 110 : -110;
+	cx += cx < Camera::getInstance().getX() + Camera::getInstance().width()/2 ? 320 : -320;
+	cy += cy < Camera::getInstance().getY() + Camera::getInstance().height()/2 ? 110 : -110;
 	cx = fmaxf(72, fminf(cx, worldWidth - 72));
 	cy = fmaxf(90, fminf(cy, worldHeight - 90));
 	powerUpArray.push_back(new PowerUp(sprite, cx - sprite->getRenderWidth()/2,
@@ -1316,7 +1315,6 @@ void StateGame::updateSurvivalScore(int dt)
 
 int StateGame::unload()
 {
-	delete(bg);
 	delete(tileMap);
 	delete(tileSet);
 	delete(redPlanetSprite);
@@ -1363,7 +1361,7 @@ int StateGame::unload()
 	delete(ufo);
 	delete(ufoSprite);
 	delete(ship);          // NULL apos derrota: delete de NULL e seguro
-	delete(shipAnimation);
+	delete(shipSprite);
 	boomActive = false;
 	delete(boom);
 	delete(hud);
@@ -1412,6 +1410,7 @@ void StateGame::checkCollision(int dt)
 			}
 			hud->setLife(ship->hp);
 			sfxPickup->play(0);
+			effects.burst(ship->x + ship->w/2, ship->y + ship->h/2, 26, 0x56EAC6);
 			addFloater(msg, (*it)->x + (*it)->w/2, (*it)->y, makeColor(130, 255, 160), false, 1000);
 
 			delete(*it);
@@ -1492,8 +1491,7 @@ void StateGame::checkCollision(int dt)
 			{
 				boomX = (*it)->x + (*it)->w/2;
 				boomY = (*it)->y + (*it)->h/2;
-				boomActive = true;
-				boom->restart();
+				explode();
 
 				PlanetRed *p = (PlanetRed*)(*it);
 				int dano = (int)(p->dano * mult);
@@ -1559,8 +1557,7 @@ void StateGame::checkCollision(int dt)
 	{
 		boomX = moon->x + moon->w/2;
 		boomY = moon->y + moon->h/2;
-		boomActive = true;
-		boom->restart();
+		explode();
 
 		int dano = (int)(MOON_COLLISION_DAMAGE * mult);
 		damageShip(dano, "Colisão com a Lua");
@@ -1579,8 +1576,7 @@ void StateGame::checkCollision(int dt)
 	{
 		boomX = ufo->x + ufo->w/2;
 		boomY = ufo->y + ufo->h/2;
-		boomActive = true;
-		boom->restart();
+		explode();
 
 		int dano = (int)(UFO_COLLISION_DAMAGE * mult);
 		damageShip(dano, "Colisão com o UFO");
@@ -1687,8 +1683,7 @@ void StateGame::updateBullets(int dt)
 				impacts.push_back({it->vx > 0 ? x : x + TILE_SIZE - 4, y, 4, TILE_SIZE, 180});
 			else
 				impacts.push_back({x, it->vy > 0 ? y : y + TILE_SIZE - 4, TILE_SIZE, 4, 180});
-			if(!it->enemy)
-				addFloater("x", it->x, it->y, makeColor(255, 200, 110), false, 300);
+			effects.burst(it->x, it->y, 9, 0xFFBD52);
 			remove = true;
 		}
 
@@ -1705,8 +1700,7 @@ void StateGame::updateBullets(int dt)
 					{
 						boomX = (*p)->x + (*p)->w/2;
 						boomY = (*p)->y + (*p)->h/2;
-						boomActive = true;
-						boom->restart();
+						explode();
 						sfx->play(0);
 						destroyedCount++;
 
@@ -1736,8 +1730,7 @@ void StateGame::updateBullets(int dt)
 					{
 						boomX = (*t)->x + (*t)->w/2;
 						boomY = (*t)->y + (*t)->h/2;
-						boomActive = true;
-						boom->restart();
+						explode();
 						sfx->play(0);
 						addKillScore(30, (*t)->x + (*t)->w/2, (*t)->y);
 						spawnDrop((*t)->x + (*t)->w/2, (*t)->y + (*t)->h/2, 40);
@@ -1761,8 +1754,7 @@ void StateGame::updateBullets(int dt)
 			{
 				boomX = (*m)->x + (*m)->w/2;
 				boomY = (*m)->y + (*m)->h/2;
-				boomActive = true;
-				boom->restart();
+				explode();
 				sfx->play(0);
 				destroyedCount++;
 
@@ -1814,9 +1806,9 @@ void StateGame::addPlanet()
 	// Intersecao entre a tela atual e o mapa: o planeta nasce visivel e
 	// nunca fora dos limites do mundo aleatorio.
 	int areaMinX = (int)Camera::getInstance().getX();
-	int areaMaxX = areaMinX + SCREEN_W - planetW;
+	int areaMaxX = areaMinX + Camera::getInstance().width() - planetW;
 	int areaMinY = (int)Camera::getInstance().getY();
-	int areaMaxY = areaMinY + SCREEN_H - planetH;
+	int areaMaxY = areaMinY + Camera::getInstance().height() - planetH;
 	if(areaMinX < 0)
 		areaMinX = 0;
 	if(areaMinY < 0)
@@ -1885,8 +1877,7 @@ void StateGame::detonateMine(std::vector<Mine*>::iterator vitima)
 
 	boomX = ux;
 	boomY = uy;
-	boomActive = true;
-	boom->restart();
+	explode();
 	sfx->play(0);
 	if(shakeTime < 250)
 		shakeTime = 250;
@@ -1977,9 +1968,9 @@ void StateGame::spawnPowerUp()
 
 	// Mesma regra dos planetas: nasce na tela e dentro do mapa.
 	int areaMinX = (int)Camera::getInstance().getX();
-	int areaMaxX = areaMinX + SCREEN_W - powerW;
+	int areaMaxX = areaMinX + Camera::getInstance().width() - powerW;
 	int areaMinY = (int)Camera::getInstance().getY();
-	int areaMaxY = areaMinY + SCREEN_H - powerH;
+	int areaMaxY = areaMinY + Camera::getInstance().height() - powerH;
 	if(areaMinX < 0)
 		areaMinX = 0;
 	if(areaMinY < 0)
@@ -2062,8 +2053,7 @@ void StateGame::endGame(bool win)
 		ufo = NULL;
 	}
 
-	boomActive = true;
-	boom->restart();
+	explode();
 	sfx->play(0);
 
 	if(win)
@@ -2091,7 +2081,7 @@ int StateGame::update(int dt)
 	if(im.isKeyDown(SDLK_f))
 	{
 		GameSettings::reduceFlash() = !GameSettings::reduceFlash();
-		toast(GameSettings::reduceFlash() ? "FLASH REDUZIDO: ON" : "FLASH REDUZIDO: OFF");
+		toast(GameSettings::reduceFlash() ? "Efeitos reduzidos" : "Efeitos completos");
 	}
 
 	// ESC pausa o jogo (voltar: ESC; menu: Q).
@@ -2185,47 +2175,21 @@ int StateGame::update(int dt)
 	// Torres de vigia.
 	updateTurrets(dt);
 
-	// Nave: os paineis do mapa sao apenas visuais para ela; nao ha quique.
-	if(ship)
-		ship->update(dt);
-
-	// Gravidade da Terra: dentro do raio de influencia, a nave recebe uma
-	// "corrente" que a puxa para o nucleo, com damping independente
-	// do framerate para nao disparar sem controle (so no modo travessia).
-	if(ship && earth && gatePassed)
+	if(im.isKeyDown(SDLK_c))
 	{
-		float ex = earth->x + earth->w/2;
-		float ey = earth->y + earth->h/2;
-		float sx = ship->x + ship->w/2;
-		float sy = ship->y + ship->h/2;
-
-		float dx = ex - sx;
-		float dy = ey - sy;
-		float d2 = dx*dx + dy*dy;
-
-		if(d2 > 1.0f)
-		{
-			float d = sqrtf(d2);
-			if(d < 600.0f && d > earth->w * 0.4f)
-			{
-				float a = 15.0f / d2; // px/ms^2
-				if(a > 0.0005f)
-					a = 0.0005f;
-
-				gravX += a * dx / d * dt;
-				gravY += a * dy / d * dt;
-			}
-		}
-
-		float damp = powf(0.92f, dt / 16.7f);
-		gravX *= damp;
-		gravY *= damp;
-
-		ship->x += gravX * dt;
-		ship->y += gravY * dt;
+		GameSettings::assist() = !GameSettings::assist();
+		toast(GameSettings::assist() ? "Assistência de voo ligada" : "Voo livre   /   Use S para frear");
 	}
 
+	// A Terra so atrai depois da passagem. Uma rasante nos planetas
+	// moveis curva o voo nos dois modos, inclusive com o motor desligado.
+	if(earth && gatePassed)
+		ship->attract(*earth, 600, 0.00048f, dt);
+	for(const Planet *planet : planetArray)
+		ship->attract(*planet, 230, 0.00029f, dt, true);
+	ship->update(dt);
 	keepShipInBounds();
+	effects.update(dt, *ship);
 	checkGates();
 
 	// Tiro: ESPACO ou botao 1 do mouse disparam continuamente (cadencia de
@@ -2295,7 +2259,7 @@ int StateGame::update(int dt)
 
 	// Rastro do motor: volume proporcional a aceleracao (0 quando parada).
 	if(ship && ship->isAccelerating())
-		sfxEngine->setVolume(90);
+		sfxEngine->setVolume(ship->dashing() ? 125 : (int)(90 * fabsf(ship->thrust())));
 	else
 		sfxEngine->setVolume(0);
 
@@ -2304,6 +2268,7 @@ int StateGame::update(int dt)
 	checkAchievements();
 
 	// HUD (estatisticas + barra de vida do chefe)
+	hud->setFlight(*ship);
 	if(ufo)
 		hud->setBossLife(ufo->hp, ufo->maxHp, wave);
 	else
@@ -2317,18 +2282,20 @@ int StateGame::update(int dt)
 	if(debugMs >= 200)
 	{
 		debugMs = 0;
-		char buf[320];
+		char buf[448];
 		snprintf(buf, sizeof(buf),
 			"{\"t\":%d,\"st\":%d,\"p\":%d,\"x\":%.0f,\"y\":%.0f,\"r\":%.1f,"
 			"\"uh\":%d,\"um\":%d,\"ux\":%.0f,\"uy\":%.0f,\"w\":%d,\"k\":%d,"
-			"\"tp\":%d,\"tt\":%d,\"tm\":%d,\"es\":%d,\"f\":%.0f,\"sc\":%d,\"cb\":%d}",
+			"\"tp\":%d,\"tt\":%d,\"tm\":%d,\"es\":%d,\"f\":%.0f,\"sc\":%d,\"cb\":%d,"
+			"\"dash\":%d,\"assist\":%d,\"view\":%d}",
 			gameTimeMs, returnState, ship ? ship->hp : -1,
 			(double)(ship ? ship->x : -1.0f), (double)(ship ? ship->y : -1.0f),
 			(double)(ship ? ship->getRotation() : 0.0f),
 			ufo ? ufo->hp : -1, ufo ? ufo->maxHp : 0,
 			(double)(ufo ? ufo->x + ufo->w/2 : -1.0f), (double)(ufo ? ufo->y + ufo->h/2 : -1.0f),
 			wave, ufosKilledThisRun, (int)planetArray.size(), (int)turretArray.size(),
-			(int)mineArray.size(), enemyShotsFired, (double)fuel, score, comboStreak);
+			(int)mineArray.size(), enemyShotsFired, (double)fuel, score, comboStreak,
+			ship->dashCooldown(), (int)GameSettings::assist(), Camera::getInstance().width());
 
 		EM_ASM({ window.__lokuras_debug = UTF8ToString($0); }, buf);
 
@@ -2350,8 +2317,14 @@ int StateGame::update(int dt)
 enum Marker { EARTH_MARK, UFO_MARK, FUEL_MARK, GATE_MARK };
 
 static void drawMarker(float x, float y, float shipX, float shipY, int color,
-                       Marker kind, Text *label = NULL)
+                       Marker kind, Text *label = NULL, int timeMs = 0)
 {
+	float scale = Camera::getInstance().scale();
+	x *= scale;
+	y *= scale;
+	shipX *= scale;
+	shipY *= scale;
+	const int radius = (int)(GATE_RADIUS * scale);
 	const int pad = label ? 65 : 35;
 	bool visible = x >= pad && x <= SCREEN_W - pad && y >= 103 && y <= SCREEN_H - 100;
 	float dx = x - shipX, dy = y - shipY;
@@ -2365,20 +2338,29 @@ static void drawMarker(float x, float y, float shipX, float shipY, int color,
 	{
 		cx = (int)x;
 		cy = (int)y;
-		SDLBase::drawCircle(cx, cy, GATE_RADIUS, color);
-		SDLBase::drawCircle(cx, cy, GATE_RADIUS-4, color);
-		for(int sign : {-1, 1})
+		SDLBase::drawCircle(cx, cy, radius, color);
+		SDLBase::drawCircle(cx, cy, radius-4, color);
+		float phase = GameSettings::reduceFlash() ? 0 : timeMs*.0008f;
+		for(int i = 0; i < 24; ++i)
 		{
-			SDLBase::drawRect(cx + sign*GATE_RADIUS - 5, cy-14, 10, 28, color);
-			SDLBase::drawRect(cx-14, cy + sign*GATE_RADIUS - 5, 28, 10, color);
+			float a = phase + i*PI/12;
+			int px = cx + cosf(a)*(radius-2);
+			int py = cy + sinf(a)*(radius-2);
+			if(i%6 == 0)
+			{
+				SpaceArt::glow(px, py, color == 0xFFBA5E ? SpaceArt::AMBER : SpaceArt::CYAN);
+				SDLBase::drawRect(px-6, py-6, 12, 12, color);
+				SDLBase::drawRect(px-3, py-3, 6, 6, 0xF3FFFF);
+			}
+			else SDLBase::drawRect(px-2, py-2, 4, 4, color);
 		}
 	}
 	else if(visible)
 	{
 		if(kind == FUEL_MARK)
-			SDLBase::drawCircle(x, y, 39, color);
+			SDLBase::drawCircle(x, y, 39 * scale, color);
 		if(kind == EARTH_MARK)
-			SDLBase::drawCircle(x, y, 103, color);
+			SDLBase::drawCircle(x, y, 103 * scale, color);
 		return;
 	}
 	else
@@ -2402,7 +2384,7 @@ static void drawMarker(float x, float y, float shipX, float shipY, int color,
 	}
 	if(label)
 	{
-		int top = visible ? cy-16 : cy + (dy > 0 ? -58 : 30);
+		int top = visible ? cy-(int)label->getHeight()/2 : cy + (dy > 0 ? -58 : 30);
 		int left = cx - label->getWidth()/2;
 		SDLBase::drawRect(left-9, top-3, label->getWidth()+18, label->getHeight()+6, 0x091323);
 		label->setPos(left, top);
@@ -2422,7 +2404,7 @@ void StateGame::renderNavigation(float cameraX, float cameraY)
 	{
 		for(int i = 0; i < 2; ++i)
 			drawMarker(gates[i].x - cameraX, gates[i].y - cameraY, sx, sy,
-			           i == 0 ? 0xFFBA5E : 0x57E9F7, GATE_MARK, gates[i].label);
+			           i == 0 ? 0xFFBA5E : 0x57E9F7, GATE_MARK, gates[i].label, gameTimeMs);
 	}
 	else if(earth)
 		drawMarker(earth->x + earth->w/2 - cameraX, earth->y + earth->h/2 - cameraY, sx, sy, 0xFFDE42, EARTH_MARK);
@@ -2440,11 +2422,11 @@ void StateGame::render()
 	float cameraY = Camera::getInstance().getY();
 	// Reserva no topo do mapa a faixa ocupada pelo HUD. O deslocamento
 	// some gradualmente conforme a camera se afasta da borda.
-	cameraY -= fmaxf(0, 72 - cameraY * 0.25f);
+	cameraY -= fmaxf(0, 72 / Camera::getInstance().scale() - cameraY * 0.25f);
 
 	// Tremor de tela ao levar dano (efeito visual apenas: nao altera a
 	// camara em si).
-	if(shakeTime > 0)
+	if(shakeTime > 0 && !GameSettings::reduceFlash())
 	{
 		int mag = 1 + shakeTime / 50;
 		if(mag > 6)
@@ -2454,8 +2436,8 @@ void StateGame::render()
 		cameraY += ((gameTimeMs / 29) % 2 == 0 ? 1 : -1) * mag;
 	}
 
-	// Background
-	bg->render(0, 0);
+	SDLBase::beginWorld();
+	SpaceArt::background(cameraX, cameraY);
 
 	// Tilemap
 	tileMap->render(cameraX, cameraY);
@@ -2495,6 +2477,8 @@ void StateGame::render()
 	// losango = combustivel). Legenda no menu.
 	for(std::vector<PowerUp*>::iterator it = powerUpArray.begin(); it != powerUpArray.end(); ++it)
 	{
+		SpaceArt::glow((*it)->x + (*it)->w/2 - cameraX, (*it)->y + (*it)->h/2 - cameraY,
+		               (*it)->kind >= PowerUp::TURBO ? SpaceArt::AMBER : SpaceArt::CYAN);
 		(*it)->render(cameraX, cameraY);
 
 		float pcx = (*it)->x + (*it)->w/2 - cameraX;
@@ -2538,6 +2522,8 @@ void StateGame::render()
 		int tx = (int)(it->x - it->vx * 18 - cameraX);
 		int ty = (int)(it->y - it->vy * 18 - cameraY);
 
+		if(!GameSettings::reduceFlash())
+			SpaceArt::glow(bx, by, it->enemy ? SpaceArt::AMBER : SpaceArt::CYAN);
 		if(it->enemy)
 		{
 			SDLBase::drawLine(tx, ty, bx, by, 0xC84A12, 1);
@@ -2552,9 +2538,19 @@ void StateGame::render()
 		}
 	}
 
+	effects.render(cameraX, cameraY);
+
 	// Nave (pisca durante os i-frames, exceto com flash reduzido).
 	if(ship)
 	{
+		if(ship->isAccelerating() && !GameSettings::reduceFlash())
+		{
+			float a = ship->getRotation()*PI/180;
+			float offset = ship->thrust() < 0 && !ship->dashing() ? -5 : 42;
+			SpaceArt::glow(ship->x + ship->w/2 - cameraX + sinf(a)*offset,
+			               ship->y + ship->h/2 - cameraY + cosf(a)*offset,
+			               ship->dashing() ? SpaceArt::VIOLET : (ship->boosted() ? SpaceArt::AMBER : SpaceArt::CYAN));
+		}
 		if(invulnTime <= 0 || GameSettings::reduceFlash() || (gameTimeMs / 90) % 2 == 0)
 			ship->render(cameraX, cameraY);
 
@@ -2563,6 +2559,11 @@ void StateGame::render()
 			float scx = ship->x + ship->w/2 - cameraX;
 			float scy = ship->y + ship->h/2 - cameraY;
 			SDLBase::drawCircle((int)scx, (int)scy, 64, 0x00E5C8);
+			for(int i = 0; i < 12; ++i)
+			{
+				float a = i*PI/6 + (GameSettings::reduceFlash() ? 0 : gameTimeMs*.0007f);
+				SDLBase::drawRect(scx + 64*cosf(a)-2, scy + 64*sinf(a)-2, 4, 4, 0x7AFFF7);
+			}
 		}
 
 		// Guia de mira: linha curta no bico da nave (o tiro sai dali).
@@ -2572,7 +2573,7 @@ void StateGame::render()
 		float scx = ship->x + ship->w/2 - cameraX;
 		float scy = ship->y + ship->h/2 - cameraY;
 		SDLBase::drawLine(scx + dirX * 58.0f, scy + dirY * 58.0f,
-		                  scx + dirX * 130.0f, scy + dirY * 130.0f, 0x80D0FF, 1);
+		                  scx + dirX * 130.0f, scy + dirY * 130.0f, 0x80D0FF, 12);
 
 		// Legenda visual de perigo proximo: "!" sobre a nave quando um
 		// tiro inimigo esta a menos de 180 px (o som por si so nao diz
@@ -2602,6 +2603,8 @@ void StateGame::render()
 		boom->render(boomX - cameraX - boom->getClip()->w/2,
 		             boomY - cameraY - boom->getClip()->h/2);
 
+	SDLBase::endWorld(Camera::getInstance().width(), Camera::getInstance().height());
+
 	// Seta de objetivo (Terra fora da tela) e de ameaca (UFO fora da tela).
 	renderNavigation(cameraX, cameraY);
 
@@ -2609,7 +2612,7 @@ void StateGame::render()
 	renderFloaters(cameraX, cameraY);
 
 	// HUD
-	hud->render(!ship || ship->y + ship->h - cameraY < SCREEN_H - 70);
+	hud->render(!ship || (ship->y + ship->h - cameraY)*Camera::getInstance().scale() < SCREEN_H - 70);
 
 	// Sombra da pausa
 	if(paused)

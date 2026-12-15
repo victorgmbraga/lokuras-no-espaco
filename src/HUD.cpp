@@ -7,6 +7,7 @@
 
 #include "HUD.h"
 #include "GameSettings.h"
+#include <cmath>
 
 HUD::HUD()
 {
@@ -18,63 +19,48 @@ HUD::HUD()
 	hintsOn = true;
 	hintsUntilMs = 12000;
 
-	// Contador numerico ao lado da barra de vida.
-	lifeCounter = new Text("ttf/PirataOne-Regular.ttf", "Vida: 100", 23, 0, {255, 255, 255}, 0, 0);
-	lifeCounter->setPos(24, 10);
+	lifeCounter = new Text(UI_FONT, "VIDA  100", 15, 0, {182, 255, 221}, 25, 15);
+	fuelCounter = new Text(UI_FONT, "COMB  100%", 15, 0, {255, 213, 143}, 25, 41);
+	flightText = new Text(UI_FONT, "", 14, 0, {182, 209, 239}, 305, 41);
+	dashText = new Text(UI_FONT, "", 15, 0, {115, 232, 255}, 305, 15);
+	objectiveText = new Text(UI_FONT, "", 17, 0, {125, 239, 255}, 535, 14);
+	destroyedText = new Text(UI_FONT, "", 15, 0, {170, 196, 224}, 535, 41);
+	timerText = new Text(UI_FONT, "", 18, 0, {242, 249, 255});
+	scoreText = new Text(UI_FONT, "", 16, 0, {139, 255, 206});
+	comboText = new Text(UI_FONT, "", 15, 0, {243, 161, 255}, 966, 15);
+	statusText = new Text(UI_FONT, "", 14, 0, {155, 220, 246}, 966, 41);
 
-	// Contador de combustivel (barra desenhada abaixo da de vida).
-	fuelCounter = new Text("ttf/PirataOne-Regular.ttf", "Comb.: 100", 23, 0, {255, 200, 110}, 0, 0);
-	fuelCounter->setPos(24, 38);
-
-	// Painel superior: planetas destruidos e cronometro.
-	destroyedText = new Text("ttf/PirataOne-Regular.ttf", "Destruidos: 0", 28, 0, {255, 230, 130}, 0, 0);
-	destroyedText->setPos(SCREEN_W / 2 - 300, 6);
-
-	timerText = new Text("ttf/PirataOne-Regular.ttf", "Tempo: 00:00", 28, 0, {255, 230, 130}, 0, 0);
-	objectiveText = new Text("ttf/PirataOne-Regular.ttf", "", 25, 0, {125, 239, 255});
-
-	// Pontuacao (abaixo do cronometro) e combo (abaixo dos destruidos).
-	scoreText = new Text("ttf/PirataOne-Regular.ttf", "Pontos: 0", 28, 0, {130, 255, 160}, 0, 0);
-	scoreText->setPos(SCREEN_W - 200, 36);
-
-	comboText = new Text("ttf/PirataOne-Regular.ttf", "", 25, 0, {255, 120, 255}, 0, 0);
-
-	// Barra de vida do UFO (chefe).
-	bossLabel = new Text("ttf/PirataOne-Regular.ttf", "UFO", 24, 0, {255, 180, 120}, 0, 0);
-	bossLife = 0;
-	bossMax = 0;
+	bossLabel = new Text(UI_FONT, "UFO", 15, 0, {255, 163, 150});
+	bossLife = bossMax = 0;
 	bossWave = 1;
 
-	commandsText = new Text("ttf/PirataOne-Regular.ttf",
-		"W acelera    S freia e dá ré    A/D giram    ESPAÇO ou Mouse 1 atira",
-		23, 0, {240, 249, 255});
-	commandsText3 = new Text("ttf/PirataOne-Regular.ttf",
-		"Painéis bloqueiam tiros    |    H dicas    F menos flash    ESC pausa",
-		21, 0, {165, 202, 225});
-	commandsText->setPos((SCREEN_W - commandsText->getWidth())/2, SCREEN_H - 64);
-	commandsText3->setPos((SCREEN_W - commandsText3->getWidth())/2, SCREEN_H - 36);
+	commandsText = new Text(UI_FONT,
+		"W  Acelerar       S  Frear e dar ré       A / D  Girar       SHIFT  Impulso       ESPAÇO / Mouse 1  Atirar",
+		15, 0, {228, 243, 255});
+	commandsText3 = new Text(UI_FONT,
+		"Painéis bloqueiam tiros      /      C  Assistência      /      H  Dicas      /      F  Menos efeitos      /      ESC  Pausa",
+		14, 0, {156, 189, 218});
+	commandsText->setPos((SCREEN_W - commandsText->getWidth())/2, SCREEN_H - 60);
+	commandsText3->setPos((SCREEN_W - commandsText3->getWidth())/2, SCREEN_H - 34);
 
-	// Overlay de pausa.
-	pauseText = new Text("ttf/PirataOne-Regular.ttf", "PAUSA", 72, 0, {255, 255, 255}, 0, 0);
-	int posTextX = SCREEN_W / 2 - pauseText->getWidth() / 2;
-	int posTextY = SCREEN_H / 2 - pauseText->getHeight() - 10;
-	pauseText->setPos(posTextX, posTextY);
-
-	pauseHint = new Text("ttf/PirataOne-Regular.ttf", "ESC: continuar   |   Q: menu   |   +/-: musica   |   9/0: sfx   |   M: mudo", 30, 0, {255, 255, 255}, 0, 0);
-	posTextX = SCREEN_W / 2 - pauseHint->getWidth() / 2;
-	posTextY = SCREEN_H / 2 + 24;
-	pauseHint->setPos(posTextX, posTextY);
+	pauseText = new Text(UI_FONT, "PAUSA", 42, 0, {144, 239, 255});
+	pauseText->setPos((SCREEN_W - pauseText->getWidth())/2, SCREEN_H/2 - 62);
+	pauseHint = new Text(UI_FONT, "ESC  Continuar       Q  Menu       +/-  Música       9/0  Efeitos       M  Mudo", 18, 0, {225, 240, 255});
+	pauseHint->setPos((SCREEN_W - pauseHint->getWidth())/2, SCREEN_H/2 + 18);
 }
 
 HUD::~HUD()
 {
 	delete(lifeCounter);
+	delete(flightText);
+	delete(dashText);
 	delete(fuelCounter);
 	delete(destroyedText);
 	delete(timerText);
 	delete(objectiveText);
 	delete(scoreText);
 	delete(comboText);
+	delete(statusText);
 	delete(commandsText);
 	delete(commandsText3);
 	delete(pauseText);
@@ -91,40 +77,41 @@ void HUD::update(int timeMs, int destroyed, int score, float comboMult, int comb
 	bool race = GameSettings::gameMode() == MODE_TRAV;
 	timerText->setText(race ? "Tempo " + PlayStats::raceTime(timeMs) :
 	                   "Faltam " + PlayStats::formatTime(SURVIVAL_MS - timeMs + 999));
-	timerText->setPos(SCREEN_W - timerText->getWidth() - 24, 9);
+	timerText->setPos(SCREEN_W - timerText->getWidth() - 24, 13);
 	scoreText->setText("Pontos " + std::to_string(score));
-	scoreText->setPos(SCREEN_W - scoreText->getWidth() - 24, 36);
+	scoreText->setPos(SCREEN_W - scoreText->getWidth() - 24, 40);
 
 	objectiveText->setText(race ? (gatePassed ? "2/2   Chegue à Terra" : "1/2   Cruze um portal")
 	                            : "Sobreviva até o fim");
-	objectiveText->setPos(367, 10);
 	int record = race ? PlayStats::bestTime(PlayStats::runSeed()) : -1;
 	destroyedText->setText(record > 0 ? "Melhor " + PlayStats::raceTime(record) :
 	                       "Destruídos " + std::to_string(destroyed));
-	destroyedText->setPos(367, 36);
 	if(comboStreak >= 2)
 	{
 		char buf[48];
 		int tenths = (comboTimer + 99) / 100;
-		snprintf(buf, sizeof(buf), "x%.2f   %d,%d s", (double)comboMult, tenths/10, tenths%10);
+		snprintf(buf, sizeof(buf), "×%.2f   %d,%d s", (double)comboMult, tenths/10, tenths%10);
 		for(char *c = buf; *c; ++c)
 			if(*c == '.')
 				*c = ',';
 		comboText->setText(buf);
-		comboText->setPos(934, 23);
 	}
 	else
-		comboText->setText("");
+		comboText->setText("×1,00");
 }
 
 void HUD::render(bool roomForHints)
 {
-	SDLBase::drawRect(12, 7, SCREEN_W - 24, 62, 0x091323);
-	SDLBase::drawRect(12, 69, SCREEN_W - 24, 2, 0x24415F);
-	SDLBase::drawRect(342, 17, 2, 42, 0x24415F);
-	SDLBase::drawRect(577, 17, 2, 42, 0x24415F);
-	displayLife();
-	displayFuel();
+	SDLBase::drawRect(10, 7, SCREEN_W - 20, 63, 0x081326);
+	SDLBase::drawRect(10, 69, SCREEN_W - 20, 2, 0x254269);
+	for(int x : {288, 516, 754, 950, 1098})
+		SDLBase::drawRect(x, 18, 2, 42, 0x1E3451);
+	SDLBase::drawRect(10, 7, 4, 30, 0x5FE4BC);
+	SDLBase::drawRect(10, 39, 4, 30, 0xFEB55A);
+	SDLBase::drawRect(516, 7, 240, 2, 0x50C3EC);
+	displayMeters();
+	flightText->render();
+	dashText->render();
 	lifeCounter->render();
 	fuelCounter->render();
 	objectiveText->render();
@@ -132,10 +119,11 @@ void HUD::render(bool roomForHints)
 	timerText->render();
 	scoreText->render();
 	comboText->render();
+	statusText->render();
 	renderBossBar();
 	if(roomForHints && hintsOn && pulseMs <= hintsUntilMs)
 	{
-		int width = (int)commandsText->getWidth() + 32;
+		int width = (int)(std::max)(commandsText->getWidth(), commandsText3->getWidth()) + 40;
 		SDLBase::drawRect((SCREEN_W-width)/2, SCREEN_H-67, width, 61, 0x091323);
 		commandsText->render();
 		commandsText3->render();
@@ -156,84 +144,64 @@ void HUD::toggleHints()
 
 void HUD::renderPause()
 {
-	SDLBase::drawOverlay(140);
+	SDLBase::drawOverlay(165);
+	SDLBase::drawRect(224, 270, 832, 174, 0x0A1931);
+	SDLBase::drawRect(224, 270, 832, 3, 0x44D4F8);
 	pauseText->render();
 	pauseHint->render();
 }
 
-void HUD::displayLife()
+static void meter(int x, int y, int cells, int value, int color)
 {
-	int maxWidth = 188;
-	int barHeight = 12;
-	int barWidth = maxWidth * life / 100;
+	for(int i = 0; i < cells; ++i)
+	{
+		int fill = (std::max)(0, (std::min)(10, (value*cells - i*100 + 9)/10));
+		SDLBase::drawRect(x+i*12, y, 10, 10, 0x243A57);
+		if(fill) SDLBase::drawRect(x+i*12, y, fill, 10, color);
+	}
+}
 
-	if(barWidth < 0)
-		barWidth = 0;
-	if(barWidth > maxWidth)
-		barWidth = maxWidth;
+void HUD::displayMeters()
+{
+	int alert = GameSettings::reduceFlash() || (pulseMs/260)%2 ? 0xFF676B : 0xC24450;
+	meter(142, 19, 11, life, life <= 20 ? alert : 0x48E6AB);
+	meter(142, 45, 11, fuel, fuel <= 25 ? alert : 0xFFB660);
+	meter(421, 19, 7, 100 - (recharge*100 + DASH_RECHARGE-1)/DASH_RECHARGE,
+	      recharge ? 0x6C84B0 : 0x4DDCFF);
+}
 
-	// Vida baixa: pisca em vermelho forte (ou vermelho fixo com flash
-	// reduzido) para dar alerta.
-	int color;
-	if(life > 20)
-		color = 0x43E1A3;
-	else if(GameSettings::reduceFlash())
-		color = 0xC03030;
-	else if((pulseMs / 200) % 2 == 0)
-		color = 0xFF4040;
+void HUD::setFlight(const AccObject &ship)
+{
+	int shield = (ship.getShieldTime() + 99)/100;
+	if(ship.slingshot())
+		statusText->setText("RASANTE");
+	else if(shield > 0)
+		statusText->setText("Escudo " + std::to_string(shield/10) + "," + std::to_string(shield%10) + "s");
 	else
-		color = 0x601010;
-
-	SDLBase::drawRect(136, 19, maxWidth, barHeight, 0x263549);
-	SDLBase::drawRect(136, 19, barWidth, barHeight, color);
-}
-
-void HUD::displayFuel()
-{
-	int maxWidth = 188;
-	int barHeight = 12;
-	int barWidth = maxWidth * fuel / 100;
-
-	if(barWidth < 0)
-		barWidth = 0;
-	if(barWidth > maxWidth)
-		barWidth = maxWidth;
-
-	// Acabando o combustivel: a barra pisca em vermelho (fixo com flash
-	// reduzido).
-	int color;
-	if(fuel > 25)
-		color = 0xFFB23A;
-	else if(GameSettings::reduceFlash())
-		color = 0xC03030;
-	else if((pulseMs / 250) % 2 == 0)
-		color = 0xFF4040;
+		statusText->setText(ship.boosted() ? "TURBO" : "Sem escudo");
+	recharge = ship.dashCooldown();
+	int speed = (int)roundf(hypotf(ship.getVelX(), ship.getVelY())*1000);
+	flightText->setText(std::string(GameSettings::assist() ? "ASSISTIDO" : "VOO LIVRE") +
+	                    "   /   " + std::to_string(speed) + " px/s");
+	if(recharge)
+	{
+		int t = (recharge+99)/100;
+		dashText->setText("SHIFT  " + std::to_string(t/10) + "," + std::to_string(t%10) + "s");
+	}
 	else
-		color = 0x601010;
-
-	SDLBase::drawRect(136, 47, maxWidth, barHeight, 0x263549);
-	SDLBase::drawRect(136, 47, barWidth, barHeight, color);
+		dashText->setText("IMPULSO");
 }
 
-void HUD::setLife(int life)
+void HUD::setLife(int value)
 {
-	this->life = life;
-
-	if(life < 0)
-		life = 0;
-
-	lifeCounter->setText("Vida: " + std::to_string(life));
+	life = (std::max)(0, (std::min)(100, value));
+	lifeCounter->setText("VIDA  " + std::to_string(life));
 }
 
-void HUD::setFuel(int fuel)
+void HUD::setFuel(int value)
 {
-	this->fuel = fuel;
-	if(this->fuel < 0)
-		this->fuel = 0;
-	if(this->fuel > 100)
-		this->fuel = 100;
-
-	fuelCounter->setText("Comb.: " + std::to_string(this->fuel) + "%");
+	fuel = (std::max)(0, (std::min)(100, value));
+	fuelCounter->setText("COMB  " + std::to_string(fuel) + "%");
 }
 
 void HUD::setBossLife(int life, int max, int wave)
@@ -253,7 +221,7 @@ void HUD::setBossLife(int life, int max, int wave)
 	if(max > 0 && life > 0)
 	{
 		if(wave > 1)
-			bossLabel->setText("UFO ONDA " + std::to_string(wave) + " " + std::to_string(life) + "/" + std::to_string(max));
+			bossLabel->setText("UFO  " + std::to_string(wave) + " " + std::to_string(life) + "/" + std::to_string(max));
 		else
 			bossLabel->setText("UFO " + std::to_string(life) + "/" + std::to_string(max));
 	}
@@ -264,9 +232,9 @@ void HUD::renderBossBar()
 	if(bossMax <= 0 || bossLife <= 0)
 		return;
 
-	const int x = 605, y = 46, barW = 310;
+	const int x = 772, y = 45, barW = 160;
 	SDLBase::drawRect(x, y, barW, 12, 0x43243A);
 	SDLBase::drawRect(x, y, barW * bossLife / bossMax, 12, 0xFF655F);
-	bossLabel->setPos(x + (barW - bossLabel->getWidth())/2, 10);
+	bossLabel->setPos(x + (barW - bossLabel->getWidth())/2, 15);
 	bossLabel->render();
 }

@@ -42,8 +42,8 @@ if not exist bin mkdir bin
 "%GXX%" -std=gnu++11 -O2 -w -Dmain=SDL_main ^
   -I"lib\include" -I"lib\include\SDL" -I"src" ^
   src\AccObject.cpp src\Animation.cpp src\Audio.cpp src\Camera.cpp src\Earth.cpp ^
-  src\FollowerObject.cpp src\GameObject.cpp src\HUD.cpp src\InputManager.cpp src\main.cpp ^
-  src\Moon.cpp src\Planet.cpp src\PlanetRed.cpp src\Point.cpp src\SDLBase.cpp ^
+  src\FollowerObject.cpp src\FlightEffects.cpp src\GameObject.cpp src\HUD.cpp src\InputManager.cpp src\main.cpp ^
+  src\Moon.cpp src\Planet.cpp src\PlanetRed.cpp src\Point.cpp src\SDLBase.cpp src\SpaceArt.cpp ^
   src\Sprite.cpp src\StateGame.cpp src\StateManager.cpp src\StateMenu.cpp ^
   src\StateWinLose.cpp src\Text.cpp src\TileMap.cpp src\TileSet.cpp src\Timer.cpp src\Turret.cpp ^
   -o bin\game.exe ^

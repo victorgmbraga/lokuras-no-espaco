@@ -23,6 +23,7 @@ class TileSet
 		TileSet(int tileWidth, int tileHeight, std::string filePath);
 		TileSet(std::string filePath, int lines, int columns);
 		TileSet(int tileWidth, int tileHeight);
+		TileSet(int tileWidth, int tileHeight, Sprite *owned);
 		virtual ~TileSet();
 		void addTile(string filePath);
 		void render(int index, float posX, float posY);

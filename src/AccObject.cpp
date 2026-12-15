@@ -7,14 +7,14 @@
 
 #include "AccObject.h"
 #include <cmath>
+#include "GameSettings.h"
 
-AccObject::AccObject(Animation *animation, float x, float y, float w, float h, int hp): GameObject(x, y, w, h)
+AccObject::AccObject(Sprite *sprite, float x, float y, float w, float h, int hp): GameObject(x, y, w, h)
 {
-	this->animation = animation;
-	speed = 0;
-	acceleration = 0;
+	this->sprite = sprite;
+	stop();
+	recharge = 0;
 	rotation = 0;
-	atrito = true;
 	boostMult = 1.0f;
 	boostTime = 0;
 	shieldTime = 0;
@@ -28,96 +28,68 @@ AccObject::~AccObject()
 
 void AccObject::render(float cameraX, float cameraY)
 {
-	animation->render(x - cameraX, y - cameraY);
+	sprite->render(x - cameraX, y - cameraY);
 }
 
 void AccObject::update(int dt)
 {
 	InputManager &im = InputManager::getInstance();
 
-	// Teclado ou joystick: o eixo 1 (vertical) controla o acelerador
-	// (para cima = frente) e o eixo 0 (horizontal) age como A/D.
-	// O analogico e proporcional: meio curso = meia forca.
-	float joyY = im.getJoyAxisRaw(1);
-	float joyX = im.getJoyAxisRaw(0);
-	bool frente = im.isKeyPressed(SDLK_w) || joyY < -JOY_DEAD;
-	bool tras   = im.isKeyPressed(SDLK_s) || joyY > JOY_DEAD;
-	float forca = 1.0f;
-	if(!im.isKeyPressed(SDLK_w) && !im.isKeyPressed(SDLK_s))
+	float turn = im.getJoyAxisRaw(0);
+	float pedal = -im.getJoyAxisRaw(1);
+	if(im.isKeyPressed(SDLK_a) || im.isKeyPressed(SDLK_d))
+		turn = im.isKeyPressed(SDLK_d) - im.isKeyPressed(SDLK_a);
+	if(im.isKeyPressed(SDLK_w) || im.isKeyPressed(SDLK_s))
+		pedal = im.isKeyPressed(SDLK_w) - im.isKeyPressed(SDLK_s);
+	throttle = fabsf(pedal) > JOY_DEAD ? pedal : 0;
+	if(fabsf(turn) > JOY_DEAD)
+		rotation = remainderf(rotation - ROTATION_SPEED * turn * dt, 360);
+	float fx = -sinf(rotation * PI/180), fy = -cosf(rotation * PI/180);
+
+	// O impulso conserva a deriva e trava a direcao apenas no instante do toque.
+	recharge = (std::max)(0, recharge - dt);
+	if(!recharge && (im.isKeyDown(SDLK_LSHIFT) || im.isKeyDown(SDLK_RSHIFT) || im.isJoyDown(1)))
 	{
-		if(joyY < -JOY_DEAD || joyY > JOY_DEAD)
-		{
-			forca = joyY < 0 ? -joyY : joyY;
-			if(forca > 1.0f)
-				forca = 1.0f;
-		}
+		dashTime = DASH_MS;
+		recharge = DASH_RECHARGE;
+		dashX = fx * 0.72f;
+		dashY = fy * 0.72f;
 	}
 
-	// Turbo em vigor multiplica velocidade maxima e aceleracao.
-	float mult = boostTime > 0 ? boostMult : 1.0f;
-	float maxSpeed = MAX_SPEED * mult;
-	float acel = ACCELERATION * mult;
-
-	if(frente)
+	// Em voo assistido, os propulsores laterais corrigem a deriva sob
+	// aceleracao. Girar em voo livre nunca gira o vetor de velocidade.
+	if(throttle)
 	{
-		atrito = false;
-		acceleration = -acel * forca;
-	}
-	else if(tras)
-	{
-		atrito = false;
-		acceleration = acel * forca;
+		float lateral = vx * fy - vy * fx;
+		float correction = GameSettings::assist() ? 1 - expf(-0.008f * fabsf(throttle) * dt) : 0;
+		float impulse = ACCELERATION * boostMult * throttle * dt;
+		vx += fx * impulse - fy * lateral * correction;
+		vy += fy * impulse + fx * lateral * correction;
 	}
 	else
 	{
-		atrito = true;
-		if(speed > 0)
-			acceleration = -FRICTION;
-		else if(speed < 0)
-			acceleration = FRICTION;
+		float drag = expf(-dt * (GameSettings::assist() ? 0.0026f : 0.00032f));
+		vx *= drag;
+		vy *= drag;
+		if(vx*vx + vy*vy < 0.000004f)
+			vx = vy = 0;
 	}
-
-	if(im.isKeyPressed(SDLK_d) || joyX > JOY_DEAD)
+	float speed = sqrtf(vx*vx + vy*vy);
+	// A velocidade extra de uma rasante decai gradualmente na saida.
+	float limit = MAX_SPEED * boostMult + 0.08f * (flybyMs / 600.f);
+	flybyMs = (std::max)(0, flybyMs-dt);
+	if(speed > limit)
 	{
-		float giro = im.isKeyPressed(SDLK_d) ? 1.0f : joyX;
-		rotation -= ROTATION_SPEED * giro * dt;
-	}
-	if(im.isKeyPressed(SDLK_a) || joyX < -JOY_DEAD)
-	{
-		float giro = im.isKeyPressed(SDLK_a) ? 1.0f : -joyX;
-		rotation += ROTATION_SPEED * giro * dt;
+		vx *= limit/speed;
+		vy *= limit/speed;
 	}
 
-	// Normaliza o angulo (evita perder precisao com valores gigantes).
-	if(rotation > 360)
-		rotation -= 360;
-	if(rotation < -360)
-		rotation += 360;
+	int burst = (std::min)(dt, dashTime);
+	x += vx * dt + dashX * burst;
+	y += vy * dt + dashY * burst;
+	dashTime -= burst;
 
-	float oldSpeed = speed;
-
-	speed = speed + acceleration * dt;
-
-	if(speed > maxSpeed)
-		speed = maxSpeed;
-
-	if(speed < -maxSpeed)
-		speed = -maxSpeed;
-
-	if(atrito)
-		if((oldSpeed > 0 && speed < 0) || (oldSpeed < 0 && speed > 0))
-			speed = 0;
-
-	x += speed * cos((rotation - 90) * PI / 180) * dt;
-	y += speed * -sin((rotation - 90) * PI / 180) * dt;
-
-	animation->update(dt);
-
-	// Animação de boost
-	if(acceleration && !atrito)
-		animation->setFrame(2);
-
-	animation->rotoZoom(rotation);
+	sprite->rotoZoom(rotation);
 
 	// Timers dos power-ups (contam em tempo de partida).
 	if(boostTime > 0)
@@ -135,9 +107,41 @@ void AccObject::update(int dt)
 
 void AccObject::stop()
 {
-	speed = 0;
-	acceleration = 0;
-	atrito = true;
+	vx = vy = throttle = dashX = dashY = 0;
+	dashTime = flybyMs = 0;
+}
+
+void AccObject::attract(const GameObject &body, float range, float strength, int dt, bool flyby)
+{
+	float dx = body.x + body.w/2 - x - w/2;
+	float dy = body.y + body.h/2 - y - h/2;
+	float d = sqrtf(dx*dx + dy*dy);
+	if(d >= range || d < 1)
+		return;
+	// Campo radial suave, sem singularidade nem corte brusco na borda.
+	// Passagem tangencial rapida: transfere momento na direcao de voo.
+	// Aproximacao frontal, colisao e nave parada nao ativam a manobra.
+	if(flyby && d > 88 && d < 175 && fabsf(vx*dy - vy*dx)/d > 0.26f)
+	{
+		float gain = 1 + 0.00075f * dt;
+		vx *= gain;
+		vy *= gain;
+		flybyMs = 600;
+	}
+	float pull = strength * (1 - d / range) * dt / d;
+	vx += dx * pull;
+	vy += dy * pull;
+}
+
+void AccObject::constrain(int width, int height)
+{
+	// Cancela so o movimento que sairia do mapa. Preserva a tangente.
+	const float margin = 64;
+	float cx = x + w/2, cy = y + h/2;
+	if((cx <= margin && vx < 0) || (cx >= width-margin && vx > 0)) vx = 0;
+	if((cy <= margin && vy < 0) || (cy >= height-margin && vy > 0)) vy = 0;
+	x = fmaxf(margin, fminf(width-margin, cx)) - w/2;
+	y = fmaxf(margin, fminf(height-margin, cy)) - h/2;
 }
 
 void AccObject::setBoost(float mult, int durationMs)
@@ -159,27 +163,27 @@ void AccObject::setShield(int durationMs)
 	shieldTime = durationMs > 0 ? durationMs : 0;
 }
 
-int AccObject::getShieldTime()
+int AccObject::getShieldTime() const
 {
 	return shieldTime;
 }
 
-float AccObject::getRotation()
+float AccObject::getRotation() const
 {
 	return rotation;
 }
 
 bool AccObject::isAccelerating()
 {
-	return !atrito;
+	return throttle != 0 || dashing();
 }
 
 float AccObject::getVelX() const
 {
-	return speed * cos((rotation - 90) * PI / 180);
+	return vx + (dashing() ? dashX : 0);
 }
 
 float AccObject::getVelY() const
 {
-	return speed * -sin((rotation - 90) * PI / 180);
+	return vy + (dashing() ? dashY : 0);
 }

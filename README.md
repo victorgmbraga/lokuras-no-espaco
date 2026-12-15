@@ -1,7 +1,7 @@
 # Lokuras no Espaço
 
 ![CI](https://github.com/victorgmbraga/lokuras-no-espaco/actions/workflows/ci.yml/badge.svg)
-![Gameplay de Lokuras no Espaço](game.jpg)
+![Gameplay de Lokuras no Espaço](docs/travessia.png)
 
 **Jogue no navegador:** <https://victorgmbraga.github.io/lokuras-no-espaco/>
 
@@ -13,9 +13,12 @@ Este repositório reconstrói todo o **fluxo de desenvolvimento da disciplina** 
 
 Você pilota a nave **Hyperion**, perdida no espaço e caçada por alienígenas. Sua única esperança é voltar para a **Terra** — mas o caminho é cheio de planetas, torretas automáticas, uma lua indesejável e um UFO teimosamente em seu encalço.
 
+- **Pilotagem**. A direção do bico e a velocidade são independentes. Acelere com `W`, solte e gire com `A` ou `D` para mirar durante a deriva. A assistência começa ligada, reduz a deriva e corrige o movimento lateral ao acelerar. Use `C` para alternar entre voo assistido e livre durante a partida. A escolha vale até fechar o jogo.
+- **Impulso**. Toque em `Shift` ou no botão 1 do controle para avançar cerca de 115 px extras em 160 ms na direção do bico. A recarga de 2,2 s aparece no painel e para durante a pausa. O impulso pode ser combinado com o turbo e não dá invulnerabilidade.
+- **Rasante**. Passe em alta velocidade ao lado de um planeta vermelho ou roxo. A gravidade curva o voo e uma passagem tangencial dá velocidade extra. O painel indica a manobra e o rastro fica violeta.
 - **Travessia (`4`)**. Cruze um dos dois portais e depois alcance a Terra. O **Atalho** laranja passa por uma torre. O desvio **Escudo** azul garante pelo menos 4 s de proteção na saída. O indicador amarelo aponta para a Terra após o portal. Vencer sem dano rende a conquista INTACTO.
 - **Medalhas da Travessia**. Ouro exige até 5,50 s sem dano. Prata exige até 9 s ou uma chegada sem dano. As demais chegadas valem bronze. O jogo salva o melhor tempo de cada mapa por dificuldade e exibe centésimos no cronômetro.
-- **Pontos (`5`)**. Sobreviva por 3 minutos sem Terra, Lua ou gravidade. O relógio mostra quanto falta e há um aviso nos últimos 30 s. Para mirar no UFO enquanto foge, vire o bico para ele e segure `S` e `ESPAÇO`.
+- **Pontos (`5`)**. Sobreviva por 3 minutos sem Terra ou Lua. A gravidade dos planetas móveis continua ativa. O relógio mostra quanto falta e há um aviso nos últimos 30 s. Para mirar no UFO enquanto foge, vire o bico para ele e segure `S` e `ESPAÇO`.
 - **UFO (chefe em ondas):** caça a nave **sozinho** e acelera com o tempo (mas nunca passa da velocidade base da nave, para a fuga ser sempre possível). Tem **barra de vida própria** no HUD e muda de fase conforme apanha:
   - **Fase 1** (mais de 2/3 da vida): apenas persegue;
   - **Fase 2** (entre 1/3 e 2/3): passa a **atirar** projéteis na direção da nave (dano 6/8/10 no fácil/normal/difícil);
@@ -39,14 +42,14 @@ Você pilota a nave **Hyperion**, perdida no espaço e caçada por alienígenas.
 - **Invulnerabilidade:** após levar dano a nave fica **0,8 s intocável** (piscando) — vale para planetas, lua, UFO e tiros inimigos; nesse intervalo ela atravessa planetas sem destruí-los.
 - **Primeiros 12 segundos**. O objetivo fica no painel superior. As dicas de manobra aparecem cedo, levando em conta as ações que o jogador já realizou. `H` alterna as instruções do rodapé.
 - **Feedback de combate:** textos flutuantes de **pontos (+25)** e **dano (-30)** nos impactos, "!" sobre a nave quando há **tiro inimigo a menos de 180 px**, avisos grandes na tela ("UFO DESTRUÍDO!", "ONDA 2: o UFO voltou mais forte!", conquistas), barra de vida **fixa ou piscando** conforme o flash reduzido, explosão em **cadeia** ao matar o chefe, tremor de tela e motor da nave com **hum** proporcional à aceleração.
-- **Acessibilidade:** tecla **F** alterna o **flash reduzido** (barras e nave param de piscar); volume de **música (+/-)** e de **efeitos (9/0)** separados (título da janela mostra os dois níveis); **M** continua como mudo geral.
+- **Acessibilidade:** tecla **F** alterna o **flash reduzido** (sem tremor de tela ou piscadas, com menos partículas); volume de **música (+/-)** e de **efeitos (9/0)** separados (título da janela mostra os dois níveis); **M** continua como mudo geral.
 - **Dificuldade (teclas 1/2/3 no menu):** FÁCIL / NORMAL / DIFÍCIL ajustam o ritmo dos spawns, a vida e a velocidade do chefe, a cadência **e o dano** dos tiros inimigos (6/8/10), o número de torretas, o dano recebido e o dreno do combustível. O menu mostra o resumo do que cada nível muda.
 - **Conquistas (salvas):** ATERRISSAGEM, CACADOR DE UFO, EXTERMINADOR (50 planetas somando todas as partidas), INTACTO (chegar à Terra sem dano), SOBREVIVENTE (1 min em Pontos), EM CHAMA (combo ×3 no 9º abate) e RESISTENCIA (vencer no modo pontos) — a lista aparece no menu e cada nova conquista é anunciada na hora.
 - **Desafio do dia**. Use `?daily=1` ou `--daily`. A data da largada em Brasília (UTC−3) determina o mapa e o registro. A melhor pontuação fica separada por modo e dificuldade para as sete datas mais recentes com partidas. Recordes antigos sem categoria continuam no arquivo.
 - **Semente fixa**. Use `?seed=N` ou `--seed N` com o número exibido no resultado. Para comparar tentativas, escolha o mesmo modo e dificuldade. O gerador mudou nesta versão, então sementes antigas podem criar mapas diferentes. Se ambos os parâmetros forem usados, vale o desafio do dia.
 - **Gravidade da Terra**. Depois de cruzar um portal, a atração da Terra ajuda na aproximação final.
 - **Recorde por modo e dificuldade:** a pontuação da partida (combo + sobrevivência + bônus de vitória) é salva em `lokuras.rec` no navegador/PC, com contadores acumulados e conquistas; o menu mostra o recorde do modo e dificuldade selecionados.
-- **Câmera**. Antecipa a direção do movimento e acompanha a nave suavemente. A nave parte com 100 de vida em uma área livre, de frente para o interior do mapa.
+- **Câmera**. Antecipa o deslocamento e amplia o campo de visão com a velocidade. O tamanho do painel e dos textos fica fixo. A nave parte com 100 de vida em uma área livre, de frente para o interior do mapa.
 
 Veja a [análise de game design](docs/game-design.md) com os resultados antes e depois das mudanças. No Linux, `./tools/simulate-design.sh --test` verifica as regras em um diretório temporário, sem alterar seus recordes.
 
@@ -58,7 +61,10 @@ Veja a [análise de game design](docs/game-design.md) com os resultados antes e 
 | `1` / `2` / `3` (no menu) | Dificuldade: fácil / normal / difícil (o recorde é salvo por modo e dificuldade) |
 | `4` / `5` (no menu) | Modo: travessia (portal e Terra) / pontos (sobreviva 3:00) |
 | `W` / `S` | Acelerar / frear e, mantendo S, dar ré |
-| `A` / `D` | Rotacionar a nave |
+| `A` / `D` | Girar a nave |
+| `Shift` ou botão 1 do gamepad | Impulso na direção do bico |
+| `C` | Alternar entre voo assistido e livre |
+| Clique no menu | Escolher modo, dificuldade ou iniciar o voo |
 | `ESPAÇO` ou `Mouse 1` ou botão 0 do gamepad | Atirar na direção do bico da nave |
 | `ESC` | Pausar o jogo; no menu encerra; nas telas finais volta ao menu |
 | `H` | Mostrar/esconder as dicas do rodapé (somem sozinhas aos 12 s) |
@@ -68,7 +74,7 @@ Veja a [análise de game design](docs/game-design.md) com os resultados antes e 
 | `9` / `0` | Volume dos efeitos abaixo/acima (mostra no título da janela) |
 | `M` | Mudo (a qualquer momento) |
 | `Alt+Enter` | Alternar entre janela e tela cheia (em qualquer estado) |
-| Gamepad | Analógico esquerdo proporcional (acelera e gira); botão 0 atira |
+| Gamepad | Analógico esquerdo proporcional, botão 0 para atirar e 1 para impulso |
 
 Os planetas **não são criados pelo jogador**: a partida já começa com alguns espalhados pelo mapa e novos surgem automaticamente, em posições aleatórias, com frequência crescente. A Terra, o UFO e as torretas também são sorteados a cada partida — na web, `?seed=N` ou `?daily=1` fixam o sorteio para todos os jogadores.
 
@@ -106,8 +112,8 @@ A linha de compilação usada é, resumidamente:
 ```bat
 g++ -std=gnu++11 -O2 -w -Dmain=SDL_main -I"lib\include" -I"lib\include\SDL" -I"src" ^
   src\AccObject.cpp src\Animation.cpp src\Audio.cpp src\Camera.cpp src\Earth.cpp ^
-  src\FollowerObject.cpp src\GameObject.cpp src\HUD.cpp src\InputManager.cpp src\main.cpp ^
-  src\Moon.cpp src\Planet.cpp src\PlanetRed.cpp src\Point.cpp src\SDLBase.cpp ^
+  src\FollowerObject.cpp src\FlightEffects.cpp src\GameObject.cpp src\HUD.cpp src\InputManager.cpp src\main.cpp ^
+  src\Moon.cpp src\Planet.cpp src\PlanetRed.cpp src\Point.cpp src\SDLBase.cpp src\SpaceArt.cpp ^
   src\Sprite.cpp src\StateGame.cpp src\StateManager.cpp src\StateMenu.cpp ^
   src\StateWinLose.cpp src\Text.cpp src\TileMap.cpp src\TileSet.cpp src\Timer.cpp src\Turret.cpp ^
   -o bin\game.exe ^
@@ -215,10 +221,10 @@ O build web precisa ser servido por **http** (o navegador bloqueia o fetch do `.
 **Como funciona**
 
 - O Emscripten não oferece mais o port da **SDL 1.2**, então `web/compat/` reimplementa a parte da API 1.2 usada pelo jogo sobre a **SDL 2** dos ports `sdl2`, `sdl2_image`, `sdl2_ttf`, `sdl2_mixer` e `sdl2_gfx` — o `src/` continua exatamente o mesmo do desktop. A "tela" continua sendo uma surface de software; o `SDL_Flip` envia a surface para uma textura e desenha no canvas.
-- `web/shell.html` é a página do jogo (canvas que se adapta à janela, tela de "Começar" que libera o áudio e controles) e `web/pre.js` monta o `/save` (**IDBFS**) onde o `lokuras.rec` é persistido.
+- `web/shell.html` é a página do jogo (canvas que se adapta à janela, tela de "Abrir menu" que libera o áudio e controles) e `web/pre.js` monta o `/save` (**IDBFS**) onde o `lokuras.rec` é persistido.
 - `StateManager` usa `emscripten_set_main_loop` (requestAnimationFrame) no navegador, no lugar do `while` + `SDL_Delay` do desktop — um loop bloqueante travaria a thread do navegador. O `dt`/`MAX_DT` e a lógica de estados são os mesmos.
 - Imagens, sons, fontes e o mapa entram no `index.data` via `--preload-file`; não há dependência de arquivos externos.
-- Para diagnosticar, `index.html?selftest=1` publica no título da página `LOKURAS_SELFTEST_PASS frames=N` depois de ~30 frames desenhados. Esse é o gancho usado pelo smoke test `tools/smoke-web.mjs` (também rodado pelo CI): com o `bin/web` servido por http, ele abre a página em um navegador headless (Edge/Chrome) via DevTools, espera o selftest, aperta ENTER, confere que o jogo continua desenhando quadros e que o `/save` (IDBFS) montou — ex.: `SMOKE_SCREENSHOT=bin/web-smoke.png node tools/smoke-web.mjs`.
+- Para diagnosticar, `index.html?selftest=1` publica no título da página `LOKURAS_SELFTEST_PASS frames=N` depois de ~30 frames desenhados. Esse é o gancho usado pelo smoke test `tools/smoke-web.mjs` (também rodado pelo CI): com o `bin/web` servido por http, ele abre a página em um navegador headless (Edge/Chrome) via DevTools, espera o selftest, testa ENTER, giro, voo livre, impulso, zoom e tiros, confere que o jogo continua desenhando quadros e que o `/save` (IDBFS) montou — ex.: `SMOKE_SCREENSHOT=bin/web-smoke.png node tools/smoke-web.mjs`.
 
 #### Publicação no GitHub Pages
 

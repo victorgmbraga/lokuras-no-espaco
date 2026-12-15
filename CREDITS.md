@@ -6,6 +6,8 @@ terceiros com direitos reservados.
 
 ## Gerados pelo projeto (CC0)
 
+A nave em pixel art, a nebulosa, o planeta com anéis, a estação, os destroços, as luzes e os painéis são desenhados em tempo de execução por [SpaceArt](src/SpaceArt.cpp). Os rastros e fragmentos são gerados por [FlightEffects](src/FlightEffects.cpp).
+
 Gerados por `tools/make-assets.py` (Pillow, sem IA generativa) e dedicados ao
 domínio público:
 
@@ -30,6 +32,7 @@ domínio público:
 | --- | --- | --- |
 | `ttf/PirataOne-Regular.ttf` | "Pirata One" (Rodrigo Fuenzalida e Nicolas Massi, 2012) | SIL Open Font License 1.1 — texto em `lib/LICENSES/OFL-PirataOne.txt` |
 | `ttf/SpaceAge.ttf` | "Space Age" (Justin Callaghan, 2002) | distribuição livre ("Distribute freely") |
+| `ttf/DejaVuSans-Bold.ttf` | DejaVu Sans Bold | Bitstream Vera e alterações DejaVu em domínio público. [Licença](ttf/DejaVu-LICENSE.txt) |
 
 ## Imagens
 

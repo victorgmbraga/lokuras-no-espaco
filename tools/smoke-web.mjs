@@ -266,6 +266,30 @@ try {
     });
     await dormir(800);
 
+    // A camera deve abrir durante o impulso, mesmo sem segurar W.
+    for (const [key, code, vk] of [["c", "KeyC", 67], ["Shift", "ShiftLeft", 16]]) {
+      for (const type of ["rawKeyDown", "keyUp"]) {
+        await devtools.enviar("Input.dispatchKeyEvent", {
+          type, key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk,
+        });
+      }
+    }
+    let voo;
+    for (let tentativa = 0; tentativa < 30; tentativa++) {
+      await dormir(75);
+      const leitura = await devtools.enviar("Runtime.evaluate", {
+        expression: "window.__lokuras_debug", returnByValue: true,
+      });
+      voo = JSON.parse(leitura.result.value || "{}");
+      if (voo.dash > 0 && voo.assist === 0 && voo.view > 1280) break;
+    }
+    if (!(voo.dash > 0 && voo.assist === 0 && voo.view > 1280)) {
+      codigo = 1;
+      console.error("FALHOU: impulso, voo livre ou zoom", voo);
+    } else {
+      console.log("OK: Shift, voo livre e zoom");
+    }
+
     // Dispara por ~0,4 s: cobre a criacao, atualizacao e render dos tiros.
     const atirar = {
       key: " ",
@@ -349,6 +373,7 @@ try {
     console.log(`Screenshot: ${screenshotPath}`);
   }
 } catch (erro) {
+  codigo = 1;
   console.error(`Erro no smoke test: ${erro.message}`);
 } finally {
   if (devtools) {

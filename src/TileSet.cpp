@@ -7,11 +7,12 @@
 
 #include "TileSet.h"
 
-TileSet::TileSet(int tileWidth, int tileHeight, std::string filePath)
+TileSet::TileSet(int tileWidth, int tileHeight, std::string filePath):
+	TileSet(tileWidth, tileHeight, new Sprite(filePath)) {}
+
+TileSet::TileSet(int tileWidth, int tileHeight, Sprite *owned):
+	tileWidth(tileWidth), tileHeight(tileHeight), tileSet(owned)
 {
-	this->tileWidth = tileWidth;
-	this->tileHeight = tileHeight;
-	tileSet = new Sprite(filePath);
 
 	// "columns"= tiles na HORIZONTAL, "lines"= tiles na VERTICAL.
 	columns = (tileSet->getWidth())/tileWidth;

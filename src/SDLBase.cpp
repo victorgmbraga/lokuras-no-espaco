@@ -6,8 +6,11 @@
  */
 
 #include "SDLBase.h"
+#include "SpaceArt.h"
 
 SDL_Surface* SDLBase::screen = NULL;
+SDL_Surface* SDLBase::display = NULL;
+SDL_Surface* SDLBase::world = NULL;
 bool SDLBase::fullscreen = false;
 
 void SDLBase::loadSDL()
@@ -26,6 +29,14 @@ void SDLBase::loadSDL()
 		     << ": " << SDL_GetError() << endl;
 		exit(1);
 	}
+	SDL_PixelFormat *f = screen->format;
+	world = SDL_CreateRGBSurface(SDL_SWSURFACE, WORLD_BUFFER_W, WORLD_BUFFER_H,
+	                             f->BitsPerPixel, f->Rmask, f->Gmask, f->Bmask, f->Amask);
+	if(!world)
+	{
+		cerr << "SDL: " << SDL_GetError() << endl;
+		exit(1);
+	}
 	TTF_Init();
 	Mix_OpenAudio(MIX_DEFAULT_FREQUENCY, MIX_DEFAULT_FORMAT, MIX_DEFAULT_CHANNELS, 1024);
 	SDL_WM_SetCaption(GAME_NAME, GAME_NAME);
@@ -33,6 +44,9 @@ void SDLBase::loadSDL()
 
 void SDLBase::unloadSDL()
 {
+	SpaceArt::release();
+	SDL_FreeSurface(world);
+	world = NULL;
 	Mix_CloseAudio();
 	TTF_Quit();
 	SDL_Quit();
@@ -41,6 +55,23 @@ void SDLBase::unloadSDL()
 SDL_Surface* SDLBase::getScreen()
 {
 	return screen;
+}
+
+// O mundo e composto uma vez. O HUD e desenhado direto na tela, sem zoom.
+void SDLBase::beginWorld()
+{
+	display = screen;
+	screen = world;
+}
+
+void SDLBase::endWorld(int width, int height)
+{
+	screen = display;
+	SDL_Rect view = {};
+	view.w = width;
+	view.h = height;
+	if(SDL_SoftStretch(world, &view, screen, NULL) < 0)
+		SDL_BlitSurface(world, &view, screen, NULL);
 }
 
 bool SDLBase::toggleFullscreen()

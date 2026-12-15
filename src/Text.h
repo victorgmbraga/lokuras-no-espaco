@@ -10,6 +10,8 @@
 
 #include "SDLBase.h"
 
+constexpr const char *UI_FONT = "ttf/DejaVuSans-Bold.ttf";
+
 class Text
 {
 	private:

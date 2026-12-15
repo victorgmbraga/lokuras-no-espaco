@@ -1,23 +1,31 @@
 # Game design de Lokuras no Espaço
 
+## Pilotagem e apresentação
+
+A nave mantém a velocidade ao girar, o que permite virar para o UFO enquanto se afasta. No voo assistido, a deriva perde força mais rápido e o motor corrige o desvio lateral ao acelerar. No livre, a nave conserva o movimento por mais tempo. A tecla `C` troca a assistência nos dois modos.
+
+O impulso de `Shift` soma 115,2 px de deslocamento em 160 ms. A direção fica definida no toque e a recarga leva 2,2 s. A nave continua vulnerável. Nas rasantes, a velocidade tangencial precisa ultrapassar 260 px/s a uma distância de 88 a 175 px do centro de um planeta móvel. O limite de velocidade sobe em até 80 px/s e volta ao normal em 600 ms depois da passagem. A Terra só atrai a nave após o portal.
+
+A câmera amplia a área visível de 1280 × 720 até 1440 × 810 conforme a velocidade e o espaço no mapa. Textos e indicadores continuam em resolução de tela. A nebulosa, as estrelas, a estação e os destroços se deslocam em planos distintos. Só os painéis que interceptam tiros aparecem como blocos. A opção `F` reduz os efeitos e desativa o tremor de tela. As partículas usam um gerador separado, com limite de 320 partículas simultâneas.
+
 ## Implementação e resultados
 
 A Travessia virou uma corrida com escolha de rota. Em Pontos, o relógio conta de 3:00 até zero, o combo mostra o tempo até expirar e o losango indica combustível na reserva. Nos dois modos, a nave nasce abaixo do painel, a primeira aceleração aponta para o espaço livre e as quatro bordas limitam o voo. Os comandos e as regras atuais estão no [README](../README.md#o-jogo).
 
-No Linux, repetimos os 114 cenários iniciais e acrescentamos 60 voos guiados. Os pilotos guiados conhecem a posição exata do portal e da Terra, ajustam a direção a cada 16 ms e não atiram. Os números medem o que as regras permitem, sem estimar a taxa de sucesso de jogadores.
+No Linux, repetimos os 114 cenários iniciais e acrescentamos 60 voos guiados. Os pilotos guiados conhecem a posição exata do portal e da Terra, ajustam a direção a cada 16 ms com a assistência ligada e voam sem disparar nem usar o impulso de `Shift`. Os números medem o que as regras permitem, sem estimar a taxa de sucesso de jogadores.
 
 | Cenário no Normal | Vitórias | Tempo mediano das vitórias | Chegadas sem dano |
 | --- | ---: | ---: | ---: |
 | Direto à Terra, de frente ou de ré, sem portal | 0/60 | — | — |
 | Diagonal fixa, sem consultar a posição da Terra | 0/30 | — | — |
-| Portal Atalho, com torre | 30/30 | 4,91 s | 8 |
-| Portal Escudo, com proteção de 4 s | 30/30 | 5,62 s | 30 |
+| Portal Atalho, com torre | 30/30 | 5,12 s | 5 |
+| Portal Escudo, com proteção de 4 s | 30/30 | 5,81 s | 30 |
 
 O primeiro protótipo do desvio colocava o portal longe demais. Só 6 das 30 tentativas guiadas por ele terminaram sem dano. Aproximar a entrada permite que quem vira cedo encadeie o escudo inicial e o do portal. O atalho continuou mais rápido na mediana. O ouro exige até 5,50 s sem dano para incentivar a busca por uma rota eficiente. Vale observar em testes com pessoas se a escolha continua interessante depois de aprender a manobra.
 
 Nenhuma das 174 simulações saiu do mundo. Segurar apenas W em Pontos resultou em derrota nas nove tentativas, incluindo as três no Fácil que antes chegavam ao fim. O mesmo conjunto de números de semente foi usado nas duas versões. A geometria e o gerador mudaram, portanto essa comparação é entre estratégias e regras, sem equivalência exata de cenários.
 
-Os testes isolados também cobrem ré e turbo nas quatro bordas, chegada antes do portal, repetição do mapa, proteção, combustível, combo, pontuação do UFO, conquistas, virada do dia e persistência de recordes.
+Os testes isolados cobrem deriva, freio, rasante, impulso, recarga durante a pausa, zoom, efeitos, navegação do menu, ré e turbo nas quatro bordas, chegada antes do portal, repetição do mapa, proteção, combustível, combo, pontuação do UFO, conquistas, virada do dia e persistência de recordes.
 
 ## Diagnóstico original
 
@@ -102,6 +110,6 @@ mkdir -p dist
 ./tools/simulate-design.sh > dist/simulacoes-atual.csv
 ```
 
-O [script](../tools/simulate-design.sh) compila um [simulador](../tools/simulate-design.cpp) separado, com acesso ao estado interno apenas nesse executável. Ele usa os recursos do jogo e um diretório temporário para os recordes. O CSV registra uma linha por tentativa. `fora_ms` é o primeiro instante em que a nave saiu completamente do mundo ou −1 se isso não ocorreu. `limite` indica que o teste atingiu o corte de tempo com a partida em andamento.
+O [script](../tools/simulate-design.sh) compila um [simulador](../tools/simulate-design.cpp) separado, com acesso ao estado interno apenas nesse executável. Ele usa os recursos do jogo e um diretório temporário para os recordes. O CSV registra uma linha por tentativa. O piloto chamado `impulso` no CSV é o cenário histórico que segura apenas `W`. `fora_ms` é o primeiro instante em que a nave saiu completamente do mundo ou −1 se isso não ocorreu. `limite` indica que o teste atingiu o corte de tempo com a partida em andamento.
 
-O simulador chama `StateGame::update` a cada 16 ms de tempo simulado, com sementes de 1 a 30, 1 a 5 ou 1 a 3, conforme a amostra. Não há renderização contínua, transições de menu ou tempo de reação humano. O tremor de tela não consome números do gerador da partida. O limite é 8 s nas três rotas retas, 20 s nos voos guiados e 180 s em Pontos. Os resultados identificam estratégias possíveis e problemas de regra. Para avaliar diversão e aprendizado, observar primeiras partidas sem explicar os comandos e perguntar qual era o objetivo, o que causou dano e o que a pessoa faria diferente.
+O simulador chama `StateGame::update` a cada 16 ms de tempo simulado, com sementes de 1 a 30, 1 a 5 ou 1 a 3, conforme a amostra. Não há renderização contínua, transições de menu ou tempo de reação humano. O tremor de tela e os efeitos de explosão não consomem números do gerador da partida. O limite é 8 s nas três rotas retas, 20 s nos voos guiados e 180 s em Pontos. Os resultados identificam estratégias possíveis e problemas de regra. Para avaliar diversão e aprendizado, observar primeiras partidas sem explicar os comandos e perguntar qual era o objetivo, o que causou dano e o que a pessoa faria diferente.

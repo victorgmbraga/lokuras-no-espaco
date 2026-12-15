@@ -25,6 +25,7 @@ class Sprite
 		float scaleX, scaleY;
 	public:
 		Sprite(string arquivo);
+		explicit Sprite(SDL_Surface *owned);
 		virtual ~Sprite();
 		SDL_Rect* getClip();
 		int getWidth();

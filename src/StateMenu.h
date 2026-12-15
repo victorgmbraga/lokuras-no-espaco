@@ -21,21 +21,20 @@
 class StateMenu: public State
 {
 	private:
-		Sprite *bg;
+		Sprite *previewShip;
 		Text *pressEnter;
 		Text *title;
 		Text *recordText;  // recorde do modo e dificuldade (NULL se ainda nao existe)
-		Text *difficultyText;
+		Text *options[5];
+		Text *achTitle, *itemsTitle;
 		Text *diffDesc;      // o que muda em cada dificuldade
-		Text *modeText;      // travessia (4) ou pontos (5)
 		Text *modeDescText;  // objetivo de cada modo
 		Text *dailyText;     // desafio diario: melhor de hoje
 		Text *hintText;    // semente/desafio do dia
 		Text *achTexts[MENU_ACH_LINHAS]; // lista de conquistas (lado esquerdo)
 		Text *legendTexts[MENU_LEG_LINHAS]; // legenda dos power-ups (lado direito)
 		Audio *music;
-		int titleX, titleY;
-		float menuTime;    // para o "swing" do titulo
+		float menuTime;    // para a deriva da nave
 		int returnState;
 		int shownDifficulty; // última dificuldade refletida nos textos
 		int shownMode;       // ultimo modo refletido nos textos

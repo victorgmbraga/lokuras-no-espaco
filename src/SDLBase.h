@@ -11,6 +11,8 @@
 // Constantes em constexpr (em vez de #define) para terem tipo e escopo.
 constexpr int SCREEN_W = 1280;
 constexpr int SCREEN_H = 720;
+constexpr int WORLD_BUFFER_W = 1440;
+constexpr int WORLD_BUFFER_H = 810;
 constexpr const char* GAME_NAME = "Lokuras no Espaço";
 
 #include <iostream>
@@ -29,11 +31,14 @@ class SDLBase
 {
 	private:
 		static SDL_Surface *screen;
+		static SDL_Surface *display, *world;
 		static bool fullscreen;
 	public:
 		static void loadSDL();
 		static void unloadSDL();
 		static SDL_Surface* getScreen();
+		static void beginWorld();
+		static void endWorld(int width, int height);
 		static bool toggleFullscreen();
 		static bool isFullscreen();
 		static SDL_Surface* loadImage(string arquivo);

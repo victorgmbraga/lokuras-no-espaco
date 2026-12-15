@@ -439,6 +439,8 @@ int lokurasSDL12PollEvent(SDL_Event *event)
 		{
 			case SDL_KEYDOWN:
 			case SDL_KEYUP:
+				if(e.type == SDL_KEYDOWN && e.key.repeat)
+					continue; // SDL 1.2 entrega um unico evento por toque.
 				// keysym da SDL 2 -> SDLK_* da SDL 1.2 (modificadores e
 				// scancode continuam os da SDL 2; KMOD_* tem os mesmos bits).
 				e.key.keysym.sym = (SDL_Keycode)mapaTeclas[e.key.keysym.scancode];

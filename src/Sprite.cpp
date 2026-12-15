@@ -17,6 +17,13 @@ Sprite::Sprite(string arquivo)
 	load(arquivo);
 }
 
+Sprite::Sprite(SDL_Surface *owned): surface(owned), surfaceRotoZoom(NULL), angle(0), scaleX(1), scaleY(1)
+{
+	clipRect.x = clipRect.y = 0;
+	clipRect.w = surface->w;
+	clipRect.h = surface->h;
+}
+
 Sprite::~Sprite()
 {
 	if (surface != NULL)

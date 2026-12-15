@@ -1,0 +1,17 @@
+#ifndef SPACE_ART_H
+#define SPACE_ART_H
+
+#include "SDLBase.h"
+
+namespace SpaceArt
+{
+	// A nebulosa e compartilhada pelas telas e liberada no encerramento da SDL.
+	void background(float cameraX, float cameraY);
+	enum Light { CYAN, AMBER, VIOLET };
+	void glow(int x, int y, Light light);
+	void release();
+	SDL_Surface *ship();
+	SDL_Surface *panels();
+}
+
+#endif

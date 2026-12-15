@@ -14,7 +14,8 @@
 // rotacao em graus/ms (tudo multiplicado pelo dt do frame).
 #define MAX_SPEED      0.35f
 #define ACCELERATION   0.001f
-#define FRICTION       0.0005f
+#define DASH_MS        160
+#define DASH_RECHARGE  2200
 #define ROTATION_SPEED 0.15f
 
 // Power-up de turbo (aplicado no StateGame).
@@ -25,30 +26,37 @@
 #define JOY_DEAD 0.24f
 
 #include "GameObject.h"
-#include "Animation.h"
+#include "Sprite.h"
 
 class AccObject: public GameObject
 {
 	protected:
-		Animation *animation;
-		float speed;
-		float acceleration;
+		Sprite *sprite;
+		float vx, vy, throttle;
+		float dashX, dashY;
+		int dashTime, recharge, flybyMs;
 		float rotation;
-		bool atrito;
 		float boostMult;
 		int boostTime;   // ms restantes de turbo
 		int shieldTime;  // ms restantes de escudo (imune a planetas/lua)
 	public:
 		int hp;
-		AccObject(Animation* animation, float x, float y, float w, float h, int hp);
+		AccObject(Sprite* sprite, float x, float y, float w, float h, int hp);
 		virtual ~AccObject();
 		void render(float cameraX, float cameraY);
 		void update(int dt);
 		void stop();
+		void attract(const GameObject &body, float range, float strength, int dt, bool flyby = false);
+		void constrain(int width, int height);
+		int dashCooldown() const { return recharge; }
+		bool dashing() const { return dashTime > 0; }
+		float thrust() const { return throttle; }
+		bool slingshot() const { return flybyMs > 0; }
+		bool boosted() const { return boostTime > 0; }
 		void setBoost(float mult, int durationMs);
 		void setShield(int durationMs);
-		int getShieldTime();
-		float getRotation();
+		int getShieldTime() const;
+		float getRotation() const;
 		bool isAccelerating();
 		// Componentes da velocidade (px/ms) para o lookahead da Camera.
 		virtual float getVelX() const;

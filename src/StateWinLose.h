@@ -21,7 +21,7 @@
 class StateWinLose: public State
 {
 	private:
-		Sprite *bg;
+		bool victory;
 		Text *txt;
 		Text *statsText;   // tempo, planetas e pontos da partida
 		Text *resultText;

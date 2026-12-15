@@ -9,74 +9,68 @@
 #include "GameSettings.h"
 #include "InputManager.h"
 #include <cmath>
+#include "SpaceArt.h"
+
+namespace
+{
+SDL_Rect optionRect(int i)
+{
+	SDL_Rect r = {};
+	r.x = 63 + (i < 3 ? i*199 : (i-3)*298);
+	r.y = i < 3 ? 304 : 156;
+	r.w = i < 3 ? 192 : 291;
+	r.h = 45;
+	return r;
+}
+SDL_Rect startRect = {61, 461, 590, 57};
+}
 
 void StateMenu::load(int stack)
 {
 	// Recordes, contadores e conquistas salvos de partidas anteriores.
 	PlayStats::load();
 
-	bg = new Sprite("img/stateMenu.jpg");
-	bg->resizeCover(SCREEN_W, SCREEN_H);
-	pressEnter = new Text("ttf/PirataOne-Regular.ttf", "Pressione ENTER para jogar", 30, 0, {255, 255, 255}, 0, 0);
-	title =  new Text("ttf/SpaceAge.ttf", "LOKURAS NO ESPAÇO", 60, 0, {255, 255, 255}, 0, 0);
+	previewShip = new Sprite(SpaceArt::ship());
+	previewShip->rotoZoom(-48, 1.7f, 1.7f);
+	title = new Text("ttf/SpaceAge.ttf", "LOKURAS NO ESPAÇO", 54, 0, {229, 249, 255}, 53, 50);
+	pressEnter = new Text(UI_FONT, "ENTER     /     INICIAR VOO", 20, 0, {7, 23, 47}, 0, 477);
+	pressEnter->setPos(356 - pressEnter->getWidth()/2, 477);
 	music = new Audio("sfx/stateMenu.ogg", AUDIOTYPE_MUSIC);
 	music->play(-1);
-
 	returnState = 0;
 	menuTime = 0;
 
-	int textPosX = SCREEN_W/2 - pressEnter->getWidth()/2;
-	int textPosY = (SCREEN_H/4) * 3;
-	pressEnter->setPos(textPosX, textPosY);
-
-	titleX = SCREEN_W/2 - title->getWidth()/2;
-	titleY = (SCREEN_H/4) * 1;
-	title->setPos(titleX, titleY);
-
-	// Selecao de dificuldade (1/2/3) e recorde correspondente.
-	difficultyText = new Text("ttf/PirataOne-Regular.ttf", "Dificuldade", 30, 0, {255, 255, 255}, 0, 0);
-	difficultyText->setPos(0, (SCREEN_H/4) * 3 - 95);
-
-	// Modo de jogo (4/5): travessia ou pontos.
-	modeText = new Text("ttf/PirataOne-Regular.ttf", "Modo", 30, 0, {255, 255, 255}, 0, 0);
-	modeText->setPos(0, (SCREEN_H/4) * 3 - 170);
-
-	modeDescText = new Text("ttf/PirataOne-Regular.ttf", "", 22, 0, {180, 210, 180}, 0, 0);
-
-	// Desafio diario: melhor de hoje (com ?daily=1 ou --daily).
-	dailyText = new Text("ttf/PirataOne-Regular.ttf", "", 22, 0, {255, 230, 130}, 0, 0);
-	dailyText->setPos(0, 640);
-
-	// O que muda em cada dificuldade (atualizado no refreshTexts).
-	diffDesc = new Text("ttf/PirataOne-Regular.ttf", "", 22, 0, {180, 210, 180}, 0, 0);
-
-	recordText = new Text("ttf/PirataOne-Regular.ttf", "Recorde", 26, 0, {255, 230, 130}, 0, 0);
-
-	hintText = new Text("ttf/PirataOne-Regular.ttf", "",
-		22, 0, {150, 160, 190}, 0, 0);
-	hintText->setPos(SCREEN_W/2 - hintText->getWidth()/2, SCREEN_H - 30);
-
-	// Lista de conquistas (coluna esquerda).
-	for(int i = 0; i < MENU_ACH_LINHAS; ++i)
+	const char *names[] = {"1    FÁCIL", "2    NORMAL", "3    DIFÍCIL", "4    TRAVESSIA", "5    PONTOS"};
+	for(int i = 0; i < 5; ++i)
 	{
-		achTexts[i] = new Text("ttf/PirataOne-Regular.ttf", "", 22, 0, {180, 200, 230}, 0, 0);
-		achTexts[i]->setPos(24, 90 + i * 30);
+		SDL_Rect r = optionRect(i);
+		options[i] = new Text(UI_FONT, names[i], 18, 0, {255,255,255});
+		options[i]->setPos(r.x + (r.w-options[i]->getWidth())/2, r.y+12);
 	}
+	modeDescText = new Text(UI_FONT, "", 15, 0, {220, 233, 255}, 74, 218);
+	hintText = new Text(UI_FONT, "", 14, 0, {133, 189, 224}, 74, 249);
+	diffDesc = new Text(UI_FONT, "", 15, 0, {220, 233, 255}, 74, 370);
+	recordText = new Text(UI_FONT, "", 15, 0, {255, 213, 136}, 60, 572);
+	dailyText = new Text(UI_FONT, "", 14, 0, {183, 206, 235}, 60, 608);
+	achTitle = new Text(UI_FONT, "CONQUISTAS", 15, 0, {114,226,255}, 713, 454);
+	itemsTitle = new Text(UI_FONT, "CARGA", 15, 0, {114,226,255}, 1018, 454);
+	for(int i = 0; i < MENU_ACH_LINHAS; ++i)
+		achTexts[i] = new Text(UI_FONT, "", 13, 0, {180, 200, 230}, 713, 487 + i*24);
 
 	// Legenda dos power-ups (coluna direita): forma + cor + efeito.
 	// Mesmos marcadores brancos desenhados sobre os cristais no jogo.
 	struct Legenda { const char *texto; unsigned char r, g, b; };
 	static const Legenda legendas[MENU_LEG_LINHAS] = {
-		{"+ VIDA: +20", 130, 255, 160},
-		{"O ESCUDO: 6 s imune", 140, 200, 255},
-		{"> TURBO: vel. x1.6", 255, 190, 110},
-		{"<> COMB.: +40%", 255, 230, 130}
+		{"+    Vida +20", 130, 255, 160},
+		{"O    Escudo por 6 s", 140, 200, 255},
+		{">    Turbo ×1,6", 255, 190, 110},
+		{"<>  Combustível +40%", 255, 230, 130}
 	};
 	for(int i = 0; i < MENU_LEG_LINHAS; ++i)
 	{
-		legendTexts[i] = new Text("ttf/PirataOne-Regular.ttf", legendas[i].texto, 22, 0,
+		legendTexts[i] = new Text(UI_FONT, legendas[i].texto, 14, 0,
 			{legendas[i].r, legendas[i].g, legendas[i].b}, 0, 0);
-		legendTexts[i]->setPos(SCREEN_W - legendTexts[i]->getWidth() - 24, 90 + i * 30);
+		legendTexts[i]->setPos(1018, 487 + i * 36);
 	}
 
 	shownDifficulty = -1; // força o primeiro refresh
@@ -91,43 +85,36 @@ void StateMenu::refreshTexts()
 	shownDifficulty = diff;
 	shownMode = mode;
 
-	modeText->setText(std::string("Modo: ") + GameSettings::modeName(mode) + "   (4 = travessia, 5 = pontos)");
-	modeText->setPos(SCREEN_W/2 - modeText->getWidth()/2, (SCREEN_H/4) * 3 - 170);
-
-	// Objetivo de cada modo (travessia: Terra; pontos: 3 min vivo).
+	for(int i = 0; i < 5; ++i)
+	{
+		bool selected = i == diff || i == mode + 3;
+		options[i]->setColor(selected ? SDL_Color{121,237,255} : SDL_Color{148,172,203});
+	}
 	if(mode == MODE_PTS)
-		modeDescText->setText("Sobreviva por 3:00. Use a ré para mirar no UFO enquanto foge.");
+	{
+		modeDescText->setText("Sobreviva por 3 minutos. Use a ré para atirar enquanto foge.");
+		hintText->setText("9 abates em sequência dão combo ×3. O losango indica combustível.");
+	}
 	else
-		modeDescText->setText("Cruze um portal e chegue à Terra. Atalho com torre ou desvio com escudo?");
-	modeDescText->setPos(SCREEN_W/2 - modeDescText->getWidth()/2, (SCREEN_H/4) * 3 - 138);
-
-	difficultyText->setText(std::string("Dificuldade: ") + GameSettings::difficultyName(diff) + "   (1 = facil, 2 = normal, 3 = dificil)");
-	difficultyText->setPos(SCREEN_W/2 - difficultyText->getWidth()/2, (SCREEN_H/4) * 3 - 95);
-
-	// Resumo honesto do que cada dificuldade muda (spawn, chefe, torres, tiro, combustivel).
+	{
+		modeDescText->setText("Cruze um portal e chegue à Terra. Escolha o atalho ou o escudo.");
+		hintText->setText("Ouro em até 5,50 s sem dano. Prata em até 9 s ou sem dano.");
+	}
 	if(diff == DIF_FACIL)
-		diffDesc->setText("Facil: UFO lento e fraco, 2 torres, tiro inimigo fraco, mais combustivel");
+		diffDesc->setText("UFO lento, 2 torres, tiros fracos e mais combustível.");
 	else if(diff == DIF_DIFICIL)
-		diffDesc->setText("Dificil: UFO rapido e forte, 6 torres, tiro inimigo forte, pouco combustivel");
+		diffDesc->setText("UFO rápido, 6 torres, tiros fortes e menos combustível.");
 	else
-		diffDesc->setText("Normal: desafio equilibrado, 4 torres, tiro e combustivel padrao");
-	diffDesc->setPos(SCREEN_W/2 - diffDesc->getWidth()/2, (SCREEN_H/4) * 3 - 55);
+		diffDesc->setText("4 torres, dano e consumo de combustível padrão.");
 
 	int best = PlayStats::bestScoreM(mode, diff);
-	std::string record = best >= 0 ? "Recorde nesta categoria: " + std::to_string(best) + " pontos"
+	std::string record = best >= 0 ? "Recorde   " + std::to_string(best) + " pts"
 	                               : "Sem recorde nesta categoria";
 	std::string date = PlayStats::todayKey();
 	unsigned seed = GameSettings::daily() ? (unsigned)atoi(date.c_str()) : GameSettings::seed();
 	if(seed && mode == MODE_TRAV && PlayStats::bestTime(seed) > 0)
 		record += "   |   Melhor tempo " + PlayStats::raceTime(PlayStats::bestTime(seed));
 	recordText->setText(record);
-	recordText->setPos((SCREEN_W - recordText->getWidth())/2, 590);
-
-	hintText->setText(mode == MODE_TRAV ?
-		"Ouro: até 5,50 s sem dano    |    Prata: até 9 s ou sem dano    |    Bronze: concluir" :
-		"9 abates em sequência dão combo x3    |    Procure o losango amarelo na reserva");
-	hintText->setPos((SCREEN_W - hintText->getWidth())/2, SCREEN_H - 35);
-
 	int today = PlayStats::dailyBestToday();
 	std::string daily = "Desafio de " + PlayStats::dateLabel(date);
 	if(GameSettings::daily())
@@ -141,9 +128,8 @@ void StateMenu::refreshTexts()
 #endif
 	}
 	if(today >= 0)
-		daily += "   |   Melhor nesta categoria: " + std::to_string(today) + " pts";
+		daily += "   |   Melhor   " + std::to_string(today) + " pts";
 	dailyText->setText(daily);
-	dailyText->setPos(SCREEN_W/2 - dailyText->getWidth()/2, 640);
 
 	for(int i = 0; i < MENU_ACH_LINHAS; ++i)
 	{
@@ -165,12 +151,13 @@ void StateMenu::refreshTexts()
 
 int StateMenu::unload()
 {
-	delete(bg);
+	delete(previewShip);
 	delete(pressEnter);
 	delete(title);
-	delete(difficultyText);
+	for(auto option : options) delete option;
+	delete(achTitle);
+	delete(itemsTitle);
 	delete(diffDesc);
-	delete(modeText);
 	delete(modeDescText);
 	delete(dailyText);
 	delete(recordText);
@@ -189,9 +176,6 @@ int StateMenu::unload()
 
 int StateMenu::update(int dt)
 {
-	bg->update(dt);
-
-	// Swing suave do titulo (menu "vivo").
 	menuTime += dt;
 
 	InputManager &im = InputManager::getInstance();
@@ -209,6 +193,20 @@ int StateMenu::update(int dt)
 		GameSettings::gameMode() = MODE_TRAV;
 	if(im.isKeyDown(SDLK_5) && GameSettings::gameMode() != MODE_PTS)
 		GameSettings::gameMode() = MODE_PTS;
+
+	if(im.isMouseDown(1))
+	{
+		for(int i = 0; i < 5; ++i)
+		{
+			SDL_Rect r = optionRect(i);
+			if(im.isMouseInside(&r))
+			{
+				if(i < 3) GameSettings::difficulty() = i;
+				else GameSettings::gameMode() = i-3;
+			}
+		}
+		if(im.isMouseInside(&startRect)) returnState = STATE_GAME;
+	}
 
 	if(GameSettings::difficulty() != shownDifficulty ||
 	   GameSettings::gameMode() != shownMode)
@@ -229,15 +227,29 @@ int StateMenu::update(int dt)
 
 void StateMenu::render()
 {
-	bg->render(0,0);
-
-	title->setPos(titleX, titleY + sin(menuTime * 0.002f) * 6);
+	float drift = sinf(menuTime * .0012f);
+	SpaceArt::background(140 + drift*40, 650);
+	previewShip->render(965+drift*9, 199-drift*11);
 	title->render();
-
+	SDLBase::drawRect(42, 141, 628, 280, 0x081429);
+	SDLBase::drawRect(42, 439, 628, 231, 0x081429);
+	SDLBase::drawRect(691, 439, 547, 231, 0x081429);
+	SDLBase::drawRect(998, 457, 2, 187, 0x203753);
+	for(int i = 0; i < 5; ++i)
+	{
+		bool selected = i == shownDifficulty || i == shownMode + 3;
+		SDL_Rect r = optionRect(i);
+		bool hover = InputManager::getInstance().isMouseInside(&r);
+		SDLBase::drawRect(r.x, r.y, r.w, r.h, selected ? 0x153C57 : (hover ? 0x203556 : 0x101F38));
+		if(selected) SDLBase::drawRect(r.x, r.y+r.h-2, r.w, 3, 0x59E4FC);
+		options[i]->render();
+	}
+	SDLBase::drawRect(startRect.x, startRect.y, startRect.w, startRect.h,
+	                  InputManager::getInstance().isMouseInside(&startRect) ? 0xA7F4FF : 0x5ADEF1);
 	pressEnter->render();
-	modeText->render();
+	achTitle->render();
+	itemsTitle->render();
 	modeDescText->render();
-	difficultyText->render();
 	diffDesc->render();
 	recordText->render();
 	dailyText->render();

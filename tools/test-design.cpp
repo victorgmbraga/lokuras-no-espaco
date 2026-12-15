@@ -1,6 +1,8 @@
 // Execute com ./tools/simulate-design.sh --test (diretorio e save isolados).
 #include "StateGame.h"
 #include "StateWinLose.h"
+#include "StateMenu.h"
+#include <cmath>
 #include <cassert>
 #include <cstdio>
 
@@ -13,6 +15,121 @@ static void snapshot(State &state, const char *name)
 		std::string path = std::string(dir) + "/" + name + ".bmp";
 		assert(SDL_SaveBMP(SDLBase::getScreen(), path.c_str()) == 0);
 	}
+}
+
+static void testFlight(Uint8 *keys)
+{
+	InputManager &im = InputManager::getInstance();
+	StateMenu menu;
+	menu.load();
+	snapshot(menu, "menu");
+	im.mouseDown[1] = true;
+	im.mouseX = 460; im.mouseY = 180;
+	menu.update(16);
+	assert(GameSettings::gameMode() == MODE_PTS);
+	im.mouseY = 480;
+	assert(menu.update(16) == STATE_GAME);
+	im.mouseDown[1] = false;
+	menu.unload();
+
+	GameSettings::gameMode() = MODE_TRAV;
+	GameSettings::seed() = 42;
+	StateGame g;
+	g.load();
+	AccObject &s = *g.ship;
+	assert(g.hud->statusText->text == "Escudo 3,0s");
+	Camera &cam = Camera::getInstance();
+	assert(GameSettings::assist() && cam.width() == SCREEN_W);
+
+	// Girar sem motor conserva o rumo. A assistencia atua ao reacelerar.
+	keys[SDLK_w] = 1;
+	for(int i = 0; i < 25; ++i) s.update(16);
+	assert(fabsf(s.getVelY()+MAX_SPEED) < .001f);
+	keys[SDLK_w] = 0;
+	keys[SDLK_d] = 1;
+	for(int i = 0; i < 12; ++i) s.update(50);
+	assert(fabsf(s.getRotation()+90) < .01f && s.getVelY() < 0 && s.getVelX() == 0);
+	keys[SDLK_d] = 0;
+	keys[SDLK_w] = 1;
+	s.update(50);
+	float assisted = s.getVelY();
+	GameSettings::assist() = false;
+	s.stop();
+	s.rotation = 0;
+	for(int i = 0; i < 25; ++i) s.update(16);
+	s.rotation = -90;
+	s.update(50);
+	assert(s.getVelY() < assisted && s.getVelX() > 0);
+	s.rotation = 0;
+	keys[SDLK_w] = 0;
+	keys[SDLK_s] = 1;
+	for(int i = 0; i < 10; ++i) s.update(50);
+	assert(s.getVelY() > 0);
+	keys[SDLK_s] = 0;
+	s.stop();
+	s.x = -40; s.vx = -.2f; s.vy = .1f;
+	g.keepShipInBounds();
+	assert(s.vx == 0 && s.vy == .1f);
+	s.stop();
+	// Atracao lateral durante uma rasante sem perder o movimento tangencial.
+	s.x = g.earth->x + g.earth->w/2 - s.w/2 - 130;
+	s.y = g.earth->y + g.earth->h/2 - s.h/2;
+	s.vy = -.15f;
+	s.attract(*g.earth, 600, .00048f, 16);
+	assert(s.vx > 0 && s.vy == -.15f);
+	s.vx = .33f; s.vy = 0;
+	s.attract(*g.earth, 230, .00029f, 16, true);
+	assert(!s.slingshot());
+	s.vx = 0; s.vy = -.33f;
+	s.attract(*g.earth, 230, .00029f, 16, true);
+	assert(s.slingshot() && s.vy < -.33f);
+	for(int i = 0; i < 12; ++i) s.update(50);
+	assert(!s.slingshot());
+	s.stop();
+	s.x = 178;
+	s.y = g.worldHeight-275;
+	im.keyDown[SDLK_c] = 1;
+	im.keyDown[SDLK_LSHIFT] = 1;
+	float start = s.y;
+	g.update(16);
+	im.keyDown[SDLK_c] = im.keyDown[SDLK_LSHIFT] = 0;
+	assert(GameSettings::assist() && s.dashing() && s.dashCooldown() == DASH_RECHARGE);
+	im.keyDown[SDLK_ESCAPE] = 1;
+	g.update(16);
+	im.keyDown[SDLK_ESCAPE] = 0;
+	g.update(50);
+	assert(g.paused && g.gameTimeMs == 16 && s.dashCooldown() == DASH_RECHARGE);
+	snapshot(g, "pausa");
+	im.keyDown[SDLK_ESCAPE] = 1;
+	g.update(16);
+	im.keyDown[SDLK_ESCAPE] = 0;
+	for(int i = 0; i < 8; ++i) g.update(16);
+	assert(!s.dashing() && fabsf(start-s.y-115.2f) < 1);
+	im.keyDown[SDLK_RSHIFT] = 1;
+	g.update(16);
+	im.keyDown[SDLK_RSHIFT] = 0;
+	assert(!s.dashing() && cam.width() > SCREEN_W && cam.width() <= WORLD_BUFFER_W);
+	while(s.dashCooldown() > 0) s.update(16);
+	im.joyButtonState[1] = true;
+	keys[SDLK_w] = keys[SDLK_d] = 1;
+	g.update(16);
+	im.joyButtonState[1] = false;
+	assert(s.dashing());
+	for(int i = 0; i < 7; ++i) g.update(16);
+	keys[SDLK_w] = keys[SDLK_d] = 0;
+	auto randomBefore = gameRandom();
+	snapshot(g, "impulso");
+	g.effects.burst(s.x + 280, s.y, 38, 0xFF924E);
+	for(int i = 0; i < 12; ++i) g.update(16);
+	snapshot(g, "particulas");
+	assert(gameRandom() == randomBefore);
+	for(int i = 0; i < 12; i++) g.effects.burst(200, 200, 40, 0xFF924E);
+	assert(g.effects.particles.size() == 320);
+	g.effects.update(1000, s);
+	assert(g.effects.particles.empty());
+	assert(cam.getX() >= 0 && cam.getX()+cam.width() <= g.worldWidth);
+	assert(cam.getY() >= 0 && cam.getY()+cam.height() <= g.worldHeight);
+	g.unload();
 }
 
 static void testBorders(Uint8 *keys)
@@ -183,10 +300,11 @@ int main()
 	im.update();
 	Uint8 keys[N_KEYS] = {};
 	im.keyboard = keys;
+	testFlight(keys);
 	testBorders(keys);
 	testRace();
 	testArcade();
 	testDaily();
 	SDLBase::unloadSDL();
-	puts("OK: bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas e recordes.");
+	puts("OK: voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas e recordes.");
 }

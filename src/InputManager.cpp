@@ -100,6 +100,8 @@ void InputManager::update()
 				mouseY = event.motion.y;
 				break;
 			case SDL_MOUSEBUTTONDOWN:
+				mouseX = event.button.x;
+				mouseY = event.button.y;
 				// Botões fora da faixa (incluindo roda) nunca mais estouram o array.
 				if (event.button.button >= 0 && event.button.button < N_MOUSE_BUTTONS)
 					mouseDown[event.button.button] = true;

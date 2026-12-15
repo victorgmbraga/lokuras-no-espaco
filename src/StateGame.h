@@ -34,15 +34,13 @@
 #include "Text.h"
 #include "Timer.h"
 #include "HUD.h"
+#include "FlightEffects.h"
 
 using namespace std;
 
 class StateGame: public State
 {
 	private:
-		// Background
-		Sprite *bg;
-
 		// TileSet e TileMap (mapa aleatorio gerado a cada partida)
 		TileSet *tileSet;
 		TileMap *tileMap;
@@ -95,8 +93,9 @@ class StateGame: public State
 		std::vector<Turret*> turretArray;
 
 		// Nave
-		Animation *shipAnimation;
+		Sprite *shipSprite;
 		AccObject *ship;
+		FlightEffects effects;
 
 		// Projeteis: tiros da nave e do chefe/torres (flag "enemy")
 		struct Bullet
@@ -141,6 +140,7 @@ class StateGame: public State
 
 		// Flags de partida (conquistas)
 		bool tookDamage;
+		void explode();
 		void damageShip(int amount, const char *cause);
 		bool survWarnShown; // aviso de 30 s no modo pontos (uma vez)
 
@@ -179,7 +179,6 @@ class StateGame: public State
 		int gameTimeMs;
 		int destroyedCount;
 		int invulnTime;     // ms de i-frames restantes
-		float gravX, gravY; // "corrente" gravitacional da Terra (px/ms)
 		int shakeTime;      // ms de tremor de tela restantes
 		bool paused;
 

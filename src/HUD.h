@@ -11,11 +11,16 @@
 #include "SDLBase.h"
 #include "Text.h"
 #include "PlayStats.h"
+#include "AccObject.h"
 
 class HUD
 {
 	private:
 		Text *lifeCounter;
+		Text *flightText;
+		Text *dashText;
+		Text *statusText;
+		int recharge = 0;
 		Text *commandsText;
 		Text *commandsText3;
 		Text *destroyedText;
@@ -35,8 +40,7 @@ class HUD
 		int pulseMs;        // tempo da partida (para as piscadas de alerta)
 		float comboMult;
 		int comboStreak;
-		void displayLife();
-		void displayFuel();
+		void displayMeters();
 		void renderBossBar();
 	public:
 		HUD();
@@ -44,6 +48,7 @@ class HUD
 		void update(int timeMs, int destroyed, int score, float comboMult, int comboStreak, int comboTimer, bool gatePassed);
 		void render(bool roomForHints);
 		void renderPause();
+		void setFlight(const AccObject &ship);
 		void setLife(int life);
 		void setFuel(int fuel);
 		void setBossLife(int life, int max, int wave = 1);

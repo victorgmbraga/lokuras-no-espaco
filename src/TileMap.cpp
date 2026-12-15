@@ -148,7 +148,8 @@ void TileMap::render(float cameraX, float cameraY)
 		int tileWidth = tileSet->getTileWidth();
 		int tileHeight = tileSet->getTileHeight();
 
-		for (int i = 0; i < mapLayers; i++)
+		// A camada decorativa dos mapas aleatorios cedeu lugar a nebulosa.
+		for (int i = mapLayers == 2 ? 1 : 0; i < mapLayers; i++)
 			for (int j = 0; j < mapWidth; j++)
 				for (int k = 0; k < mapHeight; k++)
 				{
@@ -164,7 +165,7 @@ void TileMap::render(float cameraX, float cameraY)
 						posY = k * tileHeight - cameraY * scrollFactor(i, mapLayers);
 
 						// Culling: tile inteiramente fora da tela nao vai para a GPU.
-						if(posX > SCREEN_W || posY > SCREEN_H ||
+						if(posX > SDLBase::getScreen()->w || posY > SDLBase::getScreen()->h ||
 						   posX < -tileWidth || posY < -tileHeight)
 							continue;
 
