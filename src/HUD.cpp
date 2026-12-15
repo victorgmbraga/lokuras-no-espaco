@@ -142,11 +142,13 @@ void HUD::toggleHints()
 	}
 }
 
-void HUD::renderPause()
+void HUD::renderPause(int bottom)
 {
 	SDLBase::drawOverlay(165);
-	SDLBase::drawRect(224, 270, 832, 262, 0x0A1931);
-	SDLBase::drawRect(224, 270, 832, 3, 0x44D4F8);
+	bool journey = GameSettings::gameMode() == MODE_JOURNEY;
+	int y = journey ? 140 : 270;
+	SDLBase::drawRect(224, y, 832, bottom-y, 0x0A1931);
+	SDLBase::drawRect(224, y, 832, 3, 0x44D4F8);
 	pauseText->render();
 	pauseHint->render();
 }

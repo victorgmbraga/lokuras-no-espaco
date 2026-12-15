@@ -8,7 +8,7 @@
 class FlightRadio
 {
 public:
-	enum Cue { LOW_FUEL, LOW_HP, FLYBY, COMBO, FIRST_UFO, CLONE, WARP, REGENT_DOWN, COUNT };
+	enum Cue { LOW_FUEL, LOW_HP, FLYBY, COMBO, FIRST_UFO, CLONE, WARP, WANTED, REGENT_DOWN, COUNT };
 	enum Voice { BIA, LIA, NILO, IRIS };
 	void start();
 	void enter(int sector);

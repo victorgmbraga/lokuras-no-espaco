@@ -19,6 +19,11 @@ struct StateGameTestProbe
 	Expedition &run() { return g.run; }
 	StateGame::TractorBeam &beam() { return g.beam; }
 	void updateBeam(int dt) { g.updateBeam(dt); }
+	int beamRange() const { return g.beamRange(); }
+	void updatePursuit(int dt) { g.updatePursuit(dt); }
+	void dashModules(float x, float y) { g.dashModules(x,y); }
+	void openChoice() { g.openChoice(); }
+	int shotCooldown() const { return g.shootCooldown; }
 	void updateJourney(int dt) { g.updateJourney(dt); }
 	ChoicePanel &choices() { return g.choices; }
 	FlightEffects &effects() { return g.effects; }

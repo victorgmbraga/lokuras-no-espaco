@@ -108,7 +108,19 @@ class StateGame: public State
 			void update(int) override {}
 		} echo, wells[2], pursuer;
 		std::unique_ptr<Text> targetLabel, sectorTip, loadout;
-		std::array<std::unique_ptr<Text>, 2> modules;
+		std::array<std::unique_ptr<Text>, 8> modules;
+		std::array<std::unique_ptr<Text>, Expedition::EVOLUTION_COUNT> evolutions;
+		std::unique_ptr<Text> wantedLabel, wantedTitle, pursuitTip;
+		int pauseBottom = 532;
+		int droneTimer = 0, cloneTimer = 0;
+		int beamRange() const { return TractorBeam::RANGE + 40*run.level[Expedition::ABDUCTION]; }
+		void updateCompanions(int dt);
+		void renderCompanions(float cx, float cy);
+		void updatePursuit(int dt);
+		void renderPursuit(float cx, float cy);
+		void renderWanted();
+		void provoke(int amount);
+		bool hitMother(const ProjectileSystem::Bullet &b);
 
 		void createSector(int health);
 		void clearSector();

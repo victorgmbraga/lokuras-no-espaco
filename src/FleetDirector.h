@@ -19,11 +19,13 @@ class FleetDirector
 			int cooldown = 4200, warning = 0, dash = 0, volley = 3200;
 			float dx = 0, dy = 0;
 		};
+		enum Role { PATROL, INTERCEPTOR, HUNTER, ELITE };
 		struct Drone
 		{
 			float x, y;
 			bool gunner;
 			int hp, timer, life;
+			Role role;
 		};
 
 	private:
@@ -46,6 +48,7 @@ class FleetDirector
 		void launchDrone(float x, float y, bool gunner, Expedition::Route route,
 		                 int worldWidth, int worldHeight, FlightEffects &effects);
 
+		void deployResponse(int rank, float sx, float sy, int width, int height, FlightEffects &effects);
 		void updateDrones(int dt, float sx, float sy, bool decoy, float echoX, float echoY,
 		                  const Expedition &run, int worldWidth, int worldHeight,
 		                  const TileMap *tileMap, ProjectileSystem &projectiles,

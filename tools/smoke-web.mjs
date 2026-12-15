@@ -402,7 +402,9 @@ try {
     }
     if (progresso.sector !== 1 || progresso.k !== 1 || progresso.modules !== 1)
       throw new Error("falha na Jornada ou na instalacao de tecnologia");
-    console.log("OK: Jornada, escolha de tecnologia e retomada do voo");
+    if (progresso.techCount !== 24 || progresso.wanted < 1 || progresso.alert < 3)
+      throw new Error("falha no catalogo de tecnologias ou no alerta da frota");
+    console.log("OK: Jornada, 24 tecnologias, alerta da frota e retomada do voo");
 
     if (progresso.musicLayers !== 3)
       throw new Error("a trilha adaptativa nao iniciou os tres canais");

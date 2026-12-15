@@ -25,14 +25,6 @@ const char *Expedition::briefing(int n)
 	return (n >= 0 && n <= LAST) ? tips[n] : "";
 }
 
-const char *Expedition::techName(int id)
-{
-	static const char *names[] = {"Ímã gravitacional", "Motor de dobra", "Clone holográfico",
-		"Escudo cinético", "Buraco negro portátil", "Reciclagem cósmica", "Motor instável",
-		"Reparo imediato", "Tanque extra", "Créditos alienígenas"};
-	return (id >= 0 && id < TECH_COUNT + 3) ? names[id] : "";
-}
-
 const char *Expedition::routeName(Route r)
 {
 	static const char *names[] = {"Segura", "Desconhecida", "Perigosa", "Partida"};
@@ -89,25 +81,6 @@ void Expedition::next(Route choice)
 	panel = event == NONE ? FLIGHT : ENCOUNTER;
 }
 
-void Expedition::draft()
-{
-	int pool[TECH_COUNT], total = 0;
-	for(int i = 0; i < TECH_COUNT; ++i)
-		if(level[i] < 3) pool[total++] = i;
-	for(int i = 0; i < 3; ++i)
-	{
-		if(!total)
-		{
-			offer[i] = TECH_COUNT + i;
-			continue;
-		}
-		int pick = technology() % total;
-		offer[i] = pool[pick];
-		pool[pick] = pool[--total];
-	}
-	panel = TECHNOLOGY;
-}
-
 namespace
 {
 std::unique_ptr<Text> label(const string &s, int size, int color)
@@ -140,6 +113,7 @@ void ChoicePanel::card(int i, int iconId, int color, const string &title,
 	Card &c = cards[i];
 	c.icon = iconId;
 	c.color = color;
+	c.affinity.reset();
 	c.title = label(title, 21, 0xF1F8FF);
 	c.subtitle = label(subtitle, 15, color);
 	c.detail = label(detail, 16, 0xD2E0EF);
@@ -158,33 +132,27 @@ void ChoicePanel::open(const Expedition &r, int hp, int fuel)
 		title = "Tecnologia alienígena";
 		sub = r.offer[2] < E::TECH_COUNT ? "Instale um módulo até o fim da partida. Escolher de novo aumenta o nível." :
 		      "Módulos no nível máximo dão lugar a suprimentos de uso imediato.";
+		if(r.sector && r.offer[2] < E::TECH_COUNT)
+			sub = "Afinidade indica uma combinação. Leve os dois módulos ao nível 3 para descobrir a evolução.";
 		if(r.phaseCores)
 			sub = "Núcleo de fase "+to_string(r.phaseCores)+"   /   Impulso dá "+to_string(300+250*r.phaseCores)+" ms de escudo. Escolha um módulo.";
-		static const char *effect[] = {"Atrai os cristais ao redor.", "O impulso começa com um salto.",
-			"Deixa uma cópia ao usar impulso.", "Colisões causam menos dano.",
-			"O impulso cria um vórtice.", "Abates devolvem combustível.",
-			"Perder vida aumenta a velocidade.", "Recupere 30 de vida.", "Recupere 40% do tanque.", "Ganhe 500 pontos."};
+		if(r.upgrades)
+			sub = "Níveis extras disponíveis   "+to_string(r.upgrades)+"   /   Aplique um por instalação. Combine módulos de nível 3 para evoluir.";
 		for(int i = 0; i < count; ++i)
 		{
-			int id = r.offer[i], rank = id < E::TECH_COUNT ? r.level[id]+1 : 0;
-			string info;
-			switch(id)
-			{
-				case E::MAGNET: info = "Alcance de " + to_string(180+100*rank) + " px"; break;
-				case E::WARP: info = "+" + to_string(60+40*rank) + " px instantâneos"; break;
-				case E::CLONE: info = "Distrai o UFO por " + to_string(900+250*rank) + " ms"; break;
-				case E::KINETIC: info = "Impactos recarregam o impulso"; break;
-				case E::WELL: info = "Desvia ameaças até " + to_string(190+70*rank) + " px"; break;
-				case E::RECYCLE: info = "+" + to_string(2*rank + (r.level[E::MAGNET] ? 2 : 0)) + "% por abate"; break;
-				case E::UNSTABLE: info = "Até +" + to_string(15+10*rank) + "% de velocidade"; break;
-				default: info = "Uso imediato";
-			}
-			if((id == E::MAGNET && r.level[E::RECYCLE]) || (id == E::RECYCLE && r.level[E::MAGNET]))
-				info = "Ímã + reciclagem   /   +2% extra";
-			if((id == E::CLONE && r.level[E::WELL]) || (id == E::WELL && r.level[E::CLONE]))
-				info = "Clone + vórtice   /   +400 ms";
-			card(i, id, i == 0 ? 0x5CE9F8 : i == 1 ? 0xC8A2FF : 0xFFBC6B,
-			     E::techName(id), rank ? "NÍVEL  " + to_string(rank) + " / 3" : "SUPRIMENTO", effect[id], info);
+			int id = r.offer[i], rank = r.nextRank(id);
+			string subtitle = rank ? string(r.family(id))+"    /    Nível "+to_string(rank)+" de 3" : "SUPRIMENTO";
+			const auto *fusion = r.fusionFor(id);
+			bool match = false;
+			if(r.sector)
+				for(const auto &recipe : E::recipes)
+					if((recipe.a == id && r.level[recipe.b]) || (recipe.b == id && r.level[recipe.a]))
+						match = true;
+			int color = fusion ? 0xFFE775 : i == 0 ? 0x5CE9F8 : i == 1 ? 0xC8A2FF : 0xFFBC6B;
+			card(i,id,color,E::techName(id),subtitle,r.techDetail(id),
+			     fusion ? string("Fusão • ")+fusion->name : r.techValue(id));
+			auto &c = cards[i];
+			if(match) c.affinity = label(fusion ? "EVOLUI" : "AFINIDADE",12,0xFFE175);
 		}
 	}
 	else if(r.panel == E::ROUTE)
@@ -238,9 +206,15 @@ void ChoicePanel::icon(int id, int x, int y, int color, int u)
 	static const char *pixels[] = {
 		"6600666666663c00","08183c7e18306000","18663c183c661800","7e7e7e7e3c180000",
 		"3c4299a599423c00","183c420264783000","183c7e5a18182400",
+		"3c7e183c66428100","18245a9981422400","3c7e7e7e7e3c0000",
+		"7e24181818247e00","247e425a427e2400","183c6642663c1800",
+		"42245a7e5a244200","42663c183c664200","18245a185a241800","183c5a42427e1800",
+		"0810204010204000","081c387e1c381000","0c12122448483000","18245a5a24180000",
+		"102838547c7c3800","183c66183c661800","183c3c7e667e0000",
 		"18187e7e18180000","183c7e7e7e3c1800","3c664c18663c0000"
 	};
-	if(id < 0 || id >= 10) return;
+	static_assert(sizeof(pixels)/sizeof(*pixels) == Expedition::TECH_COUNT+3, "Icones de tecnologia");
+	if(id < 0 || id >= Expedition::TECH_COUNT+3) return;
 	for(int j = 0; j < 8; ++j)
 	{
 		const char *p = pixels[id] + 2*j;
@@ -270,6 +244,7 @@ void ChoicePanel::render() const
 		for(int tick = 0; tick <= i; ++tick)
 			SDLBase::drawRect(r.x+18+tick*8,r.y+18,4,12,c.color);
 		SpaceArt::glow(x,r.y+74,i == 0 ? SpaceArt::CYAN : i == 1 ? SpaceArt::VIOLET : SpaceArt::AMBER);
+		if(c.affinity) center(c.affinity.get(),x+112,r.y+18);
 		icon(c.icon,x,r.y+75,c.color,7);
 		center(c.title.get(),x,r.y+119);
 		center(c.subtitle.get(),x,r.y+158);

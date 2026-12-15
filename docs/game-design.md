@@ -28,7 +28,15 @@ O Cinturão anuncia a brecha 3,4 s antes de a frente entrar. O piloto precisa es
 
 O Sistema Solar avisa cada chegada com 3,4 s de antecedência. A primeira aproximação dura até 14,5 s e as seguintes até 6,5 s. Três impactos na Terra encerram a tentativa. Mesmo que o piloto derrote o Regente cedo, precisa interceptar os cinco invasores. Se o chefe sobreviver, há pulsos extras de 4 de dano até a vitória. O pouso continua obrigatório.
 
-Um abate de UFO abre três cartas e congela o voo, inclusive calor, combustível e combo. Os [sete módulos e suas combinações](../README.md#tecnologias-alienígenas) valem nos três modos.
+Um abate de UFO abre três cartas e congela o voo, inclusive calor, combustível e combo. A Jornada oferece [24 módulos e cinco fusões](../README.md#tecnologias-alienígenas). Os modos curtos mantêm as sete opções e o sorteio original.
+
+### Evoluções e perseguição
+
+Como uma Jornada guiada costuma dar cinco a sete escolhas, sortear três cartas entre 24 a cada abate deixaria as fusões raras demais. A primeira oferta inclui um componente de fusão. Nas duas primeiras vagas, o sorteio favorece o último módulo instalado, o parceiro dele e depois os parceiros dos demais módulos. A terceira vaga é livre. Os três resultados são diferentes e usam o gerador de tecnologias da tentativa.
+
+Cada desafio opcional cumprido guarda um nível extra. Ao instalar um módulo de nível 0 ou 1, o piloto consome um desses bônus para subir dois níveis. O nível 3 continua sendo o limite. As fusões são automáticas e mantêm os efeitos dos dois componentes. A pausa mostra as evoluções ativas e o saldo de níveis extras.
+
+A [perseguição](../README.md#procurado-pela-frota) aumenta com os abates e as capturas. Cada estrela acima da primeira soma 25% aos pontos dos abates. Esse percentual e o bônus de Tudo ou nada se somam após os multiplicadores de rota e combo. Aos 4, 9 e 15 pontos de alerta, há uma resposta especial depois de 0,9 s, renovada a cada 18 s divididos pelo fator de risco da rota. Aos 22 pontos, a nave-mãe aparece após 2,4 s com 22 de vida. Com metade da vida ou menos, o intervalo entre rajadas cai de 3,4 para 2,35 s. Ela só pode ser abatida uma vez por tentativa.
 
 A rota desconhecida sorteia os eventos sem repetição. O jogo mostra o custo antes de confirmar e impede trocas sem saldo ou que destruiriam a nave. Os efeitos terminam na saída do setor. A tecnologia adquirida no mercador continua até o fim da partida.
 
@@ -42,7 +50,7 @@ A rota desconhecida sorteia os eventos sem repetição. O jogo mostra o custo an
 
 ### Adversários e escolhas de pilotagem
 
-A partir do segundo setor, o drone de ruptura ameaça uma área fixa após chegar perto e o atirador tenta manter distância enquanto orbita o alvo. O clone desvia a atenção dos dois, e o vórtice os desloca. Uma patrulha chega a cada 15 s na rota desconhecida. A rota segura limita a dois drones simultâneos e as demais, a quatro. O contrato Cerco dobra a frequência e antecipa a primeira patrulha para o setor 1.
+A partir do segundo setor, o drone de ruptura ameaça uma área fixa após chegar perto e o atirador tenta manter distância enquanto orbita o alvo. O clone desvia a atenção dos dois, e o vórtice os desloca. Uma patrulha chega a cada 15 s na rota desconhecida. Os lançamentos comuns ficam limitados a dois drones simultâneos na rota segura e quatro nas demais. Os reforços especiais da perseguição podem ultrapassar esse limite. O contrato Cerco dobra a frequência e antecipa a primeira patrulha para o setor 1.
 
 O Aríete exige uma esquiva lateral. A Colmeia cria alvos secundários que dão pontos e podem deixar suprimentos. O Regente exige a derrota do chefe para liberar o pouso. Seus nove disparos formam um anel com uma abertura voltada para o alvo. Com metade da vida, passa a invocar drones e acelera os ataques.
 
@@ -58,9 +66,11 @@ O piloto usa a Hyperion sem equipamentos extras e as sementes de 1 a 5, mantém 
 
 | Rota | Chegadas à Terra | Mediana de voo nas vitórias | UFOs abatidos nas vitórias |
 | --- | ---: | ---: | ---: |
-| Segura | 5/5 | 1 min 52 s | 5–6 |
-| Desconhecida | 5/5 | 1 min 52 s | 5–6 |
-| Perigosa | 4/5 | 1 min 53 s | 5–6 |
+| Segura | 5/5 | 1 min 51 s | 5–6 |
+| Desconhecida | 4/5 | 1 min 49 s | 5–6 |
+| Perigosa | 2/5 | 1 min 54 s | 5–6 |
+
+Nas 11 vitórias, o piloto ativou ao menos uma evolução. Em três delas, ativou duas. Derrubou a nave-mãe duas vezes e pousou com ela ativa nas outras nove. Três das quatro derrotas aconteceram na Nebulosa. Em testes com pessoas, vale observar se os avisos da tempestade continuam legíveis quando o caçador aparece.
 
 Essas 15 tentativas verificam o percurso. O tempo exclui a leitura das cartas. A duração de uma partida humana e a dificuldade ainda precisam de testes com jogadores. Vale observar se o jogador entende quando soltar as pedras, como encontrar os transmissores e por que o pouso continua bloqueado após derrubar o Regente.
 
@@ -81,7 +91,7 @@ O primeiro protótipo do desvio colocava o portal longe demais. Só 6 das 30 ten
 
 Nenhuma das 174 simulações saiu do mundo. Segurar apenas W em Pontos resultou em derrota nas nove tentativas, incluindo as três no Fácil que antes chegavam ao fim. O mesmo conjunto de números de semente foi usado nas duas versões. A geometria e o gerador mudaram, portanto essa comparação é entre estratégias e regras, sem equivalência exata de cenários.
 
-Os testes isolados cobrem ataques dos chefes e drones, bloqueio do pouso, compras, saldo, troca de equipamentos, migração de saves, regras do desafio diário, deriva, freio, rasante, impulso, recarga durante a pausa, zoom, efeitos, navegação do menu, ré e turbo nas quatro bordas, chegada antes do portal, repetição do mapa, proteção, combustível, combo, pontuação do UFO, conquistas, virada do dia e persistência de recordes.
+Os testes isolados cobrem as ofertas em 500 sementes, as cinco fusões, o alerta da frota, a persistência da nave-mãe, ataques dos chefes e drones, bloqueio do pouso, compras, saldo, troca de equipamentos, migração de saves, regras do desafio diário, deriva, freio, rasante, impulso, recarga durante a pausa, zoom, efeitos, navegação do menu, ré e turbo nas quatro bordas, chegada antes do portal, repetição do mapa, proteção, combustível, combo, pontuação do UFO, conquistas, virada do dia e persistência de recordes.
 
 ## Diagnóstico original
 

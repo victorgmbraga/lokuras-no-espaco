@@ -72,8 +72,17 @@ void StateGame::choose(int slot)
 		if(id < E::TECH_COUNT)
 		{
 			++run.acquired;
-			++run.level[id];
-			floaters.toast(string(E::techName(id)) + "   /   Nível " + to_string(run.level[id]));
+			const auto *fusion = run.fusionFor(id);
+			int rank = run.nextRank(id);
+			if(rank > run.level[id]+1) --run.upgrades;
+			run.level[id] = rank;
+			run.focus = id;
+			if(fusion)
+			{
+				floaters.toast(string(fusion->name)+"   /   "+fusion->effect);
+				effects.burst(ship->x+ship->w/2,ship->y+ship->h/2,40,0xFFE175);
+			}
+			else floaters.toast(string(E::techName(id)) + "   /   Nível " + to_string(rank));
 		}
 		else if(id == E::TECH_COUNT) ship->hp = (std::min)(100, ship->hp+30);
 		else if(id == E::TECH_COUNT+1) fuel = fminf(100, fuel+40);
@@ -197,6 +206,11 @@ int StateGame::collisionCost(int damage)
 	int rank = run.level[E::KINETIC];
 	if(!rank) return damage;
 	ship->rechargeDash();
+	if(run.evolved(E::REACTOR))
+	{
+		fuel = fminf(100,fuel+8);
+		ship->setShield((std::max)(ship->getShieldTime(),1500));
+	}
 	effects.burst(ship->x+ship->w/2,ship->y+ship->h/2,18,0x79EAFF);
 	return (std::max)(1, damage*(85-10*rank)/100);
 }
@@ -204,8 +218,20 @@ int StateGame::collisionCost(int damage)
 void StateGame::dashModules(float x, float y)
 {
 	dashSound->play(0);
-	if(run.phaseCores)
-		ship->setShield((std::max)(ship->getShieldTime(),300+250*run.phaseCores));
+	int shield = (run.phaseCores ? 300+250*run.phaseCores : 0) + 250*run.level[E::PHASE];
+	if(shield) ship->setShield((std::max)(ship->getShieldTime(),shield));
+	ship->shortenDash(300*run.level[E::CAPACITOR]);
+	if(run.evolved(E::FORBIDDEN)) ship->setBoost(1.75f,1250);
+	if(run.level[E::ARC]) projectiles.discharge(x,y,4+4*run.level[E::ARC]);
+	if(run.level[E::REPULSE])
+	{
+		auto &shots = projectiles.allBullets();
+		float radius = 120+65*run.level[E::REPULSE];
+		shots.erase(std::remove_if(shots.begin(),shots.end(),[=](const ProjectileSystem::Bullet &b){
+			return b.enemy && hypotf(x-b.x,y-b.y) <= radius;
+		}),shots.end());
+		effects.burst(x,y,26,0x61E3F7);
+	}
 	if(run.level[E::CLONE]) radio.react(FlightRadio::CLONE);
 	else if(run.level[E::WARP]) radio.react(FlightRadio::WARP);
 	int warp = run.level[E::WARP];
@@ -219,6 +245,7 @@ void StateGame::dashModules(float x, float y)
 	int clone = run.level[E::CLONE], well = run.level[E::WELL];
 	if(clone || well)
 	{
+		cloneTimer = 0;
 		echo.x = x;
 		echo.y = y;
 		run.echoMs = 900 + 250*clone + (well && clone ? 400 : 0);
@@ -231,6 +258,8 @@ void StateGame::updateModules(int dt)
 	run.retreatMs = (std::max)(0, run.retreatMs-dt);
 	int engine = run.level[E::UNSTABLE];
 	float factor = engine ? 1 + (100-ship->hp)*(15+10*engine)*.0001f : 1;
+	factor *= 1+.10f*run.level[E::OVERDRIVE];
+	if(run.sector) updateCompanions(dt);
 	ship->setEngine(factor * (run.hull == Hangar::VESPER ? 1.18f : run.hull == Hangar::ATLAS ? .86f : 1.f));
 	int magnet = run.level[E::MAGNET];
 	if(magnet)
@@ -242,6 +271,19 @@ void StateGame::updateModules(int dt)
 			pull(item->x,item->y,dx,dy,static_cast<float>(180+100*magnet),.62f*dt);
 			item->baseY += item->y-old;
 		}
+	if(run.evolved(E::SINGULARITY))
+	{
+		float x = ship->x+ship->w/2, y = ship->y+ship->h/2;
+		for(auto &s : beam.scrap) pull(s.x,s.y,x-s.x,y-s.y,520,.45f*dt);
+		for(auto &a : asteroidArray)
+			pull(a->x,a->y,x-a->x-a->w/2,y-a->y-a->h/2,520,.27f*dt);
+		for(auto &item : powerUpArray)
+		{
+			float old = item->y;
+			pull(item->x,item->y,x-item->x-item->w/2,y-item->y-item->h/2,700,.85f*dt);
+			item->baseY += item->y-old;
+		}
+	}
 	int well = run.level[E::WELL];
 	if(run.echoMs <= 0 || !well) return;
 	float range = static_cast<float>(190 + 70 * well);
@@ -284,30 +326,44 @@ void StateGame::updatePause()
 	{
 		string route = run.event != E::NONE ? E::eventName(run.event) : E::routeName(run.route);
 		centered(*loadout, string(Hangar::shipName(run.hull)) + "    /    " +
-		         Hangar::contractName(run.contract) + "    /    " + route, 348);
-		centered(*sectorTip, E::briefing(run.sector), 480);
+		         Hangar::contractName(run.contract) + "    /    " + route, 161);
+		centered(*sectorTip, E::briefing(run.sector), 187);
 		static const char *goals[] = {"", "Use o feixe em todas as peças", "Passe por todas as brechas sem errar",
 			"Evite todas as descargas", "Evite os dois núcleos", "Capture um drone na estação", "Proteja a Terra sem impactos"};
 		string status = run.mission.steps >= run.mission.goal(run.sector) ? (run.mission.bonus ? "Recebido" : "Perdido") :
 		                run.mission.bonus ? "Ativo" : run.sector == 5 ? "Pendente" : "Perdido";
-		centered(*bonusLabel, status+"   /   "+goals[run.sector]+"   /   +300 pontos e +15% de combustível",506);
+		centered(*bonusLabel, status+"   /   "+goals[run.sector]+"   /   +300 pts, +15% tanque, nível extra",214);
+		string detail = run.wanted.motherHP ? "Derrube a nave-mãe para limpar a ficha" :
+		                run.wanted.defeated ? "Nave-mãe abatida   /   Limite de 4 estrelas" :
+		                "Abates e capturas atraem reforços";
+		centered(*pursuitTip,detail+"   /   +"+to_string(25*(run.wanted.rank-1))+"% por abate   /   Níveis extras "+to_string(run.upgrades),245);
 	}
-	string rows[2];
+	std::array<string,8> rows;
 	int count = 0;
 	for(int i = 0; i < E::TECH_COUNT; ++i)
 	{
 		if(!run.level[i]) continue;
-		size_t rowIdx = static_cast<size_t>((std::min)(1, count / 4));
-		++count;
-		string &row = rows[rowIdx];
+		string &row = rows[count++ / 3];
 		if(!row.empty()) row += "    /    ";
 		row += string(E::techName(i)) + " " + to_string(run.level[i]);
 	}
 	if(!count) rows[0] = "Derrube um UFO para escolher uma tecnologia";
 	if(run.sector && rows[1].empty())
 		rows[1] = "E   /   Rocha protege ou voa ao soltar   •   Drone vira aliado   •   Destroços dão combustível";
-	centered(*modules[0], rows[0], 426);
-	centered(*modules[1], rows[1], 456);
+	int y = run.sector ? 410 : 425;
+	for(size_t i = 0; i < rows.size(); ++i)
+	{
+		centered(*modules[i], rows[i], y);
+		if(!rows[i].empty()) y += 21;
+	}
+	for(int i = 0; i < E::EVOLUTION_COUNT; ++i)
+	{
+		const auto &r = E::recipes[i];
+		bool active = run.evolved(static_cast<E::Evolution>(i));
+		centered(*evolutions[i],active ? string(r.name)+"   /   "+r.effect : "",y);
+		if(active) y += 21;
+	}
+	pauseBottom = run.sector ? y+17 : 532;
 }
 
 void StateGame::renderFields(float cameraX, float cameraY)
@@ -341,6 +397,7 @@ void StateGame::renderFields(float cameraX, float cameraY)
 
 void StateGame::renderModules(float cameraX, float cameraY)
 {
+	if(run.sector && ship) renderCompanions(cameraX,cameraY);
 	if(run.sector == 3 && ship)
 	{
 		SpaceArt::fog(static_cast<int>(ship->x+ship->w/2-cameraX),
@@ -383,4 +440,74 @@ void StateGame::renderModules(float cameraX, float cameraY)
 				SDLBase::drawRect(x-39,y+j,78,2,0x5EB2C7);
 		}
 	}
+}
+
+void StateGame::updateCompanions(int dt)
+{
+	int engineer = run.level[E::ENGINEER];
+	bool army = run.evolved(E::ARMY) && run.echoMs;
+	if(!engineer && !army) return;
+	float tx, ty;
+	if(run.wanted.motherHP)
+	{
+		tx = run.wanted.x;
+		ty = run.wanted.y;
+	}
+	else if(ufo)
+	{
+		tx = ufo->x+ufo->w/2;
+		ty = ufo->y+ufo->h/2;
+	}
+	else if(!fleet.allDrones().empty())
+	{
+		tx = fleet.allDrones().front().x;
+		ty = fleet.allDrones().front().y;
+	}
+	else return;
+	auto fire = [&](float x, float y) {
+		float a = atan2f(ty-y,tx-x);
+		projectiles.allBullets().emplace_back(x,y,.86f*cosf(a),.86f*sinf(a),1300,1,60,false);
+	};
+	if(engineer && (droneTimer -= dt) <= 0)
+	{
+		int size = run.evolved(E::PIRATES) ? 3 : 1;
+		for(int i = 0; i < size; ++i)
+			fire(ship->x+ship->w/2+(i-1)*70,ship->y+ship->h/2+65);
+		droneTimer = 2200-400*engineer;
+	}
+	if(army && (cloneTimer -= dt) <= 0)
+	{
+		for(int side : {-1,1}) fire(echo.x+side*105,echo.y);
+		cloneTimer = 420;
+	}
+}
+
+void StateGame::renderCompanions(float cx, float cy)
+{
+	int x = static_cast<int>(ship->x+ship->w/2-cx), y = static_cast<int>(ship->y+ship->h/2-cy);
+	if(run.evolved(E::SINGULARITY))
+		for(int i = 0; i < 24; ++i)
+		{
+			float a = i*PI/12+(GameSettings::reduceFlash() ? 0 : run.elapsed*.002f);
+			SDLBase::drawRect(x+static_cast<int>(100*cosf(a)),y+static_cast<int>(100*sinf(a)),5,5,0xC79DFF);
+		}
+	if(run.level[E::ENGINEER])
+	{
+		int size = run.evolved(E::PIRATES) ? 3 : 1;
+		for(int i = 0; i < size; ++i)
+		{
+			int px = x+(i-1)*70;
+			SDLBase::drawRect(px-14,y+62,28,7,0x73A5DB);
+			SDLBase::drawRect(px-7,y+58,14,15,0x2C3967);
+			SDLBase::drawRect(px-4,y+60,8,8,0xFFE797);
+		}
+	}
+	if(run.echoMs && run.evolved(E::ARMY))
+		for(int side : {-1,1})
+		{
+			int px = static_cast<int>(echo.x-cx)+side*105, py = static_cast<int>(echo.y-cy);
+			shipSprite->render(px-47,py-50);
+			for(int j = -42; j <= 42; j+=7)
+				SDLBase::drawRect(px-39,py+j,78,2,0xD5A5FE);
+		}
 }

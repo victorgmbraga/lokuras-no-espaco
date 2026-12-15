@@ -12,7 +12,20 @@
 // Setores sao numerados de 1 a 6. Zero e um dos modos curtos.
 struct Expedition
 {
-	enum Tech { MAGNET, WARP, CLONE, KINETIC, WELL, RECYCLE, UNSTABLE, TECH_COUNT };
+	enum Tech {
+		MAGNET, WARP, CLONE, KINETIC, WELL, RECYCLE, UNSTABLE,
+		ABDUCTION, REPULSE, MASS, CHRONO, CAPACITOR, PHASE, ENGINEER, REPAIR,
+		COOLER, ECONOMY, RAPID, ARC, CHAIN, RESONANCE, FURY, OVERDRIVE, RISK, TECH_COUNT
+	};
+	enum Evolution { SINGULARITY, ARMY, REACTOR, FORBIDDEN, PIRATES, EVOLUTION_COUNT };
+	struct Recipe { Tech a, b; const char *name, *effect; };
+	static const Recipe recipes[EVOLUTION_COUNT];
+	bool evolved(Evolution id) const;
+	int nextRank(int id) const;
+	const Recipe *fusionFor(int id) const;
+	const char *family(int id) const;
+	std::string techDetail(int id) const;
+	std::string techValue(int id) const;
 	enum Route { SAFE, UNKNOWN, DANGER, START };
 	enum Event { STATION, HITCHHIKER, WORMHOLE, STALKER, TRADER, RELAY, SALVAGE, NONE };
 	enum Panel { FLIGHT, TECHNOLOGY, ROUTE, ENCOUNTER };
@@ -39,6 +52,7 @@ struct Expedition
 	int echoMs = 0, retreatMs = 0, pulseMs = 0;
 	float originX = 0, originY = 0, impactX = 0, impactY = 0;
 	bool passenger = false;
+	int focus = -1, upgrades = 0;
 	int phaseCores = 0; // Tecnologia roubada, persiste entre setores.
 
 	struct Mission
@@ -49,12 +63,23 @@ struct Expedition
 		int goal(int sector) const
 		{
 			static const int goals[] = {0,5,4,3,6,4,5};
-			return goals[sector];
+			return sector >= 0 && sector <= LAST ? goals[sector] : 0;
 		}
 	} mission;
 
 	void begin(unsigned mapSeed);
 	void draft();
+
+	struct Pursuit
+	{
+		int alert = 0, responseMs = 0, rank = 1;
+		int motherHP = 0, volley = 0, escort = 0;
+		float x = 0, y = 0;
+		bool defeated = false;
+		static constexpr int MAX_HP = 22;
+		const char *name() const;
+		bool provoke(int amount);
+	} wanted;
 	void next(Route choice);
 	int required() const { return sector == 1 ? 110000 : 220000; }
 	int percent() const { return ready || charge >= required() ? 100 : charge * 100 / required(); }
@@ -66,7 +91,7 @@ class ChoicePanel
 {
 	struct Card
 	{
-		std::unique_ptr<Text> title, subtitle, detail, extra;
+		std::unique_ptr<Text> title, subtitle, detail, extra, affinity;
 		int icon = 0, color = 0;
 	};
 	std::array<Card,3> cards;

@@ -8,12 +8,29 @@
 void ProjectileSystem::clearSector()
 {
 	bullets.clear();
+	discharges.clear();
 	impacts.clear();
 }
 
 void ProjectileSystem::resetStats()
 {
 	enemyShots = 0;
+}
+
+// Abates acontecem durante a iteração dos tiros. Só insira a descarga no próximo passo.
+void ProjectileSystem::discharge(float x, float y, int count)
+{
+	for(int i = 0; i < count; ++i)
+	{
+		float a = i*2*PI/count;
+		discharges.emplace_back(x,y,.6f*cosf(a),.6f*sinf(a),650,1,70,false);
+	}
+}
+
+void ProjectileSystem::releaseDischarges()
+{
+	bullets.insert(bullets.end(),discharges.begin(),discharges.end());
+	discharges.clear();
 }
 
 void ProjectileSystem::addPlayerShot(const AccObject &ship)
@@ -57,7 +74,7 @@ void ProjectileSystem::addEnemyShot(float fromX, float fromY, float targetX, flo
 
 bool ProjectileSystem::hitTest(const Bullet &bullet, const GameObject &object)
 {
-	const float raio = !bullet.enemy && bullet.damage > 1 ? 15.0f : 4.0f;
+	const float raio = bullet.rock ? 15.0f : 4.0f;
 	return bullet.x + raio >= object.x &&
 	       bullet.x - raio <= object.x + object.w &&
 	       bullet.y + raio >= object.y &&
@@ -92,10 +109,11 @@ void ProjectileSystem::updateImpacts(int dt)
 		[](const Impact &i) { return i.life <= 0; }), impacts.end());
 }
 
-bool ProjectileSystem::advanceAndCheckWall(Bullet &b, int dt, const TileMap *tileMap, FlightEffects &effects)
+bool ProjectileSystem::advanceAndCheckWall(Bullet &b, int dt, const TileMap *tileMap, FlightEffects &effects, int slow)
 {
-	b.x += b.vx * dt;
-	b.y += b.vy * dt;
+	float travel = b.enemy ? dt*(1-.10f*slow) : dt;
+	b.x += b.vx * travel;
+	b.y += b.vy * travel;
 	b.life -= dt;
 	if(b.life <= 0)
 		return true;
@@ -170,7 +188,7 @@ void ProjectileSystem::renderBullets(float cameraX, float cameraY) const
 
 		if(!GameSettings::reduceFlash())
 			SpaceArt::glow(bx, by, b.enemy ? SpaceArt::AMBER : SpaceArt::CYAN);
-		if(!b.enemy && b.damage > 1)
+		if(b.rock)
 		{
 			SDLBase::drawLine(tx,ty,bx,by,0xFFCA76,1);
 			SDLBase::drawCircle(bx,by,15,0xFFCA76);

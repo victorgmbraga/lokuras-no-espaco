@@ -53,7 +53,7 @@ class HUD
 		void render(bool roomForHints);
 		void setSector(int sector, int percent, const std::string &objective);
 		void refreshRadio();
-		void renderPause();
+		void renderPause(int bottom);
 		void setFlight(const AccObject &ship);
 		void setLife(int life);
 		void setFuel(int fuel);

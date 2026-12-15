@@ -30,7 +30,7 @@ O feixe aquece mais rápido com carga. Cabem duas pedras. A 100% de calor, a nav
 
 ### Missões da Jornada
 
-Use `Esc` para consultar a missão e o desafio opcional. Cada desafio cumprido dá **300 pontos e até 15% do tanque** ao completar o objetivo do setor.
+Use `Esc` para consultar a missão e o desafio opcional. Cada desafio cumprido dá **300 pontos, até 15% do tanque e um nível extra** ao completar o objetivo do setor. O nível extra fica disponível para a próxima instalação que puder aproveitá-lo.
 
 | Setor | Missão | Desafio opcional |
 | --- | --- | --- |
@@ -63,6 +63,22 @@ O **Batedor** persegue você no primeiro setor. A partir do segundo, patrulhas e
 - **Colmeia** nos setores 3 e 5. Lança drones com mais frequência quando perde metade da vida. Na Colônia, já começa atirando.
 - **Regente** no Sistema Solar. Combina investidas com um anel de projéteis e chama reforços na segunda metade da luta. Procure a abertura no anel. Se o Regente sobreviver à defesa da Terra, cruze os círculos de pulso para atingi-lo.
 
+### Procurado pela frota
+
+As estrelas no canto superior direito indicam a resposta da frota na Jornada. Um abate comum acrescenta 1 ponto de alerta, capturar um drone acrescenta 2, derrubar um UFO acrescenta 3 e capturá-lo acrescenta 5 no total. A perseguição continua entre setores.
+
+| Estrelas | Alerta | Resposta | Bônus por abate |
+| --- | ---: | --- | ---: |
+| ★ | 0 | Patrulhas normais | 0% |
+| ★★ | 4 | Interceptador rápido | 25% |
+| ★★★ | 9 | Caçador de recompensa com tiro triplo | 50% |
+| ★★★★ | 15 | Esquadrão de elite com dois atiradores e um interceptador | 75% |
+| ★★★★★ | 22 | Nave-mãe com rajadas em leque e escolta | 100% |
+
+A **nave-mãe** conserva a vida entre setores. Abatê-la dá 1.600 pontos, até 30% do tanque, quatro segundos de escudo e um nível extra. O alerta volta a zero e pode subir até quatro estrelas pelo resto da tentativa. Você também pode escapar e pousar com ela em campo. A vitória continua dependendo da defesa da Terra e da derrota do Regente.
+
+![Nave-mãe e escolta com cinco estrelas de alerta na Jornada](docs/nave-mae.png)
+
 ### Hangar e progresso permanente
 
 Pressione **`G` no menu** ou clique em **Hangar**. Use `1` a `6` ou ← e → para trocar de categoria. Use ↑ e ↓ para inspecionar cada opção. Confirme a compra com `Enter` ou clique no botão de compra. Depois de desbloquear um item, você pode equipá-lo de graça. Volte com `Esc` ou `G`.
@@ -84,7 +100,9 @@ Toda vitória ou derrota rende sucata. Abandonar a partida pelo menu não rende 
 
 ### Tecnologias alienígenas
 
-Em qualquer modo, derrubar um UFO pausa a ação e oferece três opções. Escolha uma para o resto da partida. Repetir uma tecnologia aumenta seu nível até 3. Quando restarem menos de três tecnologias disponíveis, as vagas livres oferecem reparo, combustível ou pontos. Consulte os níveis com `Esc`.
+Em qualquer modo, derrubar um UFO pausa a ação e oferece três opções. Escolha uma para o resto da partida. Repetir uma tecnologia aumenta seu nível até 3. Quando restarem menos de três tecnologias disponíveis, as vagas livres oferecem reparo, combustível ou pontos. Consulte os níveis com `Esc`. Na Jornada, os **24 módulos** se dividem em cinco famílias. As cartas priorizam o último módulo instalado e um parceiro compatível, com uma vaga livre para experimentar. Os níveis extras se acumulam e são aplicados automaticamente, um por instalação, quando houver espaço para ganhar dois níveis.
+
+Travessia e Pontos usam os sete módulos originais, também disponíveis na Jornada.
 
 | Tecnologia | Efeito |
 | --- | --- |
@@ -97,6 +115,31 @@ Em qualquer modo, derrubar um UFO pausa a ação e oferece três opções. Escol
 | Motor instável | A nave acelera e ganha velocidade máxima à medida que perde vida. |
 
 Combine **clone e buraco negro** para manter a distração e o vórtice por mais 0,4 s. Com o motor de dobra, você já estará longe da cópia quando a perseguição mudar de alvo.
+
+Os outros 17 módulos são exclusivos da Jornada.
+
+| Família | Módulos e efeitos por nível |
+| --- | --- |
+| Gravidade | **Abdução ampliada** soma 40 px ao alcance do feixe. **Repulsor** dissipa tiros a até 185, 250 ou 315 px ao usar o impulso. **Massa orbital** aumenta o dano da pedra em 2. |
+| Dobra espacial | **Bolha temporal** reduz a velocidade dos tiros inimigos em 10%. **Dobra rápida** reduz a recarga do impulso em 300 ms. **Casco de fase** protege por 250 ms extras a cada impulso. |
+| Engenharia | **Engenharia de drones** dá uma escolta que atira a cada 1,8, 1,4 ou 1 s. **Nanorreparo** recupera 1 de vida por abate. **Radiador** aumenta a dissipação em 50%. **Propulsão eficiente** economiza 12% do consumo contínuo. |
+| Energia alienígena | **Oscilador** reduz o intervalo entre tiros em 30 ms. **Arco de plasma** dispara 8, 12 ou 16 raios ao usar o impulso. **Reação em cadeia** solta 3 raios por abate e **Ressonância** aumenta em 1 o dano dos pulsos. |
+| Instabilidade | **Sobrecarga** troca 0,2% do tanque por 1 de dano adicional por tiro. **Turbina voraz** dá 10% de velocidade por 20% de consumo extra. **Tudo ou nada** dá 25% de pontos adicionais por abate e aumenta em 2 o dano recebido de cada tiro. |
+
+A indicação **Afinidade** aparece quando há um parceiro instalado. **Evolui** indica que a escolha ativa uma fusão. Os dois módulos continuam funcionando e o novo efeito fica ativo até o fim da tentativa.
+
+<details>
+<summary>Revelar as cinco evoluções secretas e suas combinações no nível 3</summary>
+
+| Par | Evolução | Efeito |
+| --- | --- | --- |
+| Ímã + Buraco negro | Singularidade ambulante | A nave atrai asteroides e destroços e amplia o alcance sobre cristais. |
+| Clone + Motor de dobra | Exército holográfico | Duas cópias atiram ao lado da isca do impulso. |
+| Escudo cinético + Reciclagem | Reator de impacto | Colisões recuperam até 8% do tanque e dão 1,5 s de escudo. |
+| Motor instável + Motor de dobra | Velocidade proibida | O impulso dá turbo de 1,75× por 1,25 s. |
+| Abdução ampliada + Engenharia de drones | Frota pirata | Três drones permanentes acompanham a nave. |
+
+</details>
 
 ![Escolha de tecnologia após derrotar um UFO](docs/tecnologias.png)
 

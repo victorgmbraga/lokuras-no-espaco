@@ -127,8 +127,26 @@ void FleetDirector::launchDrone(float x, float y, bool gunner, Expedition::Route
 {
 	if(drones.size() >= (route == Expedition::SAFE ? 2u : 4u)) return;
 	drones.push_back({bound(x, 20, worldWidth), bound(y, 20, worldHeight), gunner,
-	                  gunner ? 2 : 1, gunner ? 1800 : -1, 19000});
+	                  gunner ? 2 : 1, gunner ? 1800 : -1, 19000, PATROL});
 	effects.burst(x, y, 12, gunner ? 0xE688FF : 0xFF984C);
+}
+
+void FleetDirector::deployResponse(int rank, float sx, float sy, int width, int height, FlightEffects &effects)
+{
+	// Priorize uma nova resposta sem remover as patrulhas normais.
+	drones.erase(std::remove_if(drones.begin(),drones.end(),[](const Drone &d){
+		return d.role != PATROL;
+	}),drones.end());
+	float x = sx < width/2 ? sx+560 : sx-560;
+	Role role = rank == 2 ? INTERCEPTOR : rank == 3 ? HUNTER : ELITE;
+	int count = role == ELITE ? 3 : 1;
+	for(int i = 0; i < count; ++i)
+	{
+		float y = bound(sy+(i == 0 ? 0 : i == 1 ? -175 : 175),35,height);
+		bool ranged = role == HUNTER || (role == ELITE && i != 0);
+		drones.push_back({x,y,ranged,role == HUNTER ? 4 : 2,ranged ? 1600+350*i : -1,15500,role});
+		effects.burst(x,y,12,0xFF915B);
+	}
 }
 
 void FleetDirector::updateDrones(int dt, float sx, float sy, bool decoy, float echoX, float echoY,
@@ -153,7 +171,8 @@ void FleetDirector::updateDrones(int dt, float sx, float sy, bool decoy, float e
 		dy /= distance;
 		if(d.gunner)
 		{
-			float v = fminf(.20f, fmaxf(-.15f, (distance - 265) * .002f));
+			bool hunter = d.role == HUNTER;
+			float v = fminf(hunter ? .32f : .20f, fmaxf(-.15f, (distance - (hunter ? 185 : 265)) * .002f));
 			d.x += (dx*v - dy*.11f) * dt;
 			d.y += (dy*v + dx*.11f) * dt;
 			d.timer -= dt;
@@ -161,7 +180,10 @@ void FleetDirector::updateDrones(int dt, float sx, float sy, bool decoy, float e
 			   ProjectileSystem::lineIsClear(tileMap, d.x, d.y, d.x + dx*distance, d.y + dy*distance))
 			{
 				projectiles.addEnemyShot(d.x, d.y, d.x + dx, d.y + dy, .30f, GameSettings::enemyShotDamage(), 0);
-				d.timer = static_cast<int>(2600 * GameSettings::enemyShotMult());
+				if(hunter)
+					for(int offset : {-16,16})
+						projectiles.addEnemyShot(d.x,d.y,d.x+dx,d.y+dy,.30f,GameSettings::enemyShotDamage(),offset);
+				d.timer = static_cast<int>((d.role == PATROL ? 2600 : 1900) * GameSettings::enemyShotMult());
 			}
 		}
 		else
@@ -169,8 +191,9 @@ void FleetDirector::updateDrones(int dt, float sx, float sy, bool decoy, float e
 			if(d.timer < 0 && distance < 120) d.timer = 950;
 			if(d.timer < 0)
 			{
-				d.x += dx * .28f * dt;
-				d.y += dy * .28f * dt;
+				float speed = d.role == PATROL ? .28f : .43f;
+				d.x += dx * speed * dt;
+				d.y += dy * speed * dt;
 			}
 			else if((d.timer -= dt) <= 0)
 			{
@@ -241,7 +264,16 @@ void FleetDirector::render(float cx, float cy, const FollowerObject *ufo, int el
 			SDLBase::drawCircle(x, y, 20 + 118 * (950 - d.timer) / 950, 0xFFE082);
 		}
 		SpaceArt::glow(x, y, d.gunner ? SpaceArt::VIOLET : SpaceArt::AMBER);
-		hull(x, y, d.gunner ? gunner : seeker, 7, 4, d.gunner ? 0xED85FF : 0xFF8549);
+		if(d.role == PATROL)
+			hull(x, y, d.gunner ? gunner : seeker, 7, 4, d.gunner ? 0xED85FF : 0xFF8549);
+		else
+		{
+			static const char *hunter[] = {"    k","ks ak","bsabk","wwask","aabsk","bsak","  k"};
+			static const char *dart[] = {"  k  "," k sk","asak","wwbsk","asak"," k sk","  k"};
+			int tint = d.role == ELITE ? 0xFF4D82 : d.role == HUNTER ? 0xFFCE58 : 0x74E5FF;
+			hull(x,y,d.gunner ? hunter : dart,7,5,tint);
+			for(int i = 0; i < d.hp; ++i) SDLBase::drawRect(x-4*d.hp+8*i,y-27,6,3,tint);
+		}
 	}
 	if(!ufo || attack.kind == SCOUT) return;
 	int x = static_cast<int>(ufo->x + ufo->w/2 - cx);

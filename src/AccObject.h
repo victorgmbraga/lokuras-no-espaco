@@ -48,6 +48,7 @@ class AccObject: public GameObject
 		void render(float cameraX, float cameraY) override;
 		void update(int dt) override;
 		void stop();
+		void shortenDash(int ms) { recharge = ms < recharge ? recharge-ms : 0; }
 		void rechargeDash() { recharge = 0; }
 		bool consumeDash();
 		void setEngine(float factor) { engine = factor; }

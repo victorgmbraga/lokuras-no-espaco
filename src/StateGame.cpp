@@ -152,6 +152,10 @@ void StateGame::load(int stack)
 	beamLabel.reset(new Text(UI_FONT, "", 13, 0, {140,245,238,255}, 24, 113));
 	bonusLabel.reset(new Text(UI_FONT, "", 14, 0, {251,207,132,255}));
 	targetLabel.reset(new Text(UI_FONT, "", 15, 0, {120, 249, 234, 255}));
+	pursuitTip.reset(new Text(UI_FONT,"",14,0,{243,172,125,255}));
+	wantedTitle.reset(new Text(UI_FONT,"PROCURADO",13,0,{255,209,144,255},SCREEN_W-265,83));
+	wantedLabel.reset(new Text(UI_FONT, "", 13, 0, {255,209,144,255}));
+	for(auto &line : evolutions) line.reset(new Text(UI_FONT, "", 15, 0, {255,212,113,255}));
 	for(auto &line : modules) line.reset(new Text(UI_FONT, "", 15, 0, {140, 226, 250, 255}));
 	loadout.reset(new Text(UI_FONT, "", 15, 0, {255, 208, 143, 255}));
 	sectorTip.reset(new Text(UI_FONT, "", 15, 0, {207, 222, 248, 255}));
@@ -246,6 +250,9 @@ void StateGame::createSector(int health)
 	earth.reset(arrival ? new Earth(earthSprite.get(), 0, 0, 100) : NULL);
 
 	beam = TractorBeam();
+	droneTimer = cloneTimer = 0;
+	run.wanted.x = worldWidth-220.f;
+	run.wanted.y = 230.f;
 	fleet.resetSector();
 	ufo.reset(new FollowerObject(ufoSprite.get(), 0, 0));
 	ufo->setHitbox(80, 48);
@@ -373,6 +380,13 @@ void StateGame::addKillScore(int base, float x, float y)
 		beam.scrap.push_back({x,y,12000});
 	}
 	int pontos = static_cast<int>(base * comboMult) * (run.route == Expedition::DANGER ? 2 : 1);
+	if(run.sector)
+	{
+		pontos += pontos*(run.wanted.rank-1+run.level[Expedition::RISK])/4;
+		provoke(base >= 300 ? 3 : 1);
+		if(ship && ship->hp > 0) ship->hp = (std::min)(100,ship->hp+run.level[Expedition::REPAIR]);
+		projectiles.discharge(x,y,3*run.level[Expedition::CHAIN]);
+	}
 	score += pontos;
 
 	char buf[24];
@@ -707,6 +721,7 @@ void StateGame::supplyReserve()
 void StateGame::updateFuel(int dt)
 {
 	float drain = GameSettings::fuelDrainPerSec() * (run.passenger ? 1.4f : 1.f);
+	drain *= (1-.12f*run.level[Expedition::ECONOMY])*(1+.20f*run.level[Expedition::OVERDRIVE]);
 	if(run.contract == Hangar::VACUUM) drain *= 1.5f;
 	fuel = fmaxf(0, fuel - drain * dt / 1000.0f);
 	hud->setFuel(static_cast<int>(ceilf(fuel)));
@@ -799,6 +814,10 @@ int StateGame::unload()
 	bonusLabel.reset();
 	sectorTip.reset();
 	loadout.reset();
+	wantedLabel.reset();
+	pursuitTip.reset();
+	wantedTitle.reset();
+	for(auto &m : evolutions) m.reset();
 	for(auto &m : modules) m.reset();
 
 	sfxPickup.reset();
@@ -899,6 +918,7 @@ void StateGame::checkCollision(int /*dt*/)
 			}
 			if(invulnTime <= 0)
 			{
+				b->damage += 2*run.level[Expedition::RISK];
 				damageShip(b->damage, "Tiro inimigo");
 				sfx->play(0);
 				invulnTime = 800;
@@ -1030,11 +1050,14 @@ void StateGame::checkCollision(int /*dt*/)
 void StateGame::updateBullets(int dt)
 {
 	projectiles.updateImpacts(dt);
+	projectiles.releaseDischarges();
 
 	auto &bullets = projectiles.allBullets();
 	for(auto it = bullets.begin(); it != bullets.end(); )
 	{
-		bool remove = projectiles.advanceAndCheckWall(*it, dt, tileMap.get(), effects);
+		bool remove = projectiles.advanceAndCheckWall(*it, dt, tileMap.get(), effects, run.level[Expedition::CHRONO]);
+		if(!remove && !it->enemy && run.wanted.motherHP > 0)
+			remove = hitMother(*it);
 
 		if(!remove && !it->enemy)
 		{
@@ -1363,7 +1386,7 @@ int StateGame::dangerLevel() const
 	if(!ship)
 		return 0;
 	float sx = ship->x + ship->w/2, sy = ship->y + ship->h/2;
-	if(ship->hp <= 25 || fleet.isSpecialThreatActive() ||
+	if(ship->hp <= 25 || run.wanted.motherHP > 0 || fleet.isSpecialThreatActive() ||
 	   (ufo && fleet.currentAttack().kind == FleetDirector::REGENT) ||
 	   (run.sector == 3 && run.stormX && run.stormClock < 2400 && fabsf(sx - run.stormX) < 115))
 		return 2;
@@ -1496,6 +1519,7 @@ int StateGame::update(int dt)
 	{
 		float sx = ship->x + ship->w/2, sy = ship->y + ship->h/2;
 		bool decoy = run.echoMs > 0 && run.level[Expedition::CLONE];
+		updatePursuit(dt);
 		fleet.updateDrones(dt, sx, sy, decoy, echo.x, echo.y, run, worldWidth, worldHeight,
 		                   tileMap.get(), projectiles, effects,
 		                   [this, sx, sy](float dx, float dy) {
@@ -1544,7 +1568,13 @@ int StateGame::update(int dt)
 	{
 		tutShotDone = true;
 		projectiles.addPlayerShot(*ship);
-		shootCooldown = 220;
+		int fury = run.level[Expedition::FURY];
+		if(fury && fuel >= .2f*fury)
+		{
+			fuel -= .2f*fury;
+			projectiles.allBullets().back().damage += fury;
+		}
+		shootCooldown = 220-30*run.level[Expedition::RAPID];
 	}
 	updateBullets(dt);
 	if(run.panel != Expedition::FLIGHT)
@@ -1618,12 +1648,12 @@ int StateGame::update(int dt)
 	if(debugMs >= 200)
 	{
 		debugMs = 0;
-		char buf[448];
+		char buf[576];
 		snprintf(buf, sizeof(buf),
 			"{\"t\":%d,\"st\":%d,\"p\":%d,\"x\":%.0f,\"y\":%.0f,\"r\":%.1f,"
 			"\"uh\":%d,\"um\":%d,\"ux\":%.0f,\"uy\":%.0f,\"w\":%d,\"k\":%d,"
 			"\"tp\":%d,\"tt\":%d,\"tm\":%d,\"es\":%d,\"f\":%.0f,\"sc\":%d,\"cb\":%d,"
-			"\"dash\":%d,\"assist\":%d,\"view\":%d,\"sector\":%d,\"heat\":%d,\"modules\":%d,\"radio\":%d,\"musicLayers\":%d}",
+			"\"dash\":%d,\"assist\":%d,\"view\":%d,\"sector\":%d,\"heat\":%d,\"modules\":%d,\"wanted\":%d,\"alert\":%d,\"techCount\":%d,\"radio\":%d,\"musicLayers\":%d}",
 			gameTimeMs, returnState, ship ? ship->hp : -1,
 			static_cast<double>(ship ? ship->x : -1.0f), static_cast<double>(ship ? ship->y : -1.0f),
 			static_cast<double>(ship ? ship->getRotation() : 0.0f),
@@ -1635,6 +1665,7 @@ int StateGame::update(int dt)
 			projectiles.enemyShotsFired(), static_cast<double>(fuel), score, comboStreak,
 			ship ? ship->dashCooldown() : 0, static_cast<int>(GameSettings::assist()),
 			Camera::getInstance().width(), run.sector, beam.heat, run.acquired,
+			run.sector ? run.wanted.rank : 0, run.wanted.alert, static_cast<int>(Expedition::TECH_COUNT),
 			static_cast<int>(PlayStats::radioOn()),
 			music ? 0 : Mix_Playing(0) + Mix_Playing(1) + Mix_Playing(2));
 
@@ -1662,6 +1693,8 @@ void StateGame::renderNavigation(float cameraX, float cameraY)
 		return;
 	float sx = ship->x + ship->w/2 - cameraX;
 	float sy = ship->y + ship->h/2 - cameraY;
+	if(run.wanted.motherHP > 0)
+		drawMarker(run.wanted.x-cameraX,run.wanted.y-cameraY,sx,sy,0xFF974F,UFO_MARK);
 	if(ufo)
 		drawMarker(ufo->x + ufo->w/2 - cameraX, ufo->y + ufo->h/2 - cameraY, sx, sy, 0xFF5757, UFO_MARK);
 	if(run.sector == 3 && !run.ready && hypotf(run.targetX-cameraX-sx,run.targetY-cameraY-sy) > 380)
@@ -1764,6 +1797,7 @@ void StateGame::render()
 		}
 	}
 
+	if(run.sector && ship) renderPursuit(cameraX,cameraY);
 	fleet.render(cameraX, cameraY, ufo.get(), run.elapsed);
 	if(ufo && fleet.currentAttack().kind == FleetDirector::SCOUT)
 	{
@@ -1837,6 +1871,7 @@ void StateGame::render()
 		for(int i = 0; i < Expedition::TECH_COUNT; ++i)
 			if(run.level[i])
 			{
+				if(x > 310) break;
 				SDLBase::drawRect(x - 11, 77, 23, 26, 0x091323);
 				ChoicePanel::icon(i, x, 89, 0x89EFFB, 2);
 				SDLBase::drawRect(x - 8, 98, run.level[i] * 5, 2, 0xBFA0FC);
@@ -1847,6 +1882,7 @@ void StateGame::render()
 	{
 		SDLBase::drawRect(16,107,static_cast<int>(beamLabel->getWidth())+16,27,0x081326);
 		beamLabel->render();
+		renderWanted();
 		SDLBase::drawRect(16,132,static_cast<int>((beamLabel->getWidth()+16)*beam.heat/TractorBeam::HEAT_LIMIT),3,
 		                  beam.overheated || beam.heat > 7500 ? 0xFF8160 : 0x63F5DE);
 	}
@@ -1857,8 +1893,10 @@ void StateGame::render()
 
 	if(paused)
 	{
-		hud->renderPause();
+		hud->renderPause(pauseBottom);
+		if(run.sector) pursuitTip->render();
 		for(const auto &line : modules) line->render();
+		for(const auto &line : evolutions) line->render();
 		sectorTip->render();
 		if(run.sector) bonusLabel->render();
 		loadout->render();

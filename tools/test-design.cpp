@@ -337,7 +337,7 @@ static void testBeam(Uint8 *keys)
 	im.injectMouseDown(3,true);
 	p.updateBeam(16);
 	im.injectMouseDown(3,false);
-	assert(p.fleet().allDrones().empty() && beam.ally == 12000);
+	assert(p.fleet().allDrones().empty() && beam.ally == 12000 && p.run().wanted.alert == 2);
 	p.updateBeam(16);
 	assert(!p.projectiles().empty() && !p.projectiles().allBullets().back().enemy);
 	p.updateBeam(12000);
@@ -524,9 +524,9 @@ static void testJourney()
 		assert(p.run().mission.steps == n+1 && !p.run().ready);
 	}
 	assert(p.ufo() && p.ufo()->hp == 4);
-	assert(p.fuel() == 65 && p.score() == before+5*50+300);
+	assert(p.fuel() == 65 && p.score() == before+5*50+300 && p.run().upgrades == 1);
 	p.updateJourney(16);
-	assert(p.fuel() == 65 && p.score() == before+5*50+300);
+	assert(p.fuel() == 65 && p.score() == before+5*50+300 && p.run().upgrades == 1);
 	p.ship()->x = p.run().targetX-47;
 	p.ship()->y = p.run().targetY-50;
 	p.updateJourney(16);
@@ -629,6 +629,216 @@ static void testModules()
 		if(event == E::TRADER) assert(pg.run().panel == E::TECHNOLOGY && pg.fuel() == 40);
 		game.unload();
 	}
+}
+
+static void testEvolutions(Uint8 *keys)
+{
+	using E = Expedition;
+	GameSettings::gameMode() = MODE_JOURNEY;
+	GameSettings::seed() = 42;
+	StateGame game;
+	game.load();
+	StateGameTestProbe p(game);
+	auto &r = p.run();
+	assert(E::TECH_COUNT == 24);
+	std::array<bool,E::TECH_COUNT> found{};
+	for(unsigned seed = 1; seed <= 500; ++seed)
+	{
+		E a, b;
+		a.begin(seed);
+		b.begin(seed);
+		a.draft();
+		b.draft();
+		assert(a.offer == b.offer);
+		for(int id : a.offer)
+		{
+			assert(id >= 0 && id < E::TECH_COUNT && std::count(a.offer.begin(),a.offer.end(),id) == 1);
+			found[id] = true;
+			assert(*a.family(id) && *E::techName(id) && !a.techDetail(id).empty() && !a.techValue(id).empty());
+		}
+	}
+	for(bool seen : found) assert(seen);
+	for(int i = 0; i < E::EVOLUTION_COUNT; ++i)
+	{
+		auto id = static_cast<E::Evolution>(i);
+		const auto &recipe = E::recipes[i];
+		r.level.fill(0);
+		r.level[recipe.a] = 3;
+		r.level[recipe.b] = 1;
+		r.focus = recipe.b;
+		r.upgrades = 1;
+		r.draft();
+		assert(!r.evolved(id) && r.offer[0] == recipe.b && r.fusionFor(recipe.b) == &recipe);
+		p.openChoice();
+		if(!i) snapshot(game,"fusao");
+		press(game,SDLK_1);
+		assert(r.evolved(id) && !r.upgrades && r.level[recipe.b] == 3);
+		r.draft();
+		for(int offered : r.offer) assert(offered != recipe.a && offered != recipe.b);
+		r.panel = E::FLIGHT;
+	}
+	auto &shots = p.projectiles().allBullets();
+	p.updateModules(16);
+	assert(shots.size() == 3 && p.beamRange() == 365);
+	shots.clear();
+	r.level.fill(0);
+	r.level[E::MAGNET] = r.level[E::WELL] = 3;
+	float x = p.ship()->x+47, y = p.ship()->y+50;
+	p.beam().scrap.push_back({x+420,y,1000});
+	p.updateModules(100);
+	assert(p.beam().scrap.back().x < x+400);
+	r.level[E::REPAIR] = 2;
+	r.level[E::CHAIN] = 2;
+	p.ship()->hp = 60;
+	p.addKillScore(10,x,y);
+	assert(p.ship()->hp == 62 && shots.empty());
+	p.projectiles().releaseDischarges();
+	assert(shots.size() == 6);
+	shots.clear();
+	r.level.fill(0);
+	r.level[E::RECYCLE] = r.level[E::KINETIC] = 3;
+	p.fuel() = 40;
+	p.ship()->setShield(0);
+	assert(p.collisionCost(20) == 11 && p.fuel() == 48 && p.ship()->getShieldTime() == 1500);
+	r.level.fill(0);
+	r.level[E::WARP] = r.level[E::CLONE] = r.level[E::UNSTABLE] = 3;
+	p.dashModules(x,y);
+	p.updateModules(16);
+	assert(p.ship()->boosted() && shots.size() == 2);
+	shots.clear();
+	r.level.fill(0);
+	r.level[E::ARC] = r.level[E::REPULSE] = 2;
+	shots.emplace_back(x,y,0,0,500,1,0,true);
+	p.dashModules(x,y);
+	assert(shots.empty());
+	p.projectiles().releaseDischarges();
+	assert(shots.size() == 12);
+	shots.clear();
+	r.level.fill(0);
+	r.level[E::CAPACITOR] = r.level[E::PHASE] = r.level[E::RAPID] = r.level[E::FURY] = 2;
+	p.ship()->setShield(0);
+	p.ship()->rechargeDash();
+	float fuel = p.fuel();
+	keys[SDLK_SPACE] = 1;
+	press(game,SDLK_LSHIFT);
+	keys[SDLK_SPACE] = 0;
+	assert(p.ship()->dashCooldown() == DASH_RECHARGE-600 && p.ship()->getShieldTime() == 500);
+	assert(p.shotCooldown() == 160 && p.fuel() < fuel-.39f);
+	assert(!shots.empty() && shots.front().damage == 3 && !shots.front().rock);
+	p.travel(E::SAFE);
+	assert(r.level[E::CAPACITOR] == 2 && shots.empty());
+	r.level.fill(0);
+	r.level[E::COOLER] = 2;
+	p.beam().heat = 6000;
+	p.updateBeam(500);
+	assert(p.beam().heat == 2000);
+	r.level[E::CHRONO] = 3;
+	shots.emplace_back(50,80,1,0,500,1,200,true);
+	p.updateBullets(100);
+	assert(shots.size() == 1 && fabsf(shots.front().x-120) < .01f && shots.front().life == 400);
+	shots.clear();
+	r.level[E::OVERDRIVE] = 2;
+	r.level[E::ECONOMY] = 1;
+	p.updateModules(16);
+	assert(fabsf(p.ship()->engineFactor()-1.2f) < .001f);
+	p.fuel() = 70;
+	p.updateFuel(1000);
+	assert(fabsf(p.fuel()-(70-GameSettings::fuelDrainPerSec()*1.4f*.88f)) < .001f);
+	r.level[E::RISK] = 2;
+	p.ship()->setShield(0);
+	shots.emplace_back(p.ship()->x+47,p.ship()->y+50,0,0,300,6,0,true);
+	int life = p.ship()->hp;
+	p.checkCollision(0);
+	assert(p.ship()->hp == life-10);
+	p.travel(E::SAFE);
+	r.level[E::RESONANCE] = 2;
+	p.ship()->x = r.targetX-47;
+	p.ship()->y = r.targetY-50;
+	p.updateJourney(2400);
+	assert(p.ufo()->hp == p.ufo()->maxHp-4);
+	r.level[E::MASS] = 2;
+	p.beam().active = true;
+	p.beam().rocks = 1;
+	p.updateBeam(16);
+	assert(shots.size() == 1 && shots.front().damage == 8 && shots.front().rock);
+	game.unload();
+	GameSettings::gameMode() = MODE_PTS;
+	E arcade;
+	arcade.begin(42);
+	for(int n = 0; n < 30; ++n)
+	{
+		arcade.draft();
+		for(int id : arcade.offer) assert(id < E::ABDUCTION || id >= E::TECH_COUNT);
+		if(arcade.offer[0] < E::TECH_COUNT) ++arcade.level[arcade.offer[0]];
+	}
+	assert(!arcade.evolved(E::ARMY));
+}
+
+static void testPursuit()
+{
+	using E = Expedition;
+	using F = FleetDirector;
+	GameSettings::gameMode() = MODE_JOURNEY;
+	GameSettings::seed() = 42;
+	StateGame g;
+	g.load();
+	StateGameTestProbe p(g);
+	auto &w = p.run().wanted;
+	auto &drones = p.fleet().allDrones();
+	assert(w.rank == 1 && !w.alert);
+	assert(p.run().upgrades == 0);
+	for(int i = 0; i < 4; ++i) p.addKillScore(20,0,0);
+	assert(w.rank == 2 && w.alert == 4);
+	p.updatePursuit(899);
+	assert(drones.empty());
+	p.updatePursuit(1);
+	assert(drones.size() == 1 && drones[0].role == F::INTERCEPTOR);
+	int score = p.score();
+	p.addKillScore(20,0,0);
+	assert(p.score() == score+50);
+	assert(w.provoke(4) && w.rank == 3);
+	p.updatePursuit(900);
+	assert(drones.size() == 1 && drones.front().role == F::HUNTER && drones.front().hp == 4);
+	assert(w.provoke(6) && w.rank == 4);
+	p.updatePursuit(900);
+	assert(drones.size() == 3 && drones[1].role == F::ELITE);
+	assert(w.provoke(7) && w.rank == 5);
+	p.updatePursuit(2399);
+	assert(!w.motherHP);
+	p.updatePursuit(1);
+	assert(w.motherHP == E::Pursuit::MAX_HP && p.dangerLevel() == 2);
+	p.updatePanel();
+	snapshot(g,"nave-mae");
+	press(g,SDLK_ESCAPE);
+	int volley = w.volley;
+	g.update(500);
+	assert(w.volley == volley);
+	press(g,SDLK_ESCAPE);
+	w.volley = 1;
+	p.updatePursuit(16);
+	assert(p.projectiles().enemyShotsFired() >= 5);
+	auto &shots = p.projectiles().allBullets();
+	shots.emplace_back(w.x,w.y,0,0,500,4,100,false,true);
+	p.updateBullets(16);
+	assert(w.motherHP == E::Pursuit::MAX_HP-4);
+	p.travel(E::SAFE);
+	assert(w.motherHP == E::Pursuit::MAX_HP-4 && drones.empty());
+	score = p.score();
+	p.fuel() = 20;
+	int boss = p.ufo()->hp;
+	shots.emplace_back(w.x,w.y,0,0,500,30,100,false);
+	p.updateBullets(16);
+	assert(w.defeated && !w.motherHP && w.rank == 1 && w.alert == 0);
+	assert(p.fuel() == 50 && p.score() == score+1600 && p.run().upgrades == 1);
+	assert(p.ufo()->hp == boss && p.run().panel == E::FLIGHT);
+	w.provoke(30);
+	assert(w.rank == 4);
+	g.unload();
+	StateGame retry;
+	retry.load(RETRY_MAP);
+	StateGameTestProbe pr(retry);
+	assert(pr.run().wanted.rank == 1 && !pr.run().wanted.defeated && !pr.run().upgrades);
+	retry.unload();
 }
 
 static void testFleet()
@@ -978,11 +1188,13 @@ int main()
 	testBeam(keys);
 	testJourney();
 	testModules();
+	testEvolutions(keys);
+	testPursuit();
 	testFleet();
 	testRadio();
 	testDaily();
 	testHangar();
 	testSafetyRegressions();
 	SDLBase::unloadSDL();
-	puts("OK: feixe, missoes, radio, trilha, volume, frota, chefes, hangar, sucata, diario, jornada, setores, rotas, eventos, tecnologias, voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas, recordes e regressoes.");
+	puts("OK: 24 tecnologias, fusoes, procurado, nave-mae, feixe, missoes, radio, trilha, volume, frota, chefes, hangar, sucata, diario, jornada, setores, rotas, eventos, tecnologias, voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas, recordes e regressoes.");
 }

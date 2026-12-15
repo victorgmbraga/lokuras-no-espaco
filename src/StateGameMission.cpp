@@ -84,6 +84,7 @@ void StateGame::nextObjective()
 void StateGame::missionPulse(int damage)
 {
 	if(!ufo) return;
+	damage += run.level[Expedition::RESONANCE];
 	run.originX = run.targetX;
 	run.originY = run.targetY;
 	run.impactX = ufo->x + ufo->w/2;
@@ -100,7 +101,7 @@ void StateGame::updateMission(int dt, float x, float y)
 	int goal = m.goal(run.sector);
 	float d = hypotf(x-run.targetX,y-run.targetY);
 	bool reached = d <= 85;
-	bool pulling = beam.active && d <= TractorBeam::RANGE;
+	bool pulling = beam.active && d <= beamRange();
 	if(m.steps < goal)
 	{
 		switch(run.sector)
@@ -151,7 +152,7 @@ void StateGame::updateMission(int dt, float x, float y)
 				run.targetX = m.startX+(earth->x+earth->w/2-m.startX)*t;
 				run.targetY = m.startY+(earth->y+earth->h/2-m.startY)*t;
 				d = hypotf(x-run.targetX,y-run.targetY);
-				pulling = beam.active && d <= TractorBeam::RANGE;
+				pulling = beam.active && d <= beamRange();
 				if(d > 85 && !pulling)
 				{
 					if(hypotf(run.targetX-earth->x-earth->w/2,run.targetY-earth->y-earth->h/2) > 85) return;
@@ -177,13 +178,14 @@ void StateGame::updateMission(int dt, float x, float y)
 		ship->setShield((std::max)(ship->getShieldTime(),danger ? 800 : 1250));
 		effects.burst(run.targetX,run.targetY,30,0x57F5CA);
 		sfxPickup->play(0);
-		missionPulse((earth ? 4 : 2) + (run.percent() == 100 ? 2 : 0));
 		if(m.steps == goal && m.bonus)
 		{
+			++run.upgrades;
 			score += 300;
 			fuel = fminf(100,fuel+15);
-			floaters.add("EXTRA +300   COMB +15%",x,y-85,{255,213,122,255},false,1800);
+			floaters.add("EXTRA +300   COMB +15%   MÓDULO +1",x,y-85,{255,213,122,255},false,1800);
 		}
+		missionPulse((earth ? 4 : 2) + (run.percent() == 100 ? 2 : 0));
 		nextObjective();
 	}
 	else if(earth && ufo && reached)

@@ -60,10 +60,10 @@ void FlightRadio::react(Cue cue)
 	if(!PlayStats::radioOn() || heard[cue] || pending == REGENT_DOWN) return;
 	// Uma reacao curta expira se o canal estiver ocupado. A queda do
 	// Regente encerra o arco da Jornada e tem prioridade sobre as piadas.
-	if(cue == REGENT_DOWN)
+	if(cue == REGENT_DOWN || cue == WANTED)
 	{
 		clear();
-		chapter = 3;
+		if(cue == REGENT_DOWN) chapter = 3;
 	}
 	if(pending != COUNT && pending < cue) return;
 	pending = cue;
@@ -99,14 +99,14 @@ void FlightRadio::update(int dt, Expedition::Event event)
 		{{IRIS,"Vejo sua nave daqui. Não deixe os invasores passarem!"},
 		 {BIA,"O mar voltou ao rádio. Desta vez, tem gente aplaudindo."}}
 	};
-	if(chapter < 2 && elapsed >= (chapter ? (sector ? 12600 : 24500) : 4200))
+	if(pending != WANTED && chapter < 2 && elapsed >= (chapter ? (sector ? 12600 : 24500) : 4200))
 	{
 		int s = (sector >= 0 && sector <= Expedition::LAST) ? sector : 0;
 		const Line &line = story[s][chapter++];
 		say(line.who,line.text);
 		return;
 	}
-	if(chapter == 2 && elapsed >= 21000 && event >= 0 && event < Expedition::NONE)
+	if(pending != WANTED && chapter == 2 && elapsed >= 21000 && event >= 0 && event < Expedition::NONE)
 	{
 		++chapter;
 		static const char *replies[] = {
@@ -130,6 +130,7 @@ void FlightRadio::update(int dt, Expedition::Event event)
 		{LIA,"O módulo encaixou sem adaptador. Isso, sim, é tecnologia alienígena."},
 		{BIA,"O clone quer saber se também ganha sucata."},
 		{BIA,"A dobra funcionou. Sua bagagem chega no próximo voo."},
+		{BIA,"Parabéns. Agora existe um planeta inteiro cujo feriado nacional é a sua captura."},
 		{IRIS,"Farol recuperado. Pista acesa. Estamos esperando por vocês."}
 	};
 	static const Line alternatives[] = {
@@ -140,6 +141,7 @@ void FlightRadio::update(int dt, Expedition::Event event)
 		{BIA,"A garantia cobre abdução. Roubo de peças é por nossa conta."},
 		{BIA,"O outro piloto acenou. Achei educado."},
 		{BIA,"Chegamos. Minha dignidade ficou na curva."},
+		{BIA,"A nave-mãe veio buscar os filhos. Alguém esconde os drones!"},
 		{IRIS,"Recebi o sinal do farol. Desta vez, é o nosso."}
 	};
 	// A variedade usa so bits da semente. Nao avanca o gerador do mapa.

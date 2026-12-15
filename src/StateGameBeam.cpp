@@ -17,7 +17,7 @@ void StateGame::updateBeam(int dt)
 	bool held = im.isKeyPressed(SDLK_e) || im.isKeyDown(SDLK_e) ||
 	            im.isMouseHeld(3) || im.isMouseDown(3) || im.isJoyHeld(2) || im.isJoyDown(2);
 	float x = ship->x + ship->w/2, y = ship->y + ship->h/2;
-	auto inRange = [x,y](float px, float py) { return hypotf(px-x,py-y) <= TractorBeam::RANGE; };
+	auto inRange = [this,x,y](float px, float py) { return hypotf(px-x,py-y) <= beamRange(); };
 	beam.cooldown = (std::max)(0,beam.cooldown-dt);
 	beam.linkMs = (std::max)(0,beam.linkMs-dt);
 	for(auto &piece : beam.scrap) piece.life -= dt;
@@ -46,7 +46,7 @@ void StateGame::updateBeam(int dt)
 			float offset = beam.rocks == 1 ? 0 : (i ? 16.f : -16.f);
 			float dx = -sinf(a), dy = -cosf(a);
 			projectiles.allBullets().push_back({x+50*dx+offset*dy,y+50*dy-offset*dx,
-			                                    .84f*dx,.84f*dy,1550,4,80,false});
+			                                    .84f*dx,.84f*dy,1550,4+2*run.level[Expedition::MASS],80,false,true});
 		}
 		beam.rocks = 0;
 		effects.burst(x,y,12,0xFFCC72);
@@ -54,7 +54,7 @@ void StateGame::updateBeam(int dt)
 	beam.active = held && !beam.overheated;
 	if(!beam.active)
 	{
-		beam.heat = (std::max)(0,beam.heat-dt*4);
+		beam.heat = (std::max)(0,beam.heat-dt*(4+2*run.level[Expedition::COOLER]));
 		if(!beam.heat) beam.overheated = false;
 		return;
 	}
@@ -78,6 +78,7 @@ void StateGame::updateBeam(int dt)
 		bool full = run.phaseCores == 3;
 		if(full) score += 300;
 		else ++run.phaseCores;
+		provoke(2);
 		killUfo();
 		floaters.toast(full ? "Núcleo de fase máximo! +300 pontos" : "Núcleo de fase roubado! Impulso ativa escudo.");
 		return;
@@ -97,6 +98,7 @@ void StateGame::updateBeam(int dt)
 			capture(it->x,it->y,"ALIADO 12s");
 			drones.erase(it);
 			beam.ally = 12000;
+			provoke(2);
 			if(run.sector == 5 && !run.ready) run.mission.bonus = true;
 			return;
 		}
@@ -155,7 +157,7 @@ void StateGame::renderBeam(float cameraX, float cameraY)
 		for(int i = 0; i < 80; ++i)
 		{
 			float a = i*PI/40;
-			int r = i%4 || GameSettings::reduceFlash() ? TractorBeam::RANGE : TractorBeam::RANGE-(gameTimeMs/7)%180;
+			int r = i%4 || GameSettings::reduceFlash() ? beamRange() : beamRange()-(gameTimeMs/7)%180;
 			SDLBase::drawRect(x+static_cast<int>(cosf(a)*r)-2,y+static_cast<int>(sinf(a)*r)-2,4,4,tint);
 		}
 		for(int i = 0; i < beam.rocks; ++i)

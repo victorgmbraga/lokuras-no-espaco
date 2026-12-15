@@ -111,8 +111,12 @@ static void journey(int seed, int route, Uint8 *keys)
 		im.injectKeyDown(SDLK_LSHIFT, false);
 		if(result != STATE) break;
 	}
-	printf("%d,%s,%d,%d,%d,%d,%d,%s\n", seed, Expedition::routeName(static_cast<Expedition::Route>(route)),
-	       p.gameTimeMs(), p.run().sector, p.returnStack() == 1, p.ufosKilledThisRun(), p.run().acquired,
+	int fusions = 0;
+	for(int id = 0; id < Expedition::EVOLUTION_COUNT; ++id)
+		if(p.run().evolved(static_cast<Expedition::Evolution>(id))) ++fusions;
+	printf("%d,%s,%d,%d,%d,%d,%d,%d,%d,%s,%s\n", seed, Expedition::routeName(static_cast<Expedition::Route>(route)),
+	       p.gameTimeMs(), p.run().sector, p.returnStack() == 1, p.ufosKilledThisRun(), p.run().acquired, fusions, p.run().wanted.rank,
+	       p.run().wanted.defeated ? "abatida" : p.run().wanted.motherHP ? "ativa" : "ausente",
 	       PlayStats::lastResult().c_str());
 	g.unload();
 }
@@ -128,7 +132,7 @@ int main(int argc, char **)
 
 	if(argc > 1)
 	{
-		puts("semente,rota,tempo_ms,setor,venceu,ufos,melhorias,resultado");
+		puts("semente,rota,tempo_ms,setor,venceu,ufos,melhorias,fusoes,procurado,nave_mae,resultado");
 		for(int route = 0; route < 3; ++route)
 			for(int seed = 1; seed <= 5; ++seed)
 				journey(seed, route, keys);
