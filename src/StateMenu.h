@@ -25,7 +25,7 @@ class StateMenu: public State
 		Text *pressEnter;
 		Text *title;
 		Text *recordText;  // recorde do modo e dificuldade (NULL se ainda nao existe)
-		Text *options[5];
+		Text *options[6];
 		Text *achTitle, *itemsTitle;
 		Text *diffDesc;      // o que muda em cada dificuldade
 		Text *modeDescText;  // objetivo de cada modo

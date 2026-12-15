@@ -6,6 +6,8 @@
 namespace
 {
 SDL_Surface *sky = NULL;
+SDL_Surface *mist = NULL;
+int currentSky = -1;
 SDL_Surface *lights[3] = {};
 
 SDL_Surface *canvas(int w, int h, bool alpha = false)
@@ -52,13 +54,13 @@ int rgb(int r, int g, int b)
 	return ((std::min)(255, r)<<16) | ((std::min)(255, g)<<8) | (std::min)(255, b);
 }
 
-SDL_Surface *makeSky()
+SDL_Surface *makeSky(int sector)
 {
 	SDL_Surface *s = canvas(WORLD_BUFFER_W + 210, WORLD_BUFFER_H + 210);
 	for(int y = 0; y < s->h; y += 3)
 		for(int x = 0; x < s->w; x += 3)
 		{
-			float u = x/185.f, v = y/140.f;
+			float u = x/185.f + sector*11, v = y/140.f;
 			float dust = clouds(u, v) + .45f * clouds(3*u, 3*v)
 			           + .22f * clouds(8*u, 8*v) + .10f * clouds(21*u, 21*v);
 			float band = (y + 0.39f*x - 820)/165.f + 2.7f*(dust-.88f);
@@ -67,7 +69,8 @@ SDL_Surface *makeSky()
 			int color = rgb(5 + light*(67-58*blue), 10 + light*(12+46*blue), 29 + light*84);
 
 			// Gigante gelado e aneis inclinados, com o lado noturno em sombra.
-			float dx = x - 880, dy = y - 408;
+			float dx = x - (sector == 0 ? 880 : 500 + 93*sector), dy = y - 408;
+			if(sector == 2 || sector == 3 || sector == 4) dx += 2000;
 			float d = sqrtf(dx*dx + dy*dy);
 			float lat = dy + dx*.31f;
 			float ring = sqrtf(dx*dx + lat*lat*19);
@@ -87,13 +90,24 @@ SDL_Surface *makeSky()
 					color = ring < 222 || ring > 310 ? 0x414778 :
 					        (int(ring/7)%3 ? 0x61689A : 0x8086B2);
 			}
+			int r = (color>>16)&255, g = (color>>8)&255, b = color&255;
+			switch(sector)
+			{
+				case 1: color = rgb(r, b*.73f, b*.87f); break;
+				case 2: color = rgb(b*.91f, g*.92f, b*.52f); break;
+				case 3: color = rgb(b*.78f, g*.62f, b*1.22f); break;
+				case 4: color = rgb(r*.95f, g*.5f, b*.8f); break;
+				case 5: color = rgb(b*.94f, r*.56f, b*.71f); break;
+				case 6: color = rgb(g*.72f, b*.63f, b*1.22f); break;
+			}
 			block(s, x, y, 3, 3, color);
 		}
 	std::minstd_rand stars(417);
 	for(int i = 0; i < 1850; ++i)
 	{
 		int x = stars()%s->w, y = stars()%s->h;
-		if((x-880)*(x-880) + (y-408)*(y-408) <= 163*163) continue;
+		int dx = x - (sector ? 500 + 93*sector : 880);
+		if((sector < 2 || sector > 4) && dx*dx + (y-408)*(y-408) <= 163*163) continue;
 		int size = i%8 ? 1 : 2;
 		block(s, x, y, size, size, i%3 ? 0x49598A : 0x819DC5);
 	}
@@ -137,9 +151,14 @@ void station(int x, int y, bool wreck)
 }
 }
 
-void SpaceArt::background(float cameraX, float cameraY)
+void SpaceArt::background(float cameraX, float cameraY, int sector)
 {
-	if(!sky) sky = makeSky();
+	if(!sky || currentSky != sector)
+	{
+		if(sky) SDL_FreeSurface(sky);
+		sky = makeSky(sector);
+		currentSky = sector;
+	}
 	SDL_Rect dst = {};
 	dst.x = -20 - cameraX*.12f;
 	dst.y = -20 - cameraY*.12f;
@@ -156,8 +175,54 @@ void SpaceArt::background(float cameraX, float cameraY)
 		}
 		SDLBase::drawRect(x,y,2,2,i%3 ? 0x8C9CC7 : 0xE1F9FF);
 	}
-	station(319 - cameraX*.37f, 548 - cameraY*.37f, false);
-	station(1290 - cameraX*.55f, 998 - cameraY*.55f, true);
+	if(sector == 2)
+	{
+		for(int i = 0; i < 80; ++i)
+		{
+			int x = (int)(noise(i,23)*2100 - cameraX*.45f);
+			int y = (int)(1200 - x*.52f - cameraY*.45f + noise(i,42)*310 - 200);
+			int size = 5 + i%12;
+			SDLBase::drawRect(x-size,y-size,2*size,size*2,0x342134);
+			SDLBase::drawRect(x-size-3,y-size+4,2*size+6,size,0x513041);
+			SDLBase::drawRect(x-size,y-size,size,4,0x875549);
+		}
+	}
+	else if(sector == 5)
+	{
+		for(int i = 0; i < 7; ++i)
+		{
+			int x = 135 + i*310 - cameraX*.48f, y = 500 + (i%3)*180 - cameraY*.48f;
+			station(x,y,false);
+			SDLBase::drawRect(x-8,y-94,13,10,0xDE7199);
+		}
+	}
+	else if(sector < 2)
+	{
+		station(319 - cameraX*.37f, 548 - cameraY*.37f, false);
+		station(1290 - cameraX*.55f, 998 - cameraY*.55f, true);
+		if(sector == 1) station(930-cameraX*.42f,775-cameraY*.42f,true);
+	}
+}
+
+// Mascara centrada na nave. As setas e os textos sao desenhados depois.
+void SpaceArt::fog(int x, int y)
+{
+	if(!mist)
+	{
+		mist = canvas(WORLD_BUFFER_W*2, WORLD_BUFFER_H*2, true);
+		for(int j = 0; j < mist->h; j += 8)
+			for(int i = 0; i < mist->w; i += 8)
+			{
+				float d = hypotf(i-WORLD_BUFFER_W, j-WORLD_BUFFER_H);
+				Uint32 alpha = fminf(168, fmaxf(0, (d-175)*.55f));
+				SDL_Rect r = {};
+				r.x = i; r.y = j; r.w = r.h = 8;
+				SDL_FillRect(mist, &r, (alpha<<24)|0x301650);
+			}
+	}
+	SDL_Rect dst = {};
+	dst.x = x-WORLD_BUFFER_W; dst.y = y-WORLD_BUFFER_H;
+	SDLBase::renderSurface(mist,NULL,&dst);
 }
 
 void SpaceArt::glow(int x, int y, Light light)
@@ -191,6 +256,8 @@ void SpaceArt::release()
 	}
 	if(sky) SDL_FreeSurface(sky);
 	sky = NULL;
+	if(mist) SDL_FreeSurface(mist);
+	mist = NULL;
 }
 
 // Meia fuselagem, do eixo central para a ponta da asa. Cada pixel ocupa

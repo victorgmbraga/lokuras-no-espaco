@@ -53,8 +53,8 @@ class PlayStats
 		// -1 = nenhum recorde ainda naquele modo e dificuldade.
 		static int& bestScoreM(int mode, int diff)
 		{
-			static int v[2][3] = { {-1, -1, -1}, {-1, -1, -1} };
-			if(mode < 0 || mode > 1)
+			static int v[MODE_COUNT][3] = { {-1, -1, -1}, {-1, -1, -1}, {-1, -1, -1} };
+			if(mode < 0 || mode >= MODE_COUNT)
 				mode = MODE_TRAV;
 			if(diff < 0 || diff > 2)
 				diff = DIF_NORMAL;
@@ -193,7 +193,7 @@ class PlayStats
 					// Recorde por modo e dificuldade: "best<m>_<d>".
 					int m = key[4] - '0';
 					int d = key[6] - '0';
-					if(m >= 0 && m <= 1 && d >= 0 && d <= 2)
+					if(m >= 0 && m < MODE_COUNT && d >= 0 && d <= 2)
 						bestScoreM(m, d) = v;
 				}
 				else if (!strncmp(key, "time:", 5) && v > 0)
@@ -254,7 +254,7 @@ class PlayStats
 				if(!days.count(key) || score > days[key])
 					days[key] = score;
 
-				// Cada dia pode ter seis categorias e um registro antigo sem categoria.
+				// Cada dia pode ter nove categorias e um registro antigo sem categoria.
 				int count = 0;
 				std::string last;
 				for(auto it = days.rbegin(); it != days.rend(); ++it)
@@ -343,7 +343,7 @@ class PlayStats
 			if (!f)
 				return;
 
-			for(int m = 0; m < 2; ++m)
+			for(int m = 0; m < MODE_COUNT; ++m)
 				for(int d = 0; d < 3; ++d)
 					fprintf(f, "best%d_%d=%d\n", m, d, bestScoreM(m, d));
 			fprintf(f, "planets=%d\n", totalPlanets());

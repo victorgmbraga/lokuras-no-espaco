@@ -349,6 +349,31 @@ try {
       );
     }
 
+    // Usa a derrota do chefe pelo gancho existente. A escolha congela
+    // o relogio ate que o jogador instale um modulo.
+    const avaliar = async (expression) =>
+      (await devtools.enviar("Runtime.evaluate", { expression, returnByValue: true })).result.value;
+    await avaliar("window.__lokuras_killBoss = 1");
+    for (let i = 0; i < 60 && await avaliar("window.__lokuras_killBoss"); ++i) await dormir(75);
+    const congelado = await avaliar("window.__lokuras_debug");
+    await dormir(400);
+    if (await avaliar("window.__lokuras_killBoss") || congelado !== await avaliar("window.__lokuras_debug"))
+      throw new Error("a escolha de tecnologia nao pausou o jogo");
+    for (const type of ["rawKeyDown", "keyUp"]) {
+      await devtools.enviar("Input.dispatchKeyEvent", {
+        type, key: "2", code: "Digit2", windowsVirtualKeyCode: 50, nativeVirtualKeyCode: 50,
+      });
+    }
+    let progresso;
+    for (let i = 0; i < 60; ++i) {
+      await dormir(75);
+      progresso = JSON.parse(await avaliar("window.__lokuras_debug") || "{}");
+      if (progresso.modules === 1) break;
+    }
+    if (progresso.sector !== 1 || progresso.k !== 1 || progresso.modules !== 1)
+      throw new Error("falha na Jornada ou na instalacao de tecnologia");
+    console.log("OK: Jornada, escolha de tecnologia e retomada do voo");
+
     // O /save (IDBFS/IndexedDB) guarda o recorde: se a montagem falhou, o
     // navegador nao consegue persistir nada entre visitas.
     if (String(ultimo.save).startsWith("erro")) {

@@ -71,7 +71,52 @@ static void simulate(Pilot pilot, int difficulty, int seed, Uint8 *keys)
 	game.unload();
 }
 
-int main()
+// Piloto simples da Jornada. Segue a baliza mais proxima, desvia para o
+// combustivel na reserva e usa o impulso em reta. Nao enxerga perigos.
+static void journey(int seed, int route, Uint8 *keys)
+{
+	GameSettings::gameMode() = MODE_JOURNEY;
+	GameSettings::seed() = seed;
+	GameSettings::difficulty() = DIF_NORMAL;
+	StateGame g;
+	g.load();
+	InputManager &im = InputManager::getInstance();
+	for(int step = 0; step < 90000; ++step)
+	{
+		float tx = g.run.targetX, ty = g.run.targetY;
+		if(g.run.ready && g.earth)
+		{
+			tx = g.earth->x + g.earth->w/2;
+			ty = g.earth->y + g.earth->h/2;
+		}
+		else if(g.fuel < 22 && g.nearestFuel())
+		{
+			auto *f = g.nearestFuel();
+			tx = f->x+f->w/2;
+			ty = f->y+f->h/2;
+		}
+		float dx = tx-g.ship->x-g.ship->w/2;
+		float dy = ty-g.ship->y-g.ship->h/2;
+		float error = remainderf(atan2f(-dx,-dy)*180/PI-g.ship->getRotation(),360);
+		keys[SDLK_a] = error > ROTATION_SPEED * STEP_MS/2;
+		keys[SDLK_d] = error < -ROTATION_SPEED * STEP_MS/2;
+		keys[SDLK_w] = fabsf(error) < 50;
+		keys[SDLK_SPACE] = 1;
+		im.keyDown[SDLK_LSHIFT] = fabsf(error) < 7 && hypotf(dx,dy) > 350 && !g.ship->dashCooldown();
+		int key = SDLK_1 + (g.run.panel == Expedition::ROUTE ? route : 0);
+		if(g.run.panel == Expedition::ENCOUNTER && g.choices.selected == 1) key = SDLK_2;
+		im.keyDown[key] = 1;
+		int result = g.update(STEP_MS);
+		im.keyDown[key] = im.keyDown[SDLK_LSHIFT] = 0;
+		if(result != STATE) break;
+	}
+	printf("%d,%s,%d,%d,%d,%d,%d,%s\n", seed, Expedition::routeName(static_cast<Expedition::Route>(route)),
+	       g.gameTimeMs, g.run.sector, g.returnStack == 1, g.ufosKilledThisRun, g.run.acquired,
+	       PlayStats::lastResult().c_str());
+	g.unload();
+}
+
+int main(int argc, char **)
 {
 	SDLBase::loadSDL();
 	// Um controle fisico conectado nao deve mudar a rota simulada.
@@ -81,6 +126,15 @@ int main()
 	Uint8 keys[N_KEYS] = {};
 	input.keyboard = keys;
 
+	if(argc > 1)
+	{
+		puts("semente,rota,tempo_ms,setor,venceu,ufos,melhorias,resultado");
+		for(int route = 0; route < 3; ++route)
+			for(int seed = 1; seed <= 5; ++seed)
+				journey(seed, route, keys);
+		SDLBase::unloadSDL();
+		return 0;
+	}
 	puts("piloto,dificuldade,semente,resultado,tempo_ms,sofreu_dano,fora_ms,pontos");
 	for(Pilot pilot : {REVERSE, FORWARD, DIAGONAL, SHORTCUT, SHIELD})
 		for(int seed = 1; seed <= 30; ++seed)

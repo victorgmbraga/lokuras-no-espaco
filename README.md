@@ -13,6 +13,43 @@ Este repositório reconstrói todo o **fluxo de desenvolvimento da disciplina** 
 
 Você pilota a nave **Hyperion**, perdida no espaço e caçada por alienígenas. Sua única esperança é voltar para a **Terra** — mas o caminho é cheio de planetas, torretas automáticas, uma lua indesejável e um UFO teimosamente em seu encalço.
 
+### Jornada de volta à Terra (`6`, modo inicial)
+
+Siga o indicador verde e cruze as **balizas**. Cada uma repara a nave, dá um escudo breve e dispara um pulso que tira 2 de vida do UFO. O salto carrega com o tempo, as balizas e os abates. A 100%, cruze o portal dourado. No último setor, pouse na Terra.
+
+| Setor | O que muda |
+| --- | --- |
+| 1 · Cemitério orbital | Aprenda a manobrar entre os destroços e use as balizas contra o primeiro UFO. |
+| 2 · Cinturão de asteroides | Os asteroides aceleram. A partir de 320 px/s, a baliza dá o dobro de carga e pontos. |
+| 3 · Nebulosa elétrica | A névoa reduz a visão. Saia da faixa violeta antes da descarga. |
+| 4 · Campo gravitacional | Dois poços puxam a nave. Guarde o impulso para escapar do centro. |
+| 5 · Colônia alienígena | Há mais torres e o UFO já começa atirando. |
+| 6 · Sistema Solar | Complete a carga de aproximação, desvie da Lua e alcance a Terra. |
+
+A cada salto, escolha a próxima rota. A **segura** repara 20 de vida e reduz as ameaças e os itens. A **perigosa** traz mais ameaças e suprimentos, dobra os pontos dos abates e reduz a proteção das balizas. A **desconhecida** oferece uma decisão extra. Você pode recusar a proposta e seguir viagem.
+
+Vida, combustível, pontos e melhorias acompanham a nave entre setores. O combo e os efeitos temporários acabam no salto. Repetir o mapa com `Enter` reinicia a nave e preserva a semente. Repita as mesmas rotas para reencontrar os mesmos mapas.
+
+### Tecnologias alienígenas
+
+Em qualquer modo, derrubar um UFO pausa a ação e oferece três opções. Escolha uma para o resto da partida. Repetir uma tecnologia aumenta seu nível até 3. Quando restarem menos de três tecnologias disponíveis, as vagas livres oferecem reparo, combustível ou pontos. Consulte os níveis com `Esc`.
+
+| Tecnologia | Efeito |
+| --- | --- |
+| Ímã gravitacional | Atrai cristais próximos. |
+| Motor de dobra | Começa o impulso com um salto de 100, 140 ou 180 px. |
+| Clone holográfico | Deixa uma cópia que atrai o UFO e seus disparos ao usar o impulso. |
+| Escudo cinético | Reduz o dano de colisões e recarrega o impulso ao sofrer um impacto. |
+| Buraco negro portátil | O impulso deixa um vórtice que atrai ameaças e desvia tiros. |
+| Reciclagem cósmica | Cada abate recupera 2%, 4% ou 6% do tanque. Com o ímã, recupere mais 2% por abate. |
+| Motor instável | A nave acelera e ganha velocidade máxima à medida que perde vida. |
+
+Combine **clone e buraco negro** para manter a distração e o vórtice por mais 0,4 s. Com o motor de dobra, você já estará longe da cópia quando a perseguição mudar de alvo.
+
+![Escolha de tecnologia após derrotar um UFO](docs/tecnologias.png)
+
+### Pilotagem, modos curtos e combate
+
 - **Pilotagem**. A direção do bico e a velocidade são independentes. Acelere com `W`, solte e gire com `A` ou `D` para mirar durante a deriva. A assistência começa ligada, reduz a deriva e corrige o movimento lateral ao acelerar. Use `C` para alternar entre voo assistido e livre durante a partida. A escolha vale até fechar o jogo.
 - **Impulso**. Toque em `Shift` ou no botão 1 do controle para avançar cerca de 115 px extras em 160 ms na direção do bico. A recarga de 2,2 s aparece no painel e para durante a pausa. O impulso pode ser combinado com o turbo e não dá invulnerabilidade.
 - **Rasante**. Passe em alta velocidade ao lado de um planeta vermelho ou roxo. A gravidade curva o voo e uma passagem tangencial dá velocidade extra. O painel indica a manobra e o rastro fica violeta.
@@ -24,17 +61,17 @@ Você pilota a nave **Hyperion**, perdida no espaço e caçada por alienígenas.
   - **Fase 2** (entre 1/3 e 2/3): passa a **atirar** projéteis na direção da nave (dano 6/8/10 no fácil/normal/difícil);
   - **Fase 3** (menos de 1/3): ainda mais rápido, atira em **leque de 3** e invoca planetas extras.
 
-  Destruí-lo **não encerra a partida**: após ~6,5 s uma **nova onda** chega mais forte (mais vida e aumento de velocidade até o limite de 330 px/s, com aviso na tela). Um **X vermelho com seta** na borda indica a direção do UFO fora da tela. O UFO derrotado sempre larga **combustível + escudo** no ponto da morte — caçá-lo vira decisão de risco/recompensa. Encostar custa **30 de vida** (com i-frames de 0,8 s); o escudo bloqueia.
+  O UFO derrotado deixa combustível e escudo no local. Na Travessia e em Pontos, o próximo chega em 6,5 s, mais forte a cada onda, e a colisão tem dano base de 30. Na Jornada, o próximo chega em 13 s, a vida depende do setor e a colisão tem dano base de 12. Na Colônia, o UFO já começa na segunda fase. O X vermelho aponta para o perseguidor fora da tela.
 - **Tiro:** `ESPAÇO` ou **Mouse 1** disparam na direção do bico da nave (cadência de ~4,5 tiros/s; uma linha curta no bico mostra a direção). Cada planeta vermelho cai com **2 tiros**; os tiros são **bloqueados pelos painéis da estação** — use-os como cobertura (a face atingida fica em destaque).
-- **Mapa aleatório**. Cada lado tem 22 a 26 blocos de 75 px na Travessia e 18 a 22 em Pontos. A nave desliza nas bordas do mundo e atravessa os painéis internos. Os planetas ricocheteiam nos painéis sólidos. Os tiros dos dois lados param ali e a face atingida ganha um breve destaque.
+- **Mapa aleatório**. Cada lado tem 22 a 26 blocos de 75 px na Jornada e na Travessia e 18 a 22 em Pontos. A nave desliza nas bordas do mundo e atravessa os painéis internos. Os planetas ricocheteiam nos painéis sólidos. Os tiros dos dois lados param ali e a face atingida ganha um breve destaque.
 - **Início da partida:** a nave começa com **3 s de escudo** (anel visível) para ninguém morrer nos primeiros segundos; o mapa já começa com **2 a 4 planetas** e **14 a 18 asteroides pequenos** espalhados. A **Terra** e o **UFO** surgem em posições aleatórias, sempre longe da nave e um do outro.
 - **Planetas:** os **vermelhos** (2 tiros, dano 5, 10 pts) surgem sozinhos em ritmo crescente (~4 s → ~1,3 s). Os **roxos** (novos: 4 tiros, deriva lenta, dano 8, 25 pts e **60% de chance de item**) aparecem em ~25% dos spawns. Colidir custa vida e destrói o planeta — e o abalroamento também pontua (metade do valor) e conta no combo. A lua orbita a Terra e custa **10**.
 - **Asteroides pequenos:** já nascem com a partida, derivam devagar e quicam nas bordas do mundo. Encostar causa **2 de dano** (bem menos que o planeta vermelho), mas eles são **atravessáveis**: não bloqueiam a nave, não somem e não param tiros.
-- **Torretas:** torres fixas ancoradas nos painéis do mapa (2 a 6, conforme a dificuldade). Giram na direção da nave e **só atiram com linha de visada livre** (painéis bloqueiam; o impacto destaca a face atingida); caem com 2 tiros (30 pts, 40% de drop). Tiro inimigo (torres e UFO) causa 6/8/10 de dano no fácil/normal/difícil.
+- **Torretas:** torres fixas ancoradas nos painéis do mapa (a quantidade depende da dificuldade, setor e rota). Giram na direção da nave e **só atiram com linha de visada livre** (painéis bloqueiam; o impacto destaca a face atingida); caem com 2 tiros (30 pts, 40% de drop). Tiro inimigo (torres e UFO) causa 6/8/10 de dano no fácil/normal/difícil.
 - **Minas de proximidade:** a partir dos 45 s, 15% dos spawns viram minas (limite de 4 ativas). Derivam devagar e quicam como planetas, mas **armam espoleta de 600 ms** quando a nave chega a 110 px (com "!" de aviso) e **explodem em área** (raio 130, dano 12). Uma explosão **detona as vizinhas** a 140 px — limpe de longe: 1 tiro rende 15 pts.
 - **Pontuação e combo:** abates valem pontos (planeta 10/25, torreta 30, chefe 300×onda, abalroamento metade); abates emendados criam um **combo que multiplica em até ×3** (janela de 4 s no primeiro minuto e 3 s depois, com tempo restante no HUD). Sobreviver rende +10 a cada 10 s; vencer soma +500.
 - **Combustível**. Ao entrar na reserva de 25%, siga o losango amarelo até o cristal mais próximo. Se não houver combustível no mapa, surge um cristal na área visível. A nave só perde vida a partir de 0%, à razão de 3 por segundo. Cada coleta devolve 40 pontos percentuais.
-- **Power-ups** surgem a cada 15–25 s e também **caem de abates** (chance por tipo). Cada tipo tem **cor e forma próprias** (marcador branco sobre o cristal; legenda no menu):
+- **Power-ups** surgem a cada 15–25 s nos modos curtos, variam com a rota na Jornada e também **caem de abates** (chance por tipo). Cada tipo tem **cor e forma próprias** (marcador branco sobre o cristal; legenda no menu):
   - **Verde (vida, cruz):** recupera 20 de vida (até o limite de 100);
   - **Azul (escudo, anel):** 6 s de invulnerabilidade a planetas, lua, UFO e tiros (anel em volta da nave);
   - **Laranja (turbo, seta):** velocidade e aceleração **×1,6** por 5 s;
@@ -47,7 +84,7 @@ Você pilota a nave **Hyperion**, perdida no espaço e caçada por alienígenas.
 - **Conquistas (salvas):** ATERRISSAGEM, CACADOR DE UFO, EXTERMINADOR (50 planetas somando todas as partidas), INTACTO (chegar à Terra sem dano), SOBREVIVENTE (1 min em Pontos), EM CHAMA (combo ×3 no 9º abate) e RESISTENCIA (vencer no modo pontos) — a lista aparece no menu e cada nova conquista é anunciada na hora.
 - **Desafio do dia**. Use `?daily=1` ou `--daily`. A data da largada em Brasília (UTC−3) determina o mapa e o registro. A melhor pontuação fica separada por modo e dificuldade para as sete datas mais recentes com partidas. Recordes antigos sem categoria continuam no arquivo.
 - **Semente fixa**. Use `?seed=N` ou `--seed N` com o número exibido no resultado. Para comparar tentativas, escolha o mesmo modo e dificuldade. O gerador mudou nesta versão, então sementes antigas podem criar mapas diferentes. Se ambos os parâmetros forem usados, vale o desafio do dia.
-- **Gravidade da Terra**. Depois de cruzar um portal, a atração da Terra ajuda na aproximação final.
+- **Gravidade da Terra**. A gravidade ajuda na aproximação após o portal da Travessia ou ao completar a carga no Sistema Solar.
 - **Recorde por modo e dificuldade:** a pontuação da partida (combo + sobrevivência + bônus de vitória) é salva em `lokuras.rec` no navegador/PC, com contadores acumulados e conquistas; o menu mostra o recorde do modo e dificuldade selecionados.
 - **Câmera**. Antecipa o deslocamento e amplia o campo de visão com a velocidade. O tamanho do painel e dos textos fica fixo. A nave parte com 100 de vida em uma área livre, de frente para o interior do mapa.
 
@@ -59,7 +96,8 @@ Veja a [análise de game design](docs/game-design.md) com os resultados antes e 
 | --- | --- |
 | `ENTER` | Iniciar no menu ou repetir diretamente o mapa na tela final |
 | `1` / `2` / `3` (no menu) | Dificuldade: fácil / normal / difícil (o recorde é salvo por modo e dificuldade) |
-| `4` / `5` (no menu) | Modo: travessia (portal e Terra) / pontos (sobreviva 3:00) |
+| `4` / `5` / `6` (no menu) | Travessia / Pontos / Jornada |
+| `1` / `2` / `3`, clique ou botões 0–2 do controle | Escolher uma carta disponível. Também vale usar ← e → e confirmar com `Enter`. |
 | `W` / `S` | Acelerar / frear e, mantendo S, dar ré |
 | `A` / `D` | Girar a nave |
 | `Shift` ou botão 1 do gamepad | Impulso na direção do bico |

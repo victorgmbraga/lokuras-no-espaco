@@ -20,7 +20,7 @@ class HUD
 		Text *flightText;
 		Text *dashText;
 		Text *statusText;
-		int recharge = 0;
+		int recharge = 0, charge = 0;
 		Text *commandsText;
 		Text *commandsText3;
 		Text *destroyedText;
@@ -47,6 +47,7 @@ class HUD
 		virtual ~HUD();
 		void update(int timeMs, int destroyed, int score, float comboMult, int comboStreak, int comboTimer, bool gatePassed);
 		void render(bool roomForHints);
+		void setSector(int sector, int percent, const string &objective);
 		void renderPause();
 		void setFlight(const AccObject &ship);
 		void setLife(int life);

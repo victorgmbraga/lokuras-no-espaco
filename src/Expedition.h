@@ -1,0 +1,71 @@
+#ifndef EXPEDITION_H
+#define EXPEDITION_H
+
+#include "Text.h"
+#include "GameSettings.h"
+#include <array>
+#include <memory>
+#include <random>
+
+// Tudo aqui pertence a uma unica tentativa, inclusive o sorteio das ofertas.
+// Setores sao numerados de 1 a 6. Zero e um dos modos curtos.
+struct Expedition
+{
+	enum Tech { MAGNET, WARP, CLONE, KINETIC, WELL, RECYCLE, UNSTABLE, TECH_COUNT };
+	enum Route { SAFE, UNKNOWN, DANGER, START };
+	enum Event { STATION, HITCHHIKER, WORMHOLE, STALKER, TRADER, NONE };
+	enum Panel { FLIGHT, TECHNOLOGY, ROUTE, ENCOUNTER };
+	static constexpr int LAST = 6;
+	static const char *sectorName(int sector);
+	static const char *briefing(int sector);
+	static const char *techName(int index);
+	static const char *routeName(Route route);
+	static const char *eventName(Event event);
+
+	unsigned seed = 0;
+	int sector = 0, elapsed = 0, charge = 0;
+	int acquired = 0;
+	Route route = START;
+	Event event = NONE;
+	Panel panel = FLIGHT;
+	std::array<int,TECH_COUNT> level{};
+	std::array<int,3> offer{};
+	std::array<Event,5> events{{STATION,HITCHHIKER,WORMHOLE,STALKER,TRADER}};
+	std::minstd_rand technology, navigation;
+	float targetX = 0, targetY = 0;
+	bool ready = false;
+	int stormX = 0, stormClock = 0;
+	int echoMs = 0, retreatMs = 0, pulseMs = 0;
+	float originX = 0, originY = 0, impactX = 0, impactY = 0;
+	bool passenger = false;
+
+	void begin(unsigned mapSeed);
+	void draft();
+	void next(Route choice);
+	int required() const { return sector == 1 ? 110000 : 220000; }
+	int percent() const { return ready || charge >= required() ? 100 : charge * 100 / required(); }
+	float risk() const { return route == SAFE ? .72f : route == DANGER ? 1.26f : 1.f; }
+};
+
+// As legendas sao rasterizadas so quando muda a escolha.
+class ChoicePanel
+{
+	struct Card
+	{
+		std::unique_ptr<Text> title, subtitle, detail, extra;
+		int icon, color;
+	};
+	std::array<Card,3> cards;
+	std::unique_ptr<Text> heading, caption, help;
+	int selected = 0, count = 3;
+	void card(int slot, int icon, int color, string title, string subtitle, string detail, string extra);
+	SDL_Rect bounds(int slot) const;
+public:
+	void open(const Expedition &run, int hp, int fuel);
+	void insufficient();
+	int input();
+	void render() const;
+	static void icon(int type, int x, int y, int color, int unit);
+};
+
+#endif

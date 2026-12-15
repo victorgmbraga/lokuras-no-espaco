@@ -48,7 +48,7 @@ void StateWinLose::load(int stack)
 	std::string result = PlayStats::lastResult();
 	if(!victory)
 		result = "Causa da derrota   |   " + result;
-	else if(!race)
+	else if(GameSettings::gameMode() == MODE_PTS)
 		result = "Resistência   |   +500 pontos";
 	resultText = new Text(UI_FONT, result, 21, 0, {128, 228, 255});
 	resultText->setPos((SCREEN_W - resultText->getWidth())/2, 240);

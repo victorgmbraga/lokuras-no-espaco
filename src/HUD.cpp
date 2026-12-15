@@ -75,17 +75,21 @@ void HUD::update(int timeMs, int destroyed, int score, float comboMult, int comb
 	this->comboMult = comboMult;
 	this->comboStreak = comboStreak;
 	bool race = GameSettings::gameMode() == MODE_TRAV;
-	timerText->setText(race ? "Tempo " + PlayStats::raceTime(timeMs) :
+	timerText->setText(GameSettings::gameMode() == MODE_JOURNEY ? "Voo " + PlayStats::formatTime(timeMs) :
+	                   race ? "Tempo " + PlayStats::raceTime(timeMs) :
 	                   "Faltam " + PlayStats::formatTime(SURVIVAL_MS - timeMs + 999));
 	timerText->setPos(SCREEN_W - timerText->getWidth() - 24, 13);
 	scoreText->setText("Pontos " + std::to_string(score));
 	scoreText->setPos(SCREEN_W - scoreText->getWidth() - 24, 40);
 
-	objectiveText->setText(race ? (gatePassed ? "2/2   Chegue à Terra" : "1/2   Cruze um portal")
-	                            : "Sobreviva até o fim");
-	int record = race ? PlayStats::bestTime(PlayStats::runSeed()) : -1;
-	destroyedText->setText(record > 0 ? "Melhor " + PlayStats::raceTime(record) :
-	                       "Destruídos " + std::to_string(destroyed));
+	if(GameSettings::gameMode() != MODE_JOURNEY)
+	{
+		objectiveText->setText(race ? (gatePassed ? "2/2   Chegue à Terra" : "1/2   Cruze um portal")
+		                            : "Sobreviva até o fim");
+		int record = race ? PlayStats::bestTime(PlayStats::runSeed()) : -1;
+		destroyedText->setText(record > 0 ? "Melhor " + PlayStats::raceTime(record) :
+		                       "Destruídos " + std::to_string(destroyed));
+	}
 	if(comboStreak >= 2)
 	{
 		char buf[48];
@@ -100,6 +104,13 @@ void HUD::update(int timeMs, int destroyed, int score, float comboMult, int comb
 		comboText->setText("×1,00");
 }
 
+void HUD::setSector(int sector, int percent, const string &objective)
+{
+	charge = percent;
+	objectiveText->setText(std::to_string(sector) + "/6    Carga   " + std::to_string(percent) + "%");
+	destroyedText->setText(objective);
+}
+
 void HUD::render(bool roomForHints)
 {
 	SDLBase::drawRect(10, 7, SCREEN_W - 20, 63, 0x081326);
@@ -109,6 +120,8 @@ void HUD::render(bool roomForHints)
 	SDLBase::drawRect(10, 7, 4, 30, 0x5FE4BC);
 	SDLBase::drawRect(10, 39, 4, 30, 0xFEB55A);
 	SDLBase::drawRect(516, 7, 240, 2, 0x50C3EC);
+	if(charge)
+		SDLBase::drawRect(516, 67, 240*charge/100, 4, charge == 100 ? 0xFFCD72 : 0x62F7DD);
 	displayMeters();
 	flightText->render();
 	dashText->render();
@@ -145,7 +158,7 @@ void HUD::toggleHints()
 void HUD::renderPause()
 {
 	SDLBase::drawOverlay(165);
-	SDLBase::drawRect(224, 270, 832, 174, 0x0A1931);
+	SDLBase::drawRect(224, 270, 832, 262, 0x0A1931);
 	SDLBase::drawRect(224, 270, 832, 3, 0x44D4F8);
 	pauseText->render();
 	pauseHint->render();

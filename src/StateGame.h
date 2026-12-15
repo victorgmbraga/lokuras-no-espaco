@@ -34,6 +34,7 @@
 #include "Text.h"
 #include "Timer.h"
 #include "HUD.h"
+#include "Expedition.h"
 #include "FlightEffects.h"
 
 using namespace std;
@@ -96,6 +97,31 @@ class StateGame: public State
 		Sprite *shipSprite;
 		AccObject *ship;
 		FlightEffects effects;
+		Expedition run;
+		ChoicePanel choices;
+		struct Anchor : GameObject
+		{
+			Anchor() : GameObject(0,0,0,0) {}
+			void render(float, float) override {}
+			void update(int) override {}
+		} echo, wells[2], pursuer;
+		std::unique_ptr<Text> targetLabel, sectorTip;
+		std::array<std::unique_ptr<Text>,2> modules;
+		void createSector(int health);
+		void clearSector();
+		void newBeacon();
+		void openChoice();
+		void choose(int slot);
+		void travel(Expedition::Route route);
+		void updateJourney(int dt);
+		void updateModules(int dt);
+		void dashModules(float x, float y);
+		void renderFields(float cameraX, float cameraY);
+		void renderModules(float cameraX, float cameraY);
+		void updatePanel();
+		void updatePause();
+		int collisionCost(int damage);
+		int bossHP() const;
 
 		// Projeteis: tiros da nave e do chefe/torres (flag "enemy")
 		struct Bullet

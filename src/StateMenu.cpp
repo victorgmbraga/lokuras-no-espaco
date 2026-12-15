@@ -16,9 +16,9 @@ namespace
 SDL_Rect optionRect(int i)
 {
 	SDL_Rect r = {};
-	r.x = 63 + (i < 3 ? i*199 : (i-3)*298);
+	r.x = 63 + (i%3*199);
 	r.y = i < 3 ? 304 : 156;
-	r.w = i < 3 ? 192 : 291;
+	r.w = 192;
 	r.h = 45;
 	return r;
 }
@@ -40,8 +40,8 @@ void StateMenu::load(int stack)
 	returnState = 0;
 	menuTime = 0;
 
-	const char *names[] = {"1    FÁCIL", "2    NORMAL", "3    DIFÍCIL", "4    TRAVESSIA", "5    PONTOS"};
-	for(int i = 0; i < 5; ++i)
+	const char *names[] = {"1    FÁCIL", "2    NORMAL", "3    DIFÍCIL", "4    TRAVESSIA", "5    PONTOS", "6    JORNADA"};
+	for(int i = 0; i < 6; ++i)
 	{
 		SDL_Rect r = optionRect(i);
 		options[i] = new Text(UI_FONT, names[i], 18, 0, {255,255,255});
@@ -85,12 +85,17 @@ void StateMenu::refreshTexts()
 	shownDifficulty = diff;
 	shownMode = mode;
 
-	for(int i = 0; i < 5; ++i)
+	for(int i = 0; i < 6; ++i)
 	{
 		bool selected = i == diff || i == mode + 3;
 		options[i]->setColor(selected ? SDL_Color{121,237,255} : SDL_Color{148,172,203});
 	}
-	if(mode == MODE_PTS)
+	if(mode == MODE_JOURNEY)
+	{
+		modeDescText->setText("De volta à Terra   /   Cruze seis setores e escolha suas rotas.");
+		hintText->setText("Passe pelas balizas e derrube UFOs para roubar tecnologia.");
+	}
+	else if(mode == MODE_PTS)
 	{
 		modeDescText->setText("Sobreviva por 3 minutos. Use a ré para atirar enquanto foge.");
 		hintText->setText("9 abates em sequência dão combo ×3. O losango indica combustível.");
@@ -100,7 +105,9 @@ void StateMenu::refreshTexts()
 		modeDescText->setText("Cruze um portal e chegue à Terra. Escolha o atalho ou o escudo.");
 		hintText->setText("Ouro em até 5,50 s sem dano. Prata em até 9 s ou sem dano.");
 	}
-	if(diff == DIF_FACIL)
+	if(mode == MODE_JOURNEY)
+		diffDesc->setText("O risco varia por setor. Pressione Esc para ver seus módulos.");
+	else if(diff == DIF_FACIL)
 		diffDesc->setText("UFO lento, 2 torres, tiros fracos e mais combustível.");
 	else if(diff == DIF_DIFICIL)
 		diffDesc->setText("UFO rápido, 6 torres, tiros fortes e menos combustível.");
@@ -188,15 +195,18 @@ int StateMenu::update(int dt)
 	if(im.isKeyDown(SDLK_3) && GameSettings::difficulty() != DIF_DIFICIL)
 		GameSettings::difficulty() = DIF_DIFICIL;
 
-	// 4/5 escolhem o modo; os textos refletem a mudanca na hora.
+	// 4/5/6 escolhem o modo; os textos refletem a mudanca na hora.
 	if(im.isKeyDown(SDLK_4) && GameSettings::gameMode() != MODE_TRAV)
 		GameSettings::gameMode() = MODE_TRAV;
 	if(im.isKeyDown(SDLK_5) && GameSettings::gameMode() != MODE_PTS)
 		GameSettings::gameMode() = MODE_PTS;
 
+	if(im.isKeyDown(SDLK_6))
+		GameSettings::gameMode() = MODE_JOURNEY;
+
 	if(im.isMouseDown(1))
 	{
-		for(int i = 0; i < 5; ++i)
+		for(int i = 0; i < 6; ++i)
 		{
 			SDL_Rect r = optionRect(i);
 			if(im.isMouseInside(&r))
@@ -235,7 +245,7 @@ void StateMenu::render()
 	SDLBase::drawRect(42, 439, 628, 231, 0x081429);
 	SDLBase::drawRect(691, 439, 547, 231, 0x081429);
 	SDLBase::drawRect(998, 457, 2, 187, 0x203753);
-	for(int i = 0; i < 5; ++i)
+	for(int i = 0; i < 6; ++i)
 	{
 		bool selected = i == shownDifficulty || i == shownMode + 3;
 		SDL_Rect r = optionRect(i);

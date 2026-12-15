@@ -37,6 +37,7 @@ class AccObject: public GameObject
 		int dashTime, recharge, flybyMs;
 		float rotation;
 		float boostMult;
+		float engine = 1;
 		int boostTime;   // ms restantes de turbo
 		int shieldTime;  // ms restantes de escudo (imune a planetas/lua)
 	public:
@@ -46,6 +47,8 @@ class AccObject: public GameObject
 		void render(float cameraX, float cameraY);
 		void update(int dt);
 		void stop();
+		void rechargeDash() { recharge = 0; }
+		void setEngine(float factor) { engine = factor; }
 		void attract(const GameObject &body, float range, float strength, int dt, bool flyby = false);
 		void constrain(int width, int height);
 		int dashCooldown() const { return recharge; }

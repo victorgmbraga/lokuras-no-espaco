@@ -75,67 +75,24 @@ void StateGame::load(int stack)
 	// Os tiles da camada 1 continuam solidos para tiros e planetas, mas a
 	// nave atravessa os paineis (sem quique) para nao confundir o jogador.
 	tileSet = new TileSet(TILE_SIZE, TILE_SIZE, new Sprite(SpaceArt::panels()));
-	buildRandomMap();
-
-	// Nave (criada antes da Terra e do UFO, que precisam da posicao dela)
 	shipSprite = new Sprite(SpaceArt::ship());
-	ship = new AccObject(shipSprite, START_X - 47, worldHeight - START_BOTTOM - 50, 94, 100, 100);
-
-	// Terra (escala assada na surface: hitbox == imagem renderizada).
-	// No modo pontos nao ha Terra: sobreviver e a vitoria.
-	bool pontos = (GameSettings::gameMode() == MODE_PTS);
 	earthSprite = new Sprite("img/PlanetaTerra.png");
 	earthSprite->scale(3);
-	earth = pontos ? NULL : new Earth(earthSprite, 0, 0, 100);
-
-	// UFO perseguidor autonomo (chefe da onda 1)
 	ufoSprite = new Sprite("img/ufo.png");
 	ufoSprite->scale(3);
-	ufo = new FollowerObject(ufoSprite, 0, 0);
-	// O PNG 32x32 escalado 3x tem margens transparentes em cima/embaixo;
-	// usa uma hitbox central menor, sem deslocar o desenho do UFO.
-	ufo->setHitbox(80, 48);
-	ufo->setAutonomous(true);
-	ufo->setChaseTarget(ship);
-	ufo->setChaseSpeed(0.22);
-	ufo->maxHp = GameSettings::ufoBaseHp();
-	ufo->hp = ufo->maxHp;
-
-	// Terra e UFO surgem longe da nave e um do outro.
-	placeEarthAndUfo();
-
-	// Lua (orbita a Terra ja posicionada e machuca a nave; fora no
-	// modo pontos, junto com a Terra).
 	moonSprite = new Sprite("img/Lua.png");
 	moonSprite->scale(3);
-	moon = (pontos || !earth) ? NULL : new Moon(moonSprite, 1, earth);
-
-	// Torres: ancoradas nos paineis solidos, longe dos objetos principais.
-	wave = 1;
-	ufoRespawnTimer = 0;
-	ufoShootTimer = (int)(2200 * GameSettings::enemyShotMult());
-	ufoSummonTimer = 12000;
-	ufosKilledThisRun = 0;
-	chainTimer = 0;
-	chainTick = 0;
-	chainX = 0;
-	chainY = 0;
-	gatePassed = false;
-	earthWarning = false;
-	if(earth)
-		buildGates();
-	buildTurrets();
-
-	// Planetas: a partida comeca com alguns ja espalhados pelo mapa; depois
-	// surgem sozinhos com ritmo crescente. Vermelhos (2 tiros) e roxos
-	// (4 tiros, mais lentos, dropam mais) se alternam nos spawns.
 	redPlanetSprite = new Sprite("img/PlanetaVermelho.png");
 	purplePlanetSprite = new Sprite("img/PlanetaRoxo.png");
 	mineSprite = new Sprite("img/Mina.png");
 	asteroidSprite = new Sprite("img/Asteroide.png");
-	spawnInitialPlanets();
-	spawnInitialAsteroids();
-	redPlanetCooldown = (int)((2500 + (nextRandom() % 1500)) * GameSettings::planetSpawnMult());
+	wave = 1;
+	ufosKilledThisRun = 0;
+	run.begin(PlayStats::runSeed());
+	createSector(100);
+	targetLabel.reset(new Text(UI_FONT, "BALIZA", 15, 0, {120,249,234}));
+	for(auto &line : modules) line.reset(new Text(UI_FONT, "", 15, 0, {140,226,250}));
+	sectorTip.reset(new Text(UI_FONT, "", 15, 0, {207,222,248}));
 
 	// Explosao (one-shot: toca uma vez e congela no ultimo quadro)
 	boom = new Animation("img/BoomSheet.png", 200, 8);
@@ -226,25 +183,98 @@ void StateGame::load(int stack)
 	// nao acabar nos primeiros segundos, e dica do objetivo de cada modo.
 	ship->setShield(3000);
 	hud->setFlight(*ship);
-	if(GameSettings::gameMode() == MODE_PTS)
+	if(run.sector)
+		toast(Expedition::briefing(run.sector));
+	else if(GameSettings::gameMode() == MODE_PTS)
 		toast("Sobreviva por 3 minutos!");
 	else
 		toast("Cruze um dos dois portais e siga para a Terra");
 
-	hud->update(0, 0, 0, 1, 0, 0, false);
+	updatePanel();
 
 	// Variáveis de retorno
 	returnState = 0;
 	returnStack = 0;
 }
 
+void StateGame::createSector(int health)
+{
+	if(run.sector)
+		gameRandom().seed(run.seed);
+	buildRandomMap();
+
+	// Nave (criada antes da Terra e do UFO, que precisam da posicao dela)
+	ship = new AccObject(shipSprite, START_X - 47, worldHeight - START_BOTTOM - 50, 94, 100, health);
+
+	// Terra (escala assada na surface: hitbox == imagem renderizada).
+	// A Terra aparece na Travessia e no ultimo setor da Jornada.
+	bool arrival = GameSettings::gameMode() == MODE_TRAV || run.sector == Expedition::LAST;
+	earth = arrival ? new Earth(earthSprite, 0, 0, 100) : NULL;
+
+	// UFO perseguidor autonomo (chefe da onda 1)
+	ufo = new FollowerObject(ufoSprite, 0, 0);
+	// O PNG 32x32 escalado 3x tem margens transparentes em cima/embaixo;
+	// usa uma hitbox central menor, sem deslocar o desenho do UFO.
+	ufo->setHitbox(80, 48);
+	ufo->setAutonomous(true);
+	ufo->setChaseTarget(ship);
+	ufo->setChaseSpeed(0.22);
+	ufo->maxHp = bossHP();
+	ufo->hp = ufo->maxHp;
+
+	// Terra e UFO surgem longe da nave e um do outro.
+	placeEarthAndUfo();
+
+	// Lua (orbita a Terra ja posicionada e machuca a nave; fora no
+	// modo pontos, junto com a Terra).
+	moon = !earth ? NULL : new Moon(moonSprite, 1, earth);
+
+	// Torres: ancoradas nos paineis solidos, longe dos objetos principais.
+	ufoRespawnTimer = 0;
+	ufoShootTimer = (int)(2200 * GameSettings::enemyShotMult());
+	ufoSummonTimer = 12000;
+	chainTimer = 0;
+	chainTick = 0;
+	chainX = 0;
+	chainY = 0;
+	gatePassed = false;
+	earthWarning = false;
+	if(earth && !run.sector)
+		buildGates();
+	buildTurrets();
+
+	// Planetas: a partida comeca com alguns ja espalhados pelo mapa; depois
+	// surgem sozinhos com ritmo crescente. Vermelhos (2 tiros) e roxos
+	// (4 tiros, mais lentos, dropam mais) se alternam nos spawns.
+	spawnInitialPlanets();
+	spawnInitialAsteroids();
+	redPlanetCooldown = (int)((2500 + (nextRandom() % 1500)) * GameSettings::planetSpawnMult());
+
+	if(run.sector)
+	{
+		for(int i = 0; i < 2; ++i)
+		{
+			wells[i].x = worldWidth * (i ? .68f : .32f);
+			wells[i].y = worldHeight * (i ? .58f : .38f);
+		}
+		pursuer.x = worldWidth - 180;
+		pursuer.y = worldHeight/2;
+		if(run.sector == 1)
+		{
+			run.targetX = 416;
+			run.targetY = worldHeight-480;
+		}
+		else newBeacon();
+	}
+}
+
 void StateGame::buildRandomMap()
 {
-	// Pontos: 18 a 22. Travessia: 22 a 26.
+	// Pontos: 18 a 22. Travessia e Jornada: 22 a 26.
 	int mapW = TILEMAP_MIN_SIZE + nextRandom() % (TILEMAP_MAX_SIZE - TILEMAP_MIN_SIZE + 1);
 	int mapH = TILEMAP_MIN_SIZE + nextRandom() % (TILEMAP_MAX_SIZE - TILEMAP_MIN_SIZE + 1);
 
-	if(GameSettings::gameMode() == MODE_TRAV)
+	if(GameSettings::gameMode() != MODE_PTS)
 	{
 		mapW += RACE_EXTRA_TILES;
 		mapH += RACE_EXTRA_TILES;
@@ -357,7 +387,7 @@ void StateGame::buildGates()
 
 void StateGame::checkGates()
 {
-	if(!earth || gatePassed)
+	if(run.sector || !earth || gatePassed)
 		return;
 	for(int i = 0; i < 2; ++i)
 	{
@@ -515,6 +545,9 @@ void StateGame::buildTurrets()
 		return;
 
 	int maxTorres = GameSettings::turretCount();
+	if(run.sector)
+		maxTorres = (std::max)(0, maxTorres + (run.sector == 1 ? -3 : run.sector == 5 ? 2 : 0)
+		                        + (run.route == Expedition::SAFE ? -2 : run.route == Expedition::DANGER ? 2 : 0));
 	if(maxTorres <= 0)
 		return;
 
@@ -533,7 +566,7 @@ void StateGame::buildTurrets()
 			float cx = tx * TILE_SIZE + TILE_SIZE / 2.0f;
 			float cy = ty * TILE_SIZE + TILE_SIZE / 2.0f;
 
-			if(earth && distanceBetween(cx, cy, gates[1].x, gates[1].y) < 320.0f)
+			if(earth && !run.sector && distanceBetween(cx, cy, gates[1].x, gates[1].y) < 320.0f)
 				continue;
 			if(distanceBetween(cx, cy, ship->x + ship->w/2, ship->y + ship->h/2) < 480.0f)
 				continue;
@@ -689,6 +722,8 @@ void StateGame::spawnInitialAsteroids()
 	int asteroidW = asteroidSprite->getRenderWidth();
 	int asteroidH = asteroidSprite->getRenderHeight();
 	int quantidade = 14 + nextRandom() % 5;
+	if(run.sector)
+		quantidade = int((run.sector == 2 ? 44 : quantidade) * run.risk());
 
 	for(int i = 0; i < quantidade; ++i)
 	{
@@ -753,7 +788,10 @@ void StateGame::addKillScore(int base, float x, float y)
 	if(comboMult > 3.0f)
 		comboMult = 3.0f;
 
-	int pontos = (int)(base * comboMult);
+	if(run.level[Expedition::RECYCLE])
+		fuel = fminf(100, fuel + run.level[Expedition::RECYCLE]*2 + (run.level[Expedition::MAGNET] ? 2 : 0));
+	if(run.sector && !run.ready) run.charge += 2000;
+	int pontos = (int)(base * comboMult) * (run.route == Expedition::DANGER ? 2 : 1);
 	score += pontos;
 
 	char buf[24];
@@ -796,7 +834,7 @@ void StateGame::tryAch(int id)
 void StateGame::checkAchievements()
 {
 	// Conquistas avaliadas durante a partida (as de fim de jogo ficam no endGame).
-	if(!earth && gameTimeMs >= 60000)
+	if(GameSettings::gameMode() == MODE_PTS && gameTimeMs >= 60000)
 		tryAch(ACH_MINUTE);
 
 	if(PlayStats::totalPlanets() + destroyedCount >= 50)
@@ -849,17 +887,24 @@ void StateGame::updateUfoBehavior(int dt)
 	if(chase > 0.36f)
 		chase = 0.36f;
 	chase += 0.03f * (wave - 1);            // ondas sucessivas sao mais rapidas
+	if(run.sector)
+	{
+		if(run.sector == 5) fase = (std::max)(2, fase);
+		chase = (.128f + .014f*run.sector + (run.sector == 5 ? .045f : 0))*run.risk();
+	}
 	chase *= (fase == 2) ? 1.1f : (fase == 3) ? 1.22f : 1.0f;
 	chase *= GameSettings::chaseMult();
 	if(chase > 0.33f)
 		chase = 0.33f;
-	ufo->setChaseSpeed(chase);
+	bool distracted = run.echoMs > 0 && run.level[Expedition::CLONE];
+	ufo->setChaseTarget(distracted ? &echo : static_cast<GameObject*>(ship));
+	ufo->setChaseSpeed(run.retreatMs > 0 ? 0 : chase);
 	ufo->update(dt);
 
 	float ux = ufo->x + ufo->w/2;
 	float uy = ufo->y + ufo->h/2;
-	float sx = ship->x + ship->w/2;
-	float sy = ship->y + ship->h/2;
+	float sx = distracted ? echo.x : ship->x + ship->w/2;
+	float sy = distracted ? echo.y : ship->y + ship->h/2;
 
 	if(fase >= 2)
 	{
@@ -913,7 +958,7 @@ void StateGame::killUfo()
 	++wave;
 	tryAch(ACH_HUNT);
 
-	// Explosao em cadeia no ponto da morte; o proximo UFO chega em ~6,5 s.
+	// Explosao em cadeia no ponto da morte.
 	chainTimer = 800;
 	chainTick = 0;
 	chainX = ux;
@@ -939,7 +984,10 @@ void StateGame::killUfo()
 	delete(ufo);
 	ufo = NULL;
 	hud->setBossLife(0, 0, wave);
-	ufoRespawnTimer = 6500;
+	ufoRespawnTimer = run.sector ? 13000 : 6500;
+	if(run.sector && !run.ready) run.charge += 8000;
+	run.draft();
+	openChoice();
 }
 
 void StateGame::respawnUfo()
@@ -951,7 +999,7 @@ void StateGame::respawnUfo()
 	ufo->setHitbox(80, 48);
 	ufo->setAutonomous(true);
 	ufo->setChaseTarget(ship);
-	ufo->maxHp = GameSettings::ufoBaseHp() + (wave - 1) * GameSettings::ufoHpPerWave();
+	ufo->maxHp = bossHP();
 	ufo->hp = ufo->maxHp;
 
 	// Nasce longe da nave e da Terra (sem a restricao mutua da partida
@@ -1268,7 +1316,7 @@ void StateGame::supplyReserve()
 
 void StateGame::updateFuel(int dt)
 {
-	fuel = fmaxf(0, fuel - GameSettings::fuelDrainPerSec() * dt / 1000.0f);
+	fuel = fmaxf(0, fuel - GameSettings::fuelDrainPerSec() * (run.passenger ? 1.4f : 1.f) * dt / 1000.0f);
 	hud->setFuel((int)ceilf(fuel));
 	if(fuel <= 25)
 	{
@@ -1313,21 +1361,14 @@ void StateGame::updateSurvivalScore(int dt)
 	}
 }
 
-int StateGame::unload()
+void StateGame::clearSector()
 {
 	delete(tileMap);
-	delete(tileSet);
-	delete(redPlanetSprite);
-	delete(purplePlanetSprite);
-	delete(mineSprite);
-	delete(asteroidSprite);
-	if(earth)
+	if(earth && !run.sector)
 		for(auto &gate : gates)
 			delete gate.label;
 	delete(earth);
-	delete(earthSprite);
 	delete(moon);
-	delete(moonSprite);
 
 	for(std::vector<Planet*>::iterator it = planetArray.begin(); it != planetArray.end(); ++it)
 		delete(*it);
@@ -1349,6 +1390,22 @@ int StateGame::unload()
 		delete(*it);
 	powerUpArray.clear();
 
+	delete(ufo);
+	delete(ship);
+	bulletArray.clear();
+	impacts.clear();
+}
+
+int StateGame::unload()
+{
+	clearSector();
+	delete(tileSet);
+	delete(redPlanetSprite);
+	delete(purplePlanetSprite);
+	delete(mineSprite);
+	delete(asteroidSprite);
+	delete(earthSprite);
+	delete(moonSprite);
 	for(std::vector<Floater>::size_type i = 0; i < floaters.size(); ++i)
 		delete(floaters[i].text);
 	floaters.clear();
@@ -1358,9 +1415,7 @@ int StateGame::unload()
 	delete(powerUpSprites[2]);
 	delete(powerUpSprites[3]);
 
-	delete(ufo);
 	delete(ufoSprite);
-	delete(ship);          // NULL apos derrota: delete de NULL e seguro
 	delete(shipSprite);
 	boomActive = false;
 	delete(boom);
@@ -1441,6 +1496,7 @@ void StateGame::checkCollision(int dt)
 		if(dano < 1)
 			dano = 1;
 
+		dano = collisionCost(dano);
 		damageShip(dano, "Asteroide");
 		invulnTime = 800;
 		shakeTime = 100;
@@ -1495,6 +1551,7 @@ void StateGame::checkCollision(int dt)
 
 				PlanetRed *p = (PlanetRed*)(*it);
 				int dano = (int)(p->dano * mult);
+				dano = collisionCost(dano);
 				damageShip(dano, "Colisão com planeta");
 				destroyedCount++;
 				// Abalroar tambem pontua (metade do valor, arredondando para
@@ -1560,6 +1617,7 @@ void StateGame::checkCollision(int dt)
 		explode();
 
 		int dano = (int)(MOON_COLLISION_DAMAGE * mult);
+		dano = collisionCost(dano);
 		damageShip(dano, "Colisão com a Lua");
 		sfx->play(0);
 		invulnTime = 800;
@@ -1570,7 +1628,7 @@ void StateGame::checkCollision(int dt)
 		addFloater(buf, scx, scy, makeColor(255, 90, 90), false, 900);
 	}
 
-	// UFO: encostar custa 30 de vida (30% do maximo), com os mesmos i-frames
+	// UFO: dano base de 12 na Jornada e 30 nos demais modos, com os mesmos i-frames
 	// dos planetas/lua. O escudo evita o dano enquanto estiver ativo.
 	if(ufo && ship->collidesWith(ufo) && invulnTime <= 0 && ship->getShieldTime() <= 0)
 	{
@@ -1579,6 +1637,12 @@ void StateGame::checkCollision(int dt)
 		explode();
 
 		int dano = (int)(UFO_COLLISION_DAMAGE * mult);
+		if(run.sector)
+		{
+			dano = (int)(12 * mult);
+			run.retreatMs = 2100;
+		}
+		dano = collisionCost(dano);
 		damageShip(dano, "Colisão com o UFO");
 		sfx->play(0);
 		invulnTime = 800;
@@ -1599,13 +1663,13 @@ void StateGame::checkCollision(int dt)
 	}
 
 	// Vitoria: alcancar a Terra.
-	if(earth && ship->collidesWith(earth))
+	if(earth && run.panel == Expedition::FLIGHT && ship->collidesWith(earth))
 	{
 		if(gatePassed)
 			endGame(true);
 		else if(!earthWarning)
 		{
-			toast("Pouse depois de cruzar um portal!");
+			toast(run.sector ? "Carregue a aproximação antes de pousar!" : "Pouse depois de cruzar um portal!");
 			earthWarning = true;
 		}
 	}
@@ -1842,7 +1906,7 @@ void StateGame::addPlanet()
 
 	// A partir dos 45 s, 15% dos spawns viram minas de proximidade
 	// (limite de 4 ativas): area negada com espoleta e reacao em cadeia.
-	if(gameTimeMs > 45000 && mineArray.size() < 4 && (nextRandom() % 100 < 15))
+	if((run.sector ? run.elapsed : gameTimeMs) > 45000 && mineArray.size() < 4 && (nextRandom() % 100 < 15))
 	{
 		spawnMineAt(planetX, planetY);
 		return;
@@ -1929,14 +1993,14 @@ int StateGame::nextPlanetInterval()
 	// ~3,0 s em 1 min, ~1,8 s em 2 min e no minimo 1,3 s (por volta de
 	// 2 min 25 s). A variacao de +-20% evita um ritmo metronomico. O
 	// multiplicador da dificuldade ajusta o ritmo geral.
-	int base = 4200 - 20 * (gameTimeMs / 1000);
+	int base = 4200 - 20 * ((run.sector ? run.elapsed : gameTimeMs) / 1000);
 	if(base < 1300)
 		base = 1300;
 
 	int variacao = base / 5;
 	int intervalo = base - variacao + (nextRandom() % (2 * variacao + 1));
 
-	return (int)(intervalo * GameSettings::planetSpawnMult());
+	return (int)(intervalo * GameSettings::planetSpawnMult() / run.risk());
 }
 
 void StateGame::spawnPowerUp()
@@ -1957,7 +2021,7 @@ void StateGame::spawnPowerUp()
 	}
 
 	// Proximo power-up nasce entre 15 e 25 segundos.
-	powerUpCooldown = 15000 + (nextRandom() % 10000);
+	powerUpCooldown = (int)((15000 + (nextRandom() % 10000)) / run.risk());
 
 	float sx = ship->x + ship->w/2;
 	float sy = ship->y + ship->h/2;
@@ -2010,6 +2074,8 @@ void StateGame::endGame(bool win)
 	if(returnState == 3)
 		return;
 
+	if(win && run.sector)
+		score += run.passenger ? 600 : run.event == Expedition::STALKER ? 800 : 0;
 	if(win)
 	{
 		if(GameSettings::gameMode() == MODE_PTS)
@@ -2028,7 +2094,13 @@ void StateGame::endGame(bool win)
 	PlayStats::lastScore() = scoreFinal;
 	PlayStats::lastWave() = wave;
 	PlayStats::lastCombo() = bestStreak;
-	if(win && earth)
+	if(run.sector)
+	{
+		string outcome = win ? "Terra alcançada" : PlayStats::lastResult();
+		PlayStats::lastResult() = outcome + "   /   Setor " + to_string(run.sector) +
+		                          " de 6   /   Melhorias " + to_string(run.acquired);
+	}
+	else if(win && earth)
 	{
 		std::string medal = !tookDamage && gameTimeMs <= 5500 ? "OURO" :
 		                    (!tookDamage || gameTimeMs <= 9000 ? "PRATA" : "BRONZE");
@@ -2088,6 +2160,7 @@ int StateGame::update(int dt)
 	if(im.isKeyDown(SDLK_ESCAPE))
 	{
 		paused = !paused;
+		if(paused) updatePause();
 		sfxEngine->setVolume(0);
 	}
 
@@ -2105,8 +2178,16 @@ int StateGame::update(int dt)
 	if(im.quitGame())
 		returnState = -1;
 
+	if(run.panel != Expedition::FLIGHT)
+	{
+		int selected = choices.input();
+		if(selected >= 0 && !im.quitGame())
+			choose(selected);
+		return returnState;
+	}
+
 	// Tempo de partida (nao conta durante a pausa, pois retornamos acima).
-	if(!earth)
+	if(GameSettings::gameMode() == MODE_PTS)
 		dt = (std::min)(dt, SURVIVAL_MS - gameTimeMs);
 	gameTimeMs += dt;
 	updateSurvivalScore(dt);
@@ -2150,6 +2231,21 @@ int StateGame::update(int dt)
 
 	for(PowerUp *item : powerUpArray)
 		item->update(dt);
+	updateModules(dt);
+	if(run.sector)
+	{
+		updateJourney(dt);
+		if(ship->hp <= 0)
+		{
+			endGame(false);
+			return returnState;
+		}
+	}
+	if(run.panel != Expedition::FLIGHT)
+	{
+		updatePanel();
+		return returnState;
+	}
 
 	// Planetas (deriva lenta; quicam no mapa dentro do proprio update).
 	for(std::vector<Planet*>::iterator it = planetArray.begin(); it != planetArray.end(); ++it)
@@ -2161,7 +2257,7 @@ int StateGame::update(int dt)
 
 	// Asteroides pequenos: deriva propria, sem colisao com os tiles.
 	for(std::vector<Asteroid*>::iterator it = asteroidArray.begin(); it != asteroidArray.end(); ++it)
-		(*it)->update(dt);
+		(*it)->update(run.sector == 2 ? dt*5 : dt);
 
 	// Terra, Lua (inexistentes no modo pontos)
 	if(earth)
@@ -2187,7 +2283,10 @@ int StateGame::update(int dt)
 		ship->attract(*earth, 600, 0.00048f, dt);
 	for(const Planet *planet : planetArray)
 		ship->attract(*planet, 230, 0.00029f, dt, true);
+	float oldX = ship->x + ship->w/2, oldY = ship->y + ship->h/2;
 	ship->update(dt);
+	if(ship->dashCooldown() == DASH_RECHARGE)
+		dashModules(oldX, oldY);
 	keepShipInBounds();
 	effects.update(dt, *ship);
 	checkGates();
@@ -2198,12 +2297,18 @@ int StateGame::update(int dt)
 		shootCooldown -= dt;
 
 	bool atirando = im.isKeyPressed(SDLK_SPACE) || im.isMouseHeld(1) || im.isMouseDown(1) || im.isJoyHeld(0);
-	if(ship && atirando && shootCooldown <= 0)
+	if(run.panel == Expedition::FLIGHT && ship && atirando && shootCooldown <= 0)
 	{
 		shoot();
 		shootCooldown = 220;
 	}
 	updateBullets(dt);
+	if(run.panel != Expedition::FLIGHT)
+	{
+		Camera::getInstance().update(dt);
+		updatePanel();
+		return returnState;
+	}
 
 	updateFuel(dt);
 	if(ship->hp <= 0)
@@ -2258,7 +2363,7 @@ int StateGame::update(int dt)
 	}
 
 	// Rastro do motor: volume proporcional a aceleracao (0 quando parada).
-	if(ship && ship->isAccelerating())
+	if(run.panel == Expedition::FLIGHT && ship && ship->isAccelerating())
 		sfxEngine->setVolume(ship->dashing() ? 125 : (int)(90 * fabsf(ship->thrust())));
 	else
 		sfxEngine->setVolume(0);
@@ -2268,12 +2373,7 @@ int StateGame::update(int dt)
 	checkAchievements();
 
 	// HUD (estatisticas + barra de vida do chefe)
-	hud->setFlight(*ship);
-	if(ufo)
-		hud->setBossLife(ufo->hp, ufo->maxHp, wave);
-	else
-		hud->setBossLife(0, 0, wave);
-	hud->update(gameTimeMs, destroyedCount, score, comboMult, comboStreak, comboTimer, gatePassed);
+	updatePanel();
 
 	#ifdef __EMSCRIPTEN__
 	// JSON de diagnostico para os testes automatizados (apenas no build web):
@@ -2287,7 +2387,7 @@ int StateGame::update(int dt)
 			"{\"t\":%d,\"st\":%d,\"p\":%d,\"x\":%.0f,\"y\":%.0f,\"r\":%.1f,"
 			"\"uh\":%d,\"um\":%d,\"ux\":%.0f,\"uy\":%.0f,\"w\":%d,\"k\":%d,"
 			"\"tp\":%d,\"tt\":%d,\"tm\":%d,\"es\":%d,\"f\":%.0f,\"sc\":%d,\"cb\":%d,"
-			"\"dash\":%d,\"assist\":%d,\"view\":%d}",
+			"\"dash\":%d,\"assist\":%d,\"view\":%d,\"sector\":%d,\"modules\":%d}",
 			gameTimeMs, returnState, ship ? ship->hp : -1,
 			(double)(ship ? ship->x : -1.0f), (double)(ship ? ship->y : -1.0f),
 			(double)(ship ? ship->getRotation() : 0.0f),
@@ -2295,7 +2395,7 @@ int StateGame::update(int dt)
 			(double)(ufo ? ufo->x + ufo->w/2 : -1.0f), (double)(ufo ? ufo->y + ufo->h/2 : -1.0f),
 			wave, ufosKilledThisRun, (int)planetArray.size(), (int)turretArray.size(),
 			(int)mineArray.size(), enemyShotsFired, (double)fuel, score, comboStreak,
-			ship->dashCooldown(), (int)GameSettings::assist(), Camera::getInstance().width());
+			ship->dashCooldown(), (int)GameSettings::assist(), Camera::getInstance().width(), run.sector, run.acquired);
 
 		EM_ASM({ window.__lokuras_debug = UTF8ToString($0); }, buf);
 
@@ -2348,7 +2448,7 @@ static void drawMarker(float x, float y, float shipX, float shipY, int color,
 			int py = cy + sinf(a)*(radius-2);
 			if(i%6 == 0)
 			{
-				SpaceArt::glow(px, py, color == 0xFFBA5E ? SpaceArt::AMBER : SpaceArt::CYAN);
+				SpaceArt::glow(px, py, (color == 0xFFBA5E || color == 0xFFCD72) ? SpaceArt::AMBER : SpaceArt::CYAN);
 				SDLBase::drawRect(px-6, py-6, 12, 12, color);
 				SDLBase::drawRect(px-3, py-3, 6, 6, 0xF3FFFF);
 			}
@@ -2400,7 +2500,10 @@ void StateGame::renderNavigation(float cameraX, float cameraY)
 	float sy = ship->y + ship->h/2 - cameraY;
 	if(ufo)
 		drawMarker(ufo->x + ufo->w/2 - cameraX, ufo->y + ufo->h/2 - cameraY, sx, sy, 0xFF5757, UFO_MARK);
-	if(earth && !gatePassed)
+	if(run.sector && !(run.ready && earth))
+		drawMarker(run.targetX-cameraX, run.targetY-cameraY, sx, sy, run.ready ? 0xFFCD72 : 0x62F7DD,
+		           GATE_MARK, targetLabel.get(), gameTimeMs);
+	else if(earth && !gatePassed)
 	{
 		for(int i = 0; i < 2; ++i)
 			drawMarker(gates[i].x - cameraX, gates[i].y - cameraY, sx, sy,
@@ -2437,13 +2540,15 @@ void StateGame::render()
 	}
 
 	SDLBase::beginWorld();
-	SpaceArt::background(cameraX, cameraY);
+	SpaceArt::background(cameraX, cameraY, run.sector);
 
 	// Tilemap
 	tileMap->render(cameraX, cameraY);
 	for(const auto &impact : impacts)
 		SDLBase::drawRect(impact.x - cameraX, impact.y - cameraY, impact.w, impact.h,
 		                  GameSettings::reduceFlash() ? 0x917859 : 0xFFCE70);
+
+	renderFields(cameraX, cameraY);
 
 	// Planetas (vermelhos e roxos)
 	for(std::vector<Planet*>::iterator it = planetArray.begin(); it != planetArray.end(); ++it)
@@ -2538,6 +2643,7 @@ void StateGame::render()
 		}
 	}
 
+	renderModules(cameraX, cameraY);
 	effects.render(cameraX, cameraY);
 
 	// Nave (pisca durante os i-frames, exceto com flash reduzido).
@@ -2612,9 +2718,27 @@ void StateGame::render()
 	renderFloaters(cameraX, cameraY);
 
 	// HUD
+	if(run.acquired)
+	{
+		int x = 23;
+		for(int i = 0; i < Expedition::TECH_COUNT; ++i)
+			if(run.level[i])
+			{
+				SDLBase::drawRect(x-11,77,23,26,0x091323);
+				ChoicePanel::icon(i,x,89,0x89EFFB,2);
+				SDLBase::drawRect(x-8,98,run.level[i]*5,2,0xBFA0FC);
+				x += 26;
+			}
+	}
 	hud->render(!ship || (ship->y + ship->h - cameraY)*Camera::getInstance().scale() < SCREEN_H - 70);
 
 	// Sombra da pausa
 	if(paused)
+	{
 		hud->renderPause();
+		for(auto &line : modules) line->render();
+		sectorTip->render();
+	}
+	else if(run.panel != Expedition::FLIGHT && returnState == STATE)
+		choices.render();
 }

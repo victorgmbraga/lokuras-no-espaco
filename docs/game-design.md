@@ -2,13 +2,41 @@
 
 ## Pilotagem e apresentação
 
-A nave mantém a velocidade ao girar, o que permite virar para o UFO enquanto se afasta. No voo assistido, a deriva perde força mais rápido e o motor corrige o desvio lateral ao acelerar. No livre, a nave conserva o movimento por mais tempo. A tecla `C` troca a assistência nos dois modos.
+A nave mantém a velocidade ao girar, o que permite virar para o UFO enquanto se afasta. No voo assistido, a deriva perde força mais rápido e o motor corrige o desvio lateral ao acelerar. No livre, a nave conserva o movimento por mais tempo. A tecla `C` troca a assistência nos três modos.
 
-O impulso de `Shift` soma 115,2 px de deslocamento em 160 ms. A direção fica definida no toque e a recarga leva 2,2 s. A nave continua vulnerável. Nas rasantes, a velocidade tangencial precisa ultrapassar 260 px/s a uma distância de 88 a 175 px do centro de um planeta móvel. O limite de velocidade sobe em até 80 px/s e volta ao normal em 600 ms depois da passagem. A Terra só atrai a nave após o portal.
+O impulso de `Shift` soma 115,2 px de deslocamento em 160 ms. A direção fica definida no toque e a recarga leva 2,2 s. A nave continua vulnerável. Nas rasantes, a velocidade tangencial precisa ultrapassar 260 px/s a uma distância de 88 a 175 px do centro de um planeta móvel. O limite de velocidade sobe em até 80 px/s e volta ao normal em 600 ms depois da passagem. A Terra só atrai a nave após o portal da Travessia ou com a carga completa no Sistema Solar.
 
 A câmera amplia a área visível de 1280 × 720 até 1440 × 810 conforme a velocidade e o espaço no mapa. Textos e indicadores continuam em resolução de tela. A nebulosa, as estrelas, a estação e os destroços se deslocam em planos distintos. Só os painéis que interceptam tiros aparecem como blocos. A opção `F` reduz os efeitos e desativa o tremor de tela. As partículas usam um gerador separado, com limite de 320 partículas simultâneas.
 
-## Implementação e resultados
+## Jornada e tecnologias
+
+O primeiro setor apresenta uma baliza visível. O piloto pode apontar para o UFO e atirar ou circular pelas balizas. No primeiro teste sem pulsos, seguir os objetivos atirando para a frente deixou o piloto sem uma única tecnologia por abate nas 15 partidas. Agora a baliza atinge o perseguidor mesmo fora da tela. Um abate abre três cartas, congela o voo e permite melhorar a nave sem perder tempo, combustível ou combo. Os [sete módulos e suas combinações](../README.md#tecnologias-alienígenas) valem nos três modos.
+
+O salto exige o equivalente a 110 s no Cemitério e 220 s nos demais setores. Um abate comum antecipa o salto em 2 s e o UFO, em 10 s. A baliza vale 3 s de carga e 50 pontos, em dobro no Cinturão a partir de 320 px/s. Também repara 5 de vida e protege por 1,25 s. Na rota perigosa, repara 3 e protege por 0,8 s. Cruzar o portal rende 250 pontos.
+
+A rota desconhecida sorteia os eventos sem repetição. O jogo mostra o custo antes de confirmar e impede trocas sem saldo ou que destruiriam a nave. Os efeitos terminam na saída do setor. A tecnologia adquirida no mercador continua até o fim da partida.
+
+| Evento | Benefício | Custo ou risco |
+| --- | --- | --- |
+| Posto clandestino | Tanque cheio | 10 de vida |
+| Carona alienígena | 600 pontos na saída | Consumo de combustível 40% maior |
+| Buraco de minhoca | Começar com 35% da carga | 25% do tanque |
+| Planeta perseguidor | 800 pontos na saída | Um planeta segue a nave e causa dano por contato |
+| Mercador espacial | Uma escolha de tecnologia | 30% do tanque |
+
+### Simulação da Jornada no Normal
+
+O piloto usa as sementes de 1 a 5, mantém a mesma rota nos cinco saltos, aceita os eventos quando pode pagar e escolhe sempre a primeira carta. Corrige a direção a cada 16 ms mirando na baliza, no portal ou na Terra. Procura combustível abaixo de 22%, mantém o disparo e usa impulso em linha reta. Conhece a posição exata dos objetivos e ignora ameaças, inclusive na névoa.
+
+| Rota | Chegadas à Terra | Mediana de voo nas vitórias | UFOs abatidos nas vitórias |
+| --- | ---: | ---: | ---: |
+| Segura | 5/5 | 8 min 04 s | 15–16 |
+| Desconhecida | 5/5 | 7 min 37 s | 14–15 |
+| Perigosa | 3/5 | 7 min 46 s | 15–16 |
+
+Essas 15 tentativas verificam o percurso. O tempo exclui a leitura das cartas. A duração de uma partida humana e a dificuldade ainda precisam de testes com jogadores. Vale observar quando entendem que a baliza ataca, o que os leva a mudar de rota e se as últimas melhorias ainda mudam a forma de pilotar.
+
+## Travessia e Pontos
 
 A Travessia virou uma corrida com escolha de rota. Em Pontos, o relógio conta de 3:00 até zero, o combo mostra o tempo até expirar e o losango indica combustível na reserva. Nos dois modos, a nave nasce abaixo do painel, a primeira aceleração aponta para o espaço livre e as quatro bordas limitam o voo. Os comandos e as regras atuais estão no [README](../README.md#o-jogo).
 
@@ -108,6 +136,7 @@ No Linux com g++ e SDL 1.2 preparados conforme o [README](../README.md#linux), e
 mkdir -p dist
 ./tools/simulate-design.sh --test
 ./tools/simulate-design.sh > dist/simulacoes-atual.csv
+./tools/simulate-design.sh --journey > dist/jornada.csv
 ```
 
 O [script](../tools/simulate-design.sh) compila um [simulador](../tools/simulate-design.cpp) separado, com acesso ao estado interno apenas nesse executável. Ele usa os recursos do jogo e um diretório temporário para os recordes. O CSV registra uma linha por tentativa. O piloto chamado `impulso` no CSV é o cenário histórico que segura apenas `W`. `fora_ms` é o primeiro instante em que a nave saiu completamente do mundo ou −1 se isso não ocorreu. `limite` indica que o teste atingiu o corte de tempo com a partida em andamento.

@@ -20,6 +20,8 @@
 #define MODE_TRAV 0 // travessia: alcance a Terra (modo classico)
 #define MODE_PTS  1 // pontos: sobreviva 3:00 sem Terra (score attack)
 
+#define MODE_JOURNEY 2
+constexpr int MODE_COUNT = 3;
 constexpr int SURVIVAL_MS = 180000;
 
 class GameSettings
@@ -28,11 +30,12 @@ class GameSettings
 		// 0 = facil, 1 = normal, 2 = dificil (mudado com 1/2/3 no menu).
 		static int& difficulty()   { static int v = DIF_NORMAL; return v; }
 
-		// 0 = travessia, 1 = pontos (mudado com 4/5 no menu).
-		static int& gameMode()   { static int v = MODE_TRAV; return v; }
+		// 0 = travessia, 1 = pontos, 2 = jornada (teclas 4/5/6).
+		static int& gameMode()   { static int v = MODE_JOURNEY; return v; }
 
 		static const char* modeName(int m)
 		{
+			if(m == MODE_JOURNEY) return "JORNADA";
 			if(m == MODE_PTS)
 				return "PONTOS";
 			return "TRAVESSIA";

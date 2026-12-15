@@ -12,10 +12,12 @@ for asset in img sfx map ttf; do
 	ln -s "$PWD/$asset" "$work/$asset"
 done
 
+arg=
 case "${1:-}" in
 	--test) set -- tools/test-design.cpp ;;
+	--journey) set -- tools/simulate-design.cpp; arg=--journey ;;
 	"") set -- tools/simulate-design.cpp ;;
-	*) echo "Uso: $0 [--test]" >&2; exit 2 ;;
+	*) echo "Uso: $0 [--test|--journey]" >&2; exit 2 ;;
 esac
 for source in src/*.cpp; do
 	if [ "$source" != src/main.cpp ]; then
@@ -38,4 +40,4 @@ done
 # Acesso ao teclado e ao estado interno apenas no executavel de medicao.
 ${CXX:-g++} -std=gnu++11 -O2 -fno-access-control -Isrc "$@" -o "$work/simulate" \
 	-lSDL_image -lSDL_gfx -lSDL_ttf -lSDL_mixer -lSDL -lm
-(cd "$work" && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./simulate)
+(cd "$work" && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./simulate $arg)

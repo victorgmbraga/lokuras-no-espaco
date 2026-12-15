@@ -62,7 +62,7 @@ void AccObject::update(int dt)
 	{
 		float lateral = vx * fy - vy * fx;
 		float correction = GameSettings::assist() ? 1 - expf(-0.008f * fabsf(throttle) * dt) : 0;
-		float impulse = ACCELERATION * boostMult * throttle * dt;
+		float impulse = ACCELERATION * boostMult * engine * throttle * dt;
 		vx += fx * impulse - fy * lateral * correction;
 		vy += fy * impulse + fx * lateral * correction;
 	}
@@ -76,7 +76,7 @@ void AccObject::update(int dt)
 	}
 	float speed = sqrtf(vx*vx + vy*vy);
 	// A velocidade extra de uma rasante decai gradualmente na saida.
-	float limit = MAX_SPEED * boostMult + 0.08f * (flybyMs / 600.f);
+	float limit = MAX_SPEED * boostMult * engine + 0.08f * (flybyMs / 600.f);
 	flybyMs = (std::max)(0, flybyMs-dt);
 	if(speed > limit)
 	{

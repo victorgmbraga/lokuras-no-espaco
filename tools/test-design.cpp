@@ -24,7 +24,7 @@ static void testFlight(Uint8 *keys)
 	menu.load();
 	snapshot(menu, "menu");
 	im.mouseDown[1] = true;
-	im.mouseX = 460; im.mouseY = 180;
+	im.mouseX = 360; im.mouseY = 180;
 	menu.update(16);
 	assert(GameSettings::gameMode() == MODE_PTS);
 	im.mouseY = 480;
@@ -251,6 +251,15 @@ static void testArcade()
 	g.killUfo();
 	assert(g.score == score + 600 * 3 && g.powerUpArray.size() == 6);
 	assert(g.powerUpArray[4]->kind == PowerUp::FUEL && g.powerUpArray[5]->kind == PowerUp::ESCUDO);
+	assert(g.run.panel == Expedition::TECHNOLOGY);
+	int previous = g.gameTimeMs;
+	g.update(16);
+	assert(g.gameTimeMs == previous && g.ufoRespawnTimer == 6500);
+	InputManager &im = InputManager::getInstance();
+	im.keyDown[SDLK_2] = 1;
+	g.update(16);
+	im.keyDown[SDLK_2] = 0;
+	assert(g.run.level[g.run.offer[1]] == 1 && g.run.panel == Expedition::FLIGHT);
 	g.gameTimeMs = SURVIVAL_MS - 8;
 	assert(g.update(16) == STATE_WINLOSE && g.returnStack == WIN);
 	assert(PlayStats::lastTimeMs() == SURVIVAL_MS && PlayStats::ach(ACH_SURV));
@@ -265,6 +274,184 @@ static void testArcade()
 	assert(loss.update(16) == STATE_WINLOSE && loss.returnStack == LOSE);
 	assert(PlayStats::lastResult().find("combustível") != std::string::npos);
 	loss.unload();
+}
+
+static void press(StateGame &g, int key)
+{
+	auto &im = InputManager::getInstance();
+	im.keyDown[key] = true;
+	g.update(16);
+	im.keyDown[key] = false;
+}
+
+static void testJourney()
+{
+	using E = Expedition;
+	GameSettings::gameMode() = MODE_JOURNEY;
+	GameSettings::seed() = 42;
+	StateGame g;
+	g.load();
+	assert(!g.earth && !g.moon && g.run.sector == 1);
+	snapshot(g, "cemiterio");
+	auto map = g.tileMap->tileMatrix;
+	g.ship->hp = 65;
+	g.fuel = 72;
+	g.ship->x = g.run.targetX - g.ship->w/2;
+	g.ship->y = g.run.targetY - g.ship->h/2;
+	g.update(16);
+	assert(g.run.charge == 3016 && g.ship->hp == 70 && g.ufo->hp == g.ufo->maxHp-2);
+	g.killUfo();
+	assert(g.run.panel == E::TECHNOLOGY);
+	auto offer = g.run.offer;
+	assert(offer[0] != offer[1] && offer[0] != offer[2] && offer[1] != offer[2]);
+	int t = g.gameTimeMs;
+	float fuel = g.fuel;
+	snapshot(g, "tecnologias");
+	press(g, SDLK_RIGHT);
+	press(g, SDLK_RETURN);
+	assert(g.gameTimeMs == t && g.fuel == fuel && g.run.level[offer[1]] == 1);
+	g.gameTimeMs = 190000;
+	for(int i = 1; i < 6; ++i)
+	{
+		g.run.charge = g.run.required() - 1;
+		g.update(16);
+		assert(g.run.ready && !g.earth && g.run.panel == E::FLIGHT);
+		g.ship->x = g.run.targetX - g.ship->w/2;
+		g.ship->y = g.run.targetY - g.ship->h/2;
+		g.update(16);
+		assert(g.run.panel == E::ROUTE && g.returnState == STATE);
+		int score = g.score;
+		int time = g.gameTimeMs;
+		if(i == 1) snapshot(g, "rotas");
+		press(g, i == 1 ? SDLK_1 : i == 2 ? SDLK_2 : SDLK_3);
+		assert(g.run.sector == i+1 && !g.run.ready && !g.run.charge);
+		assert(g.run.level[offer[1]] == 1 && g.score == score && g.gameTimeMs == time);
+		assert(g.ship->hp == 90 && g.ship->getShieldTime() == 4000);
+		assert(g.bulletArray.empty() && g.mineArray.empty() && !g.chainTimer);
+		if(i == 1)
+		{
+			assert(g.asteroidArray.size() > 20 && g.run.route == E::SAFE);
+			snapshot(g, "cinturao");
+		}
+		if(i == 2)
+		{
+			assert(g.run.panel == E::ENCOUNTER);
+			snapshot(g, "evento");
+			press(g, SDLK_2);
+			assert(g.run.event == E::NONE && g.run.panel == E::FLIGHT);
+			g.run.stormClock = 6999;
+			g.update(16);
+			assert(g.run.stormX > 0);
+			snapshot(g, "nebulosa");
+		}
+		if(i == 3)
+		{
+			g.ship->x = g.wells[0].x-47;
+			g.ship->y = g.wells[0].y-50;
+			Camera::getInstance().bind(g.ship);
+			snapshot(g, "gravidade");
+		}
+		if(i == 4)
+		{
+			assert(g.run.route == E::DANGER);
+			g.ufoShootTimer = 1;
+			g.update(16);
+			assert(g.enemyShotsFired > 0);
+			snapshot(g, "colonia");
+		}
+	}
+	assert(g.earth && g.moon && !g.gatePassed);
+	g.ship->x = g.earth->x;
+	g.ship->y = g.earth->y;
+	g.checkCollision(0);
+	assert(g.returnState == STATE);
+	g.run.charge = g.run.required();
+	assert(g.update(16) == STATE_WINLOSE && g.returnStack == WIN);
+	assert(PlayStats::lastResult().find("Terra alcançada") == 0);
+	int finalScore = PlayStats::lastScore();
+	g.unload();
+	PlayStats::bestScoreM(MODE_JOURNEY, DIF_NORMAL) = -1;
+	StateGame retry;
+	retry.load(RETRY_MAP);
+	assert(PlayStats::bestScoreM(MODE_JOURNEY, DIF_NORMAL) == finalScore);
+	assert(!retry.run.acquired && retry.run.sector == 1 && retry.tileMap->tileMatrix == map);
+	retry.killUfo();
+	assert(retry.run.offer == offer);
+	retry.unload();
+}
+
+static void testModules()
+{
+	using E = Expedition;
+	GameSettings::gameMode() = MODE_JOURNEY;
+	StateGame g;
+	g.load();
+	for(auto &level : g.run.level) level = 1;
+	g.ship->hp = 50;
+	g.fuel = 30;
+	g.addKillScore(20,0,0);
+	assert(g.fuel == 34);
+	auto *p = new PowerUp(g.powerUpSprites[0],g.ship->x+180,g.ship->y,0);
+	g.powerUpArray.push_back(p);
+	float x = p->x;
+	g.updateModules(16);
+	assert(p->x < x && g.ship->engine > 1);
+	float oldY = g.ship->y;
+	press(g, SDLK_LSHIFT);
+	assert(g.ship->y < oldY - 100 && g.run.echoMs == 1550);
+	g.ufo->x = g.echo.x+140; g.ufo->y = g.echo.y;
+	x = g.ufo->x;
+	g.updateModules(16);
+	assert(g.ufo->x < x);
+	g.updateUfoBehavior(16);
+	assert(g.ufo->target == &g.echo);
+	assert(g.collisionCost(12) < 12 && !g.ship->dashCooldown());
+	g.updateModules(1800);
+	g.updateUfoBehavior(16);
+	assert(g.ufo->target == g.ship);
+	for(auto &level : g.run.level) level = 3;
+	press(g, SDLK_ESCAPE);
+	assert(g.paused && g.modules[0]->getWidth() < 810 && g.modules[1]->getWidth() < 810);
+	snapshot(g, "pausa-modulos");
+	press(g, SDLK_ESCAPE);
+	g.run.draft();
+	assert(g.run.offer[0] == E::TECH_COUNT && g.run.offer[2] == E::TECH_COUNT+2);
+	g.unload();
+
+	for(auto event : {E::STATION,E::HITCHHIKER,E::WORMHOLE,E::STALKER,E::TRADER})
+	{
+		StateGame game;
+		game.load();
+		game.run.events[0] = event;
+		game.travel(E::UNKNOWN);
+		assert(game.run.panel == E::ENCOUNTER);
+		game.fuel = 20;
+		if(event == E::STATION)
+		{
+			game.ship->hp = 10;
+			press(game, SDLK_1);
+			assert(game.run.panel == E::ENCOUNTER && game.ship->hp == 10 && game.fuel == 20);
+			game.ship->hp = 100;
+		}
+		if(event == E::TRADER || event == E::WORMHOLE)
+		{
+			press(game, SDLK_1);
+			assert(game.run.panel == E::ENCOUNTER && game.fuel == 20);
+			game.fuel = 70;
+		}
+		press(game, SDLK_1);
+		if(event == E::STATION) assert(game.fuel == 100 && game.ship->hp == 90);
+		if(event == E::HITCHHIKER) assert(game.run.passenger);
+		if(event == E::WORMHOLE) assert(game.run.percent() == 35 && game.fuel == 45);
+		if(event == E::STALKER)
+		{
+			x = game.pursuer.x;
+			game.update(16);
+			assert(game.pursuer.x < x);
+		}
+		if(event == E::TRADER) assert(game.run.panel == E::TECHNOLOGY && game.fuel == 40);
+		game.unload();
+	}
 }
 
 static void testDaily()
@@ -304,7 +491,9 @@ int main()
 	testBorders(keys);
 	testRace();
 	testArcade();
+	testJourney();
+	testModules();
 	testDaily();
 	SDLBase::unloadSDL();
-	puts("OK: voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas e recordes.");
+	puts("OK: jornada, setores, rotas, eventos, tecnologias, voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas e recordes.");
 }
