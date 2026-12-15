@@ -74,6 +74,7 @@ void StateGame::updateBeam(int dt)
 	// O resgate de um UFO tem prioridade mesmo durante o intervalo entre capturas.
 	if(vulnerable(ufo.get()) && inRange(ufo->x+ufo->w/2,ufo->y+ufo->h/2))
 	{
+		++record.captures;
 		beam.link(ufo->x+ufo->w/2,ufo->y+ufo->h/2);
 		bool full = run.phaseCores == 3;
 		if(full) score += 300;
@@ -85,6 +86,7 @@ void StateGame::updateBeam(int dt)
 	}
 	if(beam.cooldown) return;
 	auto capture = [&](float px, float py, const char *msg) {
+		++record.captures;
 		beam.link(px,py);
 		beam.cooldown = 280;
 		effects.burst(px,py,14,0x75FFEA);

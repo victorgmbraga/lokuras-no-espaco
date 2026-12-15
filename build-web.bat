@@ -53,7 +53,7 @@ exit /b 1
 if not exist bin\web mkdir bin\web
 
 rem A lista de fontes e explicita porque o cmd nao expande curingas.
-set "FONTES=src\AccObject.cpp src\Animation.cpp src\Audio.cpp src\Camera.cpp src\Earth.cpp src\Expedition.cpp src\Technology.cpp src\StateGamePursuit.cpp src\StateGameCinema.cpp src\Encounters.cpp src\FleetDirector.cpp src\FlightEffects.cpp src\FlightRadio.cpp src\FloatingTextPool.cpp src\FollowerObject.cpp src\GameObject.cpp src\HUD.cpp src\InputManager.cpp src\main.cpp src\Moon.cpp src\Planet.cpp src\PlanetRed.cpp src\ProjectileSystem.cpp src\SDLBase.cpp src\SpaceArt.cpp src\Sprite.cpp src\StateGame.cpp src\StateGameJourney.cpp src\StateGameBeam.cpp src\StateGameMission.cpp src\StateManager.cpp src\StateMenu.cpp src\StateMenuHangar.cpp src\StateWinLose.cpp src\Text.cpp src\TileMap.cpp src\TileSet.cpp src\Timer.cpp src\Turret.cpp src\WorldGen.cpp web\compat\sdl12_web.cpp"
+set "FONTES=src\AccObject.cpp src\Animation.cpp src\Audio.cpp src\Camera.cpp src\Earth.cpp src\Expedition.cpp src\Technology.cpp src\StateGamePursuit.cpp src\StateGameCinema.cpp src\Encounters.cpp src\FlightLog.cpp src\PilotPanel.cpp src\FleetDirector.cpp src\FlightEffects.cpp src\FlightRadio.cpp src\FloatingTextPool.cpp src\FollowerObject.cpp src\GameObject.cpp src\HUD.cpp src\InputManager.cpp src\main.cpp src\Moon.cpp src\Planet.cpp src\PlanetRed.cpp src\ProjectileSystem.cpp src\SDLBase.cpp src\SpaceArt.cpp src\Sprite.cpp src\StateGame.cpp src\StateGameJourney.cpp src\StateGameBeam.cpp src\StateGameMission.cpp src\StateManager.cpp src\StateMenu.cpp src\StateMenuHangar.cpp src\StateWinLose.cpp src\Text.cpp src\TileMap.cpp src\TileSet.cpp src\Timer.cpp src\Turret.cpp src\WorldGen.cpp web\compat\sdl12_web.cpp"
 
 rem Flags: mesma linguagem/otimizacao do desktop + a pagina do jogo e os ports
 rem (SDL 2 + image/ttf/mixer/gfx). O -lidbfs.js da o /save persistente
@@ -66,7 +66,7 @@ rem (IndexedDB); web\pre.js monta/sincroniza esse diretorio.
   -sUSE_SDL_GFX=2 ^
   -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sSTACK_SIZE=1MB ^
   -sENVIRONMENT=web -lidbfs.js ^
-  --pre-js web\pre.js ^
+  --pre-js web\pre.js --pre-js web\ranking.js ^
   --shell-file web\shell.html ^
   --preload-file img\Asteroide.png@img/Asteroide.png ^
   --preload-file img\BoomSheet.png@img/BoomSheet.png ^

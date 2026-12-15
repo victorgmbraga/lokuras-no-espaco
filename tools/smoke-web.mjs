@@ -244,6 +244,45 @@ try {
       }
       await dormir(180);
     };
+    const avaliar = async (expression) =>
+      (await devtools.enviar("Runtime.evaluate", { expression, returnByValue: true })).result.value;
+    await tocar("p", "KeyP", 80);
+    await tocar("5", "Digit5", 53);
+    if (screenshotPath) {
+      const goals = await devtools.enviar("Page.captureScreenshot", { format: "png" });
+      await writeFile(screenshotPath.replace(/\.png$/i, "-desafios.png"), Buffer.from(goals.data, "base64"));
+    }
+    await tocar("Escape", "Escape", 27);
+    await tocar("r", "KeyR", 82);
+    if (!await avaliar('document.getElementById("ranking").open')) throw new Error("ranking não abriu");
+    await avaliar('document.getElementById("fechar-ranking").click()');
+    await dormir(100);
+    // O CI aponta para uma base descartável. Nunca publicar marcas de teste fora dela.
+    if (process.env.LOKURAS_TEST_RANKING === "1" && ["127.0.0.1","localhost"].includes(new URL(url).hostname)) {
+      await avaliar("window.__lokuras_selftest=false; Module.lokurasRanking('L120-42-89',0,1,0,0,0,0,0)");
+      if (await avaliar('document.getElementById("publicar").getClientRects().length'))
+        throw new Error("o convite permite publicar antes da chegada");
+      await avaliar('document.getElementById("fechar-ranking").click()');
+      await dormir(100);
+      await avaliar("Module.lokurasRanking('L120-42-89',0,1,1,500,5200,0,1)");
+      if (!await avaliar('document.getElementById("publicar").getClientRects().length'))
+        throw new Error("a vitória não permite publicar");
+      const aguardarPlacar = async () => {
+        for (let i = 0; i < 80 && await avaliar('document.getElementById("publicar").disabled'); ++i) await dormir(75);
+      };
+      await aguardarPlacar();
+      await avaliar('document.getElementById("apelido").value="Lia";document.getElementById("publicar").click()');
+      await aguardarPlacar();
+      if (!await avaliar('Array.from(document.querySelectorAll("#marcas a")).some(a=>a.href.endsWith("?voo=L120-42-89&meta=5200"))'))
+        throw new Error("publicação do convite falhou");
+      if (screenshotPath) {
+        const ranking = await devtools.enviar("Page.captureScreenshot", { format: "png" });
+        await writeFile(screenshotPath.replace(/\.png$/i, "-ranking.png"), Buffer.from(ranking.data, "base64"));
+      }
+      await avaliar('document.getElementById("fechar-ranking").click();window.__lokuras_selftest=true');
+      await dormir(100);
+      console.log("OK: publicação, consulta e link do convite no ranking local");
+    }
     await tocar("g", "KeyG", 71);
     await tocar("ArrowDown", "ArrowDown", 40);
     if (screenshotPath) {
@@ -296,8 +335,6 @@ try {
       console.log("OK: feixe gravitacional");
     }
 
-    const avaliar = async (expression) =>
-      (await devtools.enviar("Runtime.evaluate", { expression, returnByValue: true })).result.value;
     // Simula um controle com motor. A rejeição de playEffect não deve
     // interromper o voo quando o navegador não autoriza a vibração.
     await avaliar(`(() => {

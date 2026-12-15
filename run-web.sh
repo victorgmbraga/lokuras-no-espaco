@@ -1,5 +1,5 @@
 #!/bin/sh
-# Executa o jogo no navegador: garante o build e sobe um servidor estatico.
+# Executa o jogo no navegador: garante o build e sobe o servidor local do jogo e do ranking.
 #
 # O build WebAssembly carrega o .wasm e o .data por fetch, e navegadores
 # bloqueiam isso em file:// - por isso a pasta bin/web precisa ser servida por
@@ -34,4 +34,4 @@ elif command -v open >/dev/null 2>&1; then
 	( sleep 1; open "$URL" >/dev/null 2>&1 ) &
 fi
 
-exec "$PYTHON" -m http.server "$PORT" --bind 127.0.0.1 --directory bin/web
+exec "$PYTHON" server/ranking.py "$PORT"

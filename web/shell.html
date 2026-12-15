@@ -82,6 +82,45 @@
   #comecar:hover { filter: brightness(1.15); }
   #ajuda-fora { font-size: 12px; color: #6f7692; text-align: center; }
   noscript { color: #ff9c9c; }
+  #ranking {
+    width: min(760px,96vw); max-height: 92vh; padding: clamp(14px,3vw,28px);
+    background: #08172c; color: #eaf5ff; border: 1px solid #234869;
+    border-top: 4px solid #6de9fd; border-radius: 6px; overflow: auto;
+  }
+  #ranking::backdrop { background: #030919dc; }
+  #ranking h2 { margin: 0; font-size: clamp(21px,4vw,28px); letter-spacing: .03em; }
+  #ranking [hidden] { display: none; }
+  #ranking .linha:not([hidden]) { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  #ranking .linha + .linha { margin-top: 14px; }
+  #ranking button, #ranking select, #ranking input {
+    font: inherit; font-size: 14px; font-weight: 600; background: #152e49;
+    color: #ddf6ff; border: 1px solid #325071; padding: 9px 13px; border-radius: 4px;
+  }
+  #ranking button, #ranking select { cursor: pointer; }
+  #ranking button:hover { border-color: #65e9fa; }
+  #ranking button:disabled { opacity: .6; cursor: wait; }
+  #ranking #publicar { background: #65e9fa; color: #091428; }
+  #fechar-ranking { margin-left: auto; }
+  #categoria, #aviso-ranking { color: #b4cce3; margin: 10px 0 16px; font-size: 14px; }
+  #meu-voo { padding: 14px; background: #102741; margin: 15px 0; }
+  #meu-codigo { color: #ffcf80; margin-right: auto; }
+  #manual { width: 100%; }
+  #ranking small { color: #b4cce3; }
+  #ranking table { width:100%; border-collapse: collapse; font-size: clamp(11px,2vw,15px); font-variant-numeric: tabular-nums; }
+  #ranking th, #ranking td { padding: 8px 4px; text-align:left; border-bottom: 1px solid #1a3453; }
+  #ranking th, #ranking a { color: #6ee5f8; }
+  #ranking tbody tr:first-child { color: #ffcf80; }
+  @media (max-height: 550px) {
+    #ranking { padding: 10px 16px; max-height: 96vh; }
+    #ranking button, #ranking input, #ranking select { padding: 5px 10px; font-size: 13px; }
+    #ranking h2 { font-size: 19px; }
+    #meu-voo { padding: 10px; margin: 7px 0; }
+    #categoria, #aviso-ranking { margin: 5px 0; }
+    #ranking .linha + .linha { margin-top: 8px; }
+    #ranking .linha { gap: 6px; }
+    #ranking small { font-size: 12px; }
+    #ranking th, #ranking td { padding: 5px; }
+  }
 </style>
 </head>
 <body>
@@ -92,6 +131,7 @@
       <p id="estado">Carregando…</p>
       <div id="progresso"><div id="barra"></div></div>
       <ul class="controles">
+        <li><b>P</b> caderneta e convites · <b>D</b> desafio diário · <b>R</b> ranking online · <b>V</b> fantasma na Travessia</li>
         <li><b>G</b> hangar no menu · <b>ENTER</b> começar · <b>W</b> acelerar · <b>S</b> frear e dar ré · <b>A</b>/<b>D</b> girar · <b>ESPAÇO</b>/<b>Mouse 1</b>/<b>botão 0 do gamepad</b> atirar</li>
         <li>Jornada · segure <b>E</b>, <b>Mouse direito</b> ou <b>botão 2</b> para capturar. Solte para lançar asteroides.</li>
         <li><b>Shift</b> ou <b>botão 1</b> impulso · <b>C</b> alterna entre voo assistido e livre</li>
@@ -104,6 +144,40 @@
     </div>
   </div>
   <p id="ajuda-fora">H para ver os controles · Esc para pausar · Alt + Enter para tela cheia</p>
+  <dialog id="ranking" aria-labelledby="titulo-ranking">
+    <div class="linha">
+      <h2 id="titulo-ranking">Ranking de pilotos</h2>
+      <button id="fechar-ranking" type="button" autofocus>Voltar</button>
+    </div>
+    <p id="categoria"></p>
+    <section id="meu-voo" hidden>
+      <div class="linha">
+        <strong id="meu-codigo"></strong>
+        <button id="copiar" type="button">Copiar convite</button>
+        <button id="compartilhar" type="button">Compartilhar</button>
+        <input id="manual" readonly aria-label="Link do mapa" hidden>
+      </div>
+      <form id="enviar-marca" class="linha" hidden>
+        <input id="apelido" aria-label="Apelido público" placeholder="Seu apelido" autocomplete="off"
+               pattern="[A-Za-z0-9_]{2,16}" title="2 a 16 letras sem acento, números ou sublinhados" required maxlength="16">
+        <button type="submit" id="publicar">Publicar marca</button>
+        <small>O apelido, o resultado e o código do mapa ficarão públicos. Use um apelido fictício.</small>
+      </form>
+    </section>
+    <div class="linha">
+      <select id="escopo" aria-label="Classificação">
+        <option value="all">Geral</option>
+        <option value="map">Neste mapa</option>
+      </select>
+      <button id="atualizar" type="button">Atualizar</button>
+      <small>10 melhores • Marcas informadas pelos jogadores</small>
+    </div>
+    <p role="status" id="aviso-ranking"></p>
+    <table>
+      <thead><tr><th>#</th><th>Piloto</th><th>Marca</th><th>Convite</th></tr></thead>
+      <tbody id="marcas"></tbody>
+    </table>
+  </dialog>
   <noscript>Este jogo precisa de JavaScript habilitado para rodar.</noscript>
 
   <script>
@@ -157,7 +231,12 @@
     (function () {
       var qs = new URLSearchParams(location.search);
       var semente = qs.get('seed');
-      if (qs.get('daily') === '1')
+      if (qs.has('voo')) {
+        Module.arguments = ['--code', qs.get('voo').slice(0, 19)];
+        if (/^[1-9][0-9]{0,8}$/.test(qs.get('meta') || ''))
+          Module.arguments.push('--target', qs.get('meta'));
+      }
+      else if (qs.get('daily') === '1')
         Module.arguments = ['--daily'];
       else if (semente && /^\d+$/.test(semente))
         Module.arguments = ['--seed', semente];
@@ -179,6 +258,7 @@
 
       comecar.addEventListener('click', jogar);
       window.addEventListener('keydown', function (e) {
+        if (document.getElementById('ranking').open) return;
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') jogar();
       });
       window.addEventListener('mousedown', jogar);

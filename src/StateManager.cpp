@@ -66,6 +66,9 @@ void StateManager::frame()
 
 	InputManager &im = InputManager::getInstance();
 	im.update();
+#ifdef __EMSCRIPTEN__
+	if(EM_ASM_INT({ return Module.lokurasRankingAberto ? 1 : 0; })) return;
+#endif
 
 	// Alt+Enter alterna entre janela e tela cheia.
 	if(im.consumeFullscreenToggle())
@@ -81,9 +84,9 @@ void StateManager::frame()
 		Audio::setMusicVolume(Audio::getMusicVolume() + 16);
 	if(im.isKeyDown(SDLK_MINUS) || im.isKeyDown(SDLK_KP_MINUS))
 		Audio::setMusicVolume(Audio::getMusicVolume() - 16);
-	if(im.isKeyDown(SDLK_9))
+	if(!currentState->typing() && im.isKeyDown(SDLK_9))
 		Audio::setSoundVolume(Audio::getSoundVolume() - 16);
-	if(im.isKeyDown(SDLK_0))
+	if(!currentState->typing() && im.isKeyDown(SDLK_0))
 		Audio::setSoundVolume(Audio::getSoundVolume() + 16);
 	if(im.isKeyDown(SDLK_m))
 		Audio::toggleMute();

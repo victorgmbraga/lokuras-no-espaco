@@ -28,4 +28,4 @@ if not defined PYTHON (
 
 echo Servindo bin\web em %URL% ^(feche esta janela para encerrar^)...
 start "" "%URL%"
-"%PYTHON%" -m http.server %PORT% --bind 127.0.0.1 --directory bin\web
+"%PYTHON%" server\ranking.py %PORT%

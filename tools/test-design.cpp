@@ -193,12 +193,17 @@ static void testRace()
 	p.checkCollision(0);
 	assert(p.returnState() == STATE_WINLOSE && p.returnStack() == WIN);
 	assert(PlayStats::bestTime(42) == 5234 && PlayStats::newTime());
+	FlightCode::current(42).setGoal(5350);
 	assert(PlayStats::lastResult().find("OURO") != std::string::npos);
+	auto code = FlightCode::current(42).str();
+	auto best = PlayStats::logbook().findGhost(code);
+	assert(best && best->path.back().ms == 5234 && best->path.front().ms == 0);
 	g.unload();
 
 	StateWinLose screen;
 	screen.load(WIN);
 	snapshot(screen, "resultado");
+	FlightCode::current(42).setGoal(0);
 	InputManager &im = InputManager::getInstance();
 	im.injectKeyDown(SDLK_RETURN, true);
 	assert(screen.update(16) == STATE_GAME);
@@ -210,12 +215,20 @@ static void testRace()
 	repeat.load(retry);
 	StateGameTestProbe pr(repeat);
 	assert(pr.tileMap()->cells() == map && pr.earth()->x == targetX && pr.earth()->y == targetY);
+	assert(pr.ghost() && pr.ghost()->path.back().ms == 5234);
+	pr.gameTimeMs() = 700;
+	snapshot(repeat,"fantasma");
+	press(repeat,SDLK_v);
+	assert(!PlayStats::logbook().showGhost);
+	press(repeat,SDLK_v);
 	pr.gameTimeMs() = 9000;
 	pr.endGame(true);
 	assert(!PlayStats::newTime() && PlayStats::bestTime(42) == 5234);
+	assert(PlayStats::logbook().findGhost(code)->path.back().ms == 5234);
 	repeat.unload();
 	GameSettings::difficulty() = DIF_DIFICIL;
 	assert(PlayStats::bestTime(42) == -1);
+	assert(!PlayStats::logbook().findGhost(FlightCode::current(42).str()));
 	GameSettings::difficulty() = DIF_NORMAL;
 }
 
@@ -992,7 +1005,7 @@ static void testHangar()
 	balance = h.scrap;
 	ph.endGame(false);
 	ph.endGame(false);
-	assert(PlayStats::lastScrap() == 4 && h.scrap == balance + 4);
+	assert(PlayStats::lastScrap() == 4+PlayStats::logbook().bonus && h.scrap == balance+PlayStats::lastScrap());
 	heavy.unload();
 
 	GameSettings::daily() = true;
@@ -1135,6 +1148,14 @@ static void testDaily()
 	assert(PlayStats::dailyBestToday() == 456 && PlayStats::bestTime(42) == 5234);
 	GameSettings::gameMode() = MODE_TRAV;
 	assert(PlayStats::dailyBestToday() == 123);
+	unsigned map = PlayStats::runSeed();
+	int normalBest = PlayStats::bestScore(DIF_NORMAL);
+	PlayStats::lastTimeMs() = 4567;
+	PlayStats::saveRun(200000,0,0,true);
+	assert(PlayStats::dailyTimeToday() == 4567 && PlayStats::bestTime(map) == 4567);
+	assert(PlayStats::bestScore(DIF_NORMAL) == normalBest && !PlayStats::beatRecord());
+	GameSettings::daily() = false;
+	assert(PlayStats::bestTime(map) == -1);
 }
 
 static void testCinema()
@@ -1319,7 +1340,7 @@ static void testMeetings(Uint8 *keys)
 	assert(trade == r.scrapTrade);
 	auto contacts = r.contacts;
 	p.endGame(false);
-	assert(PlayStats::hangar().scrap == balance+5+trade);
+	assert(PlayStats::hangar().scrap == balance+5+trade+PlayStats::logbook().bonus);
 	g.unload();
 	PlayStats::hangar().contacts.fill(0);
 	PlayStats::load();
@@ -1340,17 +1361,138 @@ static void testMeetings(Uint8 *keys)
 	GameSettings::daily() = false;
 }
 
+static void testLogbook(Uint8 *keys)
+{
+	using E = Expedition;
+	GameSettings::gameMode() = MODE_TRAV;
+	GameSettings::difficulty() = DIF_NORMAL;
+	GameSettings::daily() = false;
+	FlightCode code;
+	assert(code.parse("L120-42-89") && code.apply());
+	code.setGoal(5200);
+	assert(code.goalLabel() == "Bata o tempo de 5,200 s");
+	assert(FlightCode::current(41).goal() == 0);
+	assert(GameSettings::seed() == 42 && code.mode == MODE_TRAV && code.difficulty == DIF_NORMAL);
+	assert(!code.parse("L120-42-88") && !code.parse("L320-42-89") && !code.parse("L120-042-89"));
+	assert(!code.parse("L120-0-00") && !code.parse("L120-9999999999999-00"));
+	assert(code.parse(FlightCode::current(4294967295u).str()) && code.seed == 4294967295u);
+	code.daily = true;
+	assert(!code.apply());
+	Ghost g;
+	float x,y,a;
+	g.sample(0,100,80,179);
+	g.sample(50,110,110,-179);
+	assert(g.position(25,x,y,a) && x == 105 && y == 95 && fabsf(a) == 180);
+	assert(!g.position(51,x,y,a));
+	for(int i=2;i<=8000;++i) g.sample(i*50,100,80,0);
+	g.sample(400001,200,180,40,true);
+	assert(g.path.size() <= 1024 && g.path[0].ms == 0 && g.path.back().ms == 400001);
+	assert(FlightLog::weekKey(4*86400+10800-1)+1 == FlightLog::weekKey(4*86400+10800));
+
+	FlightLog journal;
+	FlightRecord flight;
+	flight.code = FlightCode::current(42);
+	flight.code.mode = MODE_JOURNEY;
+	flight.sector = 5;
+	flight.levels[E::MAGNET] = flight.levels[E::WELL] = 3;
+	flight.foes = (1<<FlightLog::SCOUT) | (1<<FlightLog::HUNTER);
+	flight.ufos = 3;
+	flight.dashes = 12;
+	flight.captures = 8;
+	flight.shots = 87;
+	flight.ms = 98000;
+	flight.damage = 37;
+	flight.combo = 5;
+	flight.kills = 23;
+	int w = FlightLog::weekKey();
+	int bonuses = 0;
+	for(int i=0;i<12;++i)
+	{
+		flight.won = i%2==0;
+		flight.sector = flight.won ? 6 : 5;
+		flight.points = 3000+i*250;
+		flight.levels[5+i/2] = 2;
+		journal.finish(flight,w);
+		bonuses += journal.bonus;
+	}
+	assert(journal.recent.size() == 10 && journal.builds.size() == 5);
+	assert(journal.builds[0].points == 5750 && journal.builds[1].points == 5250);
+	assert(journal.flights == 12 && journal.wins == 6 && journal.evolutions == 1);
+	assert(journal.aliens == flight.foes && (journal.known & 1));
+	assert(bonuses == 8 && journal.progress == FlightLog::target(w));
+	FlightLog future = journal;
+	future.finish(FlightRecord(),w+1);
+	assert(future.week == w+1 && !future.progress && !future.bonus);
+	PlayStats::logbook() = journal;
+	PlayStats::toggleGhost();
+	PlayStats::logbook() = FlightLog();
+	PlayStats::load();
+	auto &loaded = PlayStats::logbook();
+	assert(loaded.recent.size() == 10 && loaded.builds.size() == 5 && loaded.known == journal.known);
+	assert(loaded.recent[0].levels == flight.levels && loaded.recent[0].damage == 37);
+	assert(!loaded.showGhost && loaded.progress == journal.progress && loaded.aliens == journal.aliens);
+	PlayStats::toggleGhost();
+	StateMenu menu;
+	menu.load();
+	auto key = [&](int keycode) {
+		auto &im = InputManager::getInstance();
+		im.injectKeyDown(keycode,true);
+		int next = menu.update(16);
+		im.injectKeyDown(keycode,false);
+		return next;
+	};
+	key(SDLK_p);
+	snapshot(menu,"historico");
+	key(SDLK_2);
+	snapshot(menu,"montagens");
+	key(SDLK_3);
+	snapshot(menu,"colecao");
+	key(SDLK_4);
+	snapshot(menu,"aliens");
+	key(SDLK_5);
+	snapshot(menu,"semanal");
+	key(SDLK_6);
+	assert(menu.typing());
+	for(char c : std::string("1204288")) key(SDLK_0+c-'0');
+	assert(key(SDLK_RETURN) == STATE && menu.typing());
+	key(SDLK_BACKSPACE);
+	key(SDLK_9);
+	snapshot(menu,"convite");
+	assert(key(SDLK_RETURN) == STATE_GAME && !menu.typing() && GameSettings::seed() == 42);
+	menu.unload();
+
+	GameSettings::daily() = true;
+	for(int modifier=1;modifier<=3;++modifier)
+	{
+		StateGame game;
+		game.load();
+		StateGameTestProbe p(game);
+		p.record().code.seed = 300+modifier-1;
+		keys[SDLK_SPACE] = 1;
+		press(game,SDLK_LSHIFT);
+		keys[SDLK_SPACE] = 0;
+		assert(p.record().shots == 1 && p.record().dashes == 1);
+		assert(p.ship()->engineFactor() == (modifier == 1 ? 1.15f : 1.f));
+		assert(p.ship()->dashCooldown() == DASH_RECHARGE-(modifier == 2 ? 700 : 0));
+		assert(p.shotCooldown() == (modifier == 3 ? 165 : 220));
+		game.unload();
+	}
+	assert(loaded.flights == 12); // abandonar pelo menu não fecha uma tentativa
+	GameSettings::daily() = false;
+}
+
 static void testSafetyRegressions()
 {
 	// Save com linha ach= curta/antiga nao deve ler alem do terminador.
 	for(int i = 0; i < ACH_COUNT; ++i) PlayStats::achFlags()[i] = false;
 	FILE *f = fopen(PLAYSTATS_FILE, "w");
 	assert(f);
-	fputs("ach=1,0,1\n", f);
+	fputs("ach=1,0,1\nlog stats -7 8 0 0 0 -7 -1 1\nlog run bad 0 -1\nlog ghost xyz\nlog p 0 1 1 0\n", f);
 	fclose(f);
 	PlayStats::load();
 	assert(PlayStats::ach(0) && !PlayStats::ach(1) && PlayStats::ach(2) && !PlayStats::ach(3));
 	assert(PlayStats::raceTime(-50) == "00:00,00");
+	assert(!PlayStats::logbook().flights && !PlayStats::logbook().week && PlayStats::logbook().ghosts.empty());
 
 	// Animacao rotacionada deve atualizar quadros e ignorar frameTime <= 0.
 	Animation anim("img/BoomSheet.png", 100, 8);
@@ -1420,7 +1562,8 @@ int main()
 	testRadio();
 	testDaily();
 	testHangar();
+	testLogbook(keys);
 	testSafetyRegressions();
 	SDLBase::unloadSDL();
-	puts("OK: encontros, memoria, impacto, salto, camera lenta, destrocos, 24 tecnologias, fusoes, procurado, nave-mae, feixe, missoes, radio, trilha, volume, frota, chefes, hangar, sucata, diario, jornada, setores, rotas, eventos, tecnologias, voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas, recordes e regressoes.");
+	puts("OK: caderneta, colecoes, contratos, modificadores, fantasmas, convites, encontros, memoria, impacto, salto, camera lenta, destrocos, 24 tecnologias, fusoes, procurado, nave-mae, feixe, missoes, radio, trilha, volume, frota, chefes, hangar, sucata, diario, jornada, setores, rotas, eventos, tecnologias, voo, deriva, impulso, pausa, zoom, efeitos, bordas, portais, reinicio, medalhas, combo, combustivel, ondas, conquistas, recordes e regressoes.");
 }

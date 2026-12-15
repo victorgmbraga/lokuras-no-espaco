@@ -264,11 +264,26 @@ jobs:
       - name: Build web (WebAssembly + ports da SDL 2)
         run: ./build-web.sh
 
+      - name: Configurar API do ranking para o Pages
+        if: vars.LOKURAS_RANKING_URL != ''
+        env:
+          RANKING_URL: ${{ vars.LOKURAS_RANKING_URL }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.parse
+          url = os.environ["RANKING_URL"]
+          parts = urllib.parse.urlsplit(url)
+          assert parts.scheme == "https" and parts.hostname and not parts.username
+          with open("bin/web/ranking.json","w") as config:
+              json.dump({"url":url},config)
+          PY
+
       - name: Smoke test no navegador (headless, Chrome do runner)
         run: |
-          python3 -m http.server 8000 --directory bin/web &
+          python3 -B server/test_ranking.py
+          LOKURAS_DB="$RUNNER_TEMP/placar.sqlite3" python3 server/ranking.py 8000 &
           sleep 1
-          SMOKE_SCREENSHOT=bin/web-smoke.png node tools/smoke-web.mjs
+          LOKURAS_TEST_RANKING=1 SMOKE_SCREENSHOT=bin/web-smoke.png node tools/smoke-web.mjs
 
       - name: Artefato do smoke (screenshots)
         if: always()

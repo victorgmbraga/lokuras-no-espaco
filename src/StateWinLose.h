@@ -17,17 +17,19 @@
 #include "Text.h"
 #include "Audio.h"
 #include "PlayStats.h"
+#include "PilotPanel.h"
 #include <memory>
 
 class StateWinLose: public State
 {
 	private:
+		PilotPanel pilot;
 		bool victory = false;
 		std::unique_ptr<Text> txt;
 		std::unique_ptr<Text> epilogue;
 		std::unique_ptr<Text> statsText;
 		std::unique_ptr<Text> resultText;
-		std::unique_ptr<Text> waveText, scrapText;
+		std::unique_ptr<Text> waveText, scrapText, duel;
 		std::unique_ptr<Text> recordText;
 		std::unique_ptr<Text> pressEnter;
 		std::unique_ptr<Audio> music;
@@ -42,6 +44,7 @@ class StateWinLose: public State
 		int unload() override;
 		int update(int dt) override;
 		void render() override;
+		bool typing() const override { return pilot.typing(); }
 		const Text* epilogueText() const { return epilogue.get(); }
 };
 

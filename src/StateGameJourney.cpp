@@ -272,6 +272,7 @@ void StateGame::updateModules(int dt)
 	int engine = run.level[E::UNSTABLE];
 	float factor = engine ? 1 + (100-ship->hp)*(15+10*engine)*.0001f : 1;
 	factor *= 1+.10f*run.level[E::OVERDRIVE];
+	if(record.code.modifier() == 1) factor *= 1.15f;
 	if(run.sector) updateCompanions(dt);
 	ship->setEngine(factor * (run.hull == Hangar::VESPER ? 1.18f : run.hull == Hangar::ATLAS ? .86f : 1.f));
 	int magnet = run.level[E::MAGNET];

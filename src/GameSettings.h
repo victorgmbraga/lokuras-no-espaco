@@ -43,6 +43,7 @@ class GameSettings
 
 		// Seed informada por --seed (0 = nenhuma). --daily usa o dia atual.
 		static unsigned int& seed()  { static unsigned int v = 0; return v; }
+		static bool& invalidCode() { static bool v = false; return v; }
 		static bool& daily()       { static bool v = false; return v; }
 
 		static const char* difficultyName(int d)

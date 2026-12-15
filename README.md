@@ -67,6 +67,33 @@ Durante um salto entre setores, pressione **Espaço**, **Enter**, o botão 0 do 
 
 Controles compatíveis vibram ao usar o impulso, sofrer dano ou derrotar um chefe. Pressione **F** para desligar a vibração e os efeitos cinematográficos. As avarias e os indicadores de proteção continuam visíveis.
 
+### Caderneta de voo, desafios e fantasmas
+
+Pressione **P** no menu ou no resultado. Use as setas laterais, os números de 1 a 6 ou clique nas abas. As setas para cima e para baixo percorrem os itens.
+
+| Aba | O que você encontra |
+| --- | --- |
+| 1 · Voos | As 10 últimas partidas concluídas, com tempo, pontos, nave, setor, módulos, abates, combo, disparos, dano, impulsos e capturas. |
+| 2 · Montagens | As cinco melhores combinações de nave e módulos da Jornada por pontuação. Em Voos e Montagens, `Enter` repete o mapa com seu equipamento atual. |
+| 3 · Tecnologias | Coleção de 24 módulos e cinco evoluções, revelados conforme você os instala. |
+| 4 · Alienígenas | Dez fichas com o comportamento dos inimigos encontrados e dicas para enfrentá-los. |
+| 5 · Desafios | Regra do dia e progresso do contrato semanal. `Enter` inicia o desafio diário. |
+| 6 · Convite | Digite só os números do código de um amigo. O jogo completa a letra e os traços. Use `Backspace` para corrigir e `Enter` para jogar. |
+
+![Caderneta com tecnologias e evoluções descobertas](docs/colecao.png)
+
+No menu, **D** ativa o desafio diário. Todos recebem o mesmo mapa e um modificador de motor, impulso ou cadência de tiro. Os recordes diários ficam separados dos comuns. O contrato semanal aceita partidas concluídas nos três modos e rende **8 de sucata** uma vez por semana. O dia vira à meia-noite de Brasília e a semana começa na segunda-feira.
+
+Na **Travessia**, ao bater seu melhor tempo, você grava um fantasma. Repita o mesmo mapa na mesma dificuldade e modalidade para correr contra ele. **V** alterna sua visibilidade. **N** no menu volta aos mapas aleatórios.
+
+### Convites e ranking
+
+Compartilhe o código da tela de resultado para disputar o mesmo mapa, modo e dificuldade. Na Jornada comum, cada piloto usa o próprio hangar e escolhe as rotas. O desafio diário usa equipamento padrão e o convite expira à meia-noite de Brasília.
+
+Na web, **R** abre o ranking. No resultado, use **Copiar convite** para incluir a marca a superar no link. Por exemplo, `?voo=L120-42-89&meta=5200` abre a Travessia normal no mapa 42 com meta de 5,200 s. No desktop, use `--code L120-42-89 --target 5200`. A meta vale em milissegundos na Travessia e em pontos nos outros modos.
+
+Para entrar no placar, informe um apelido e escolha **Publicar marca** no resultado. O ranking mostra os dez melhores por modo e dificuldade, por mapa ou pelo desafio diário. Na Travessia vence o menor tempo de chegada. Em Pontos e Jornada vence a maior pontuação. Clique em um código para desafiar o piloto. Os convites funcionam mesmo quando o ranking está indisponível.
+
 ### Rádio de bordo e música
 
 Na Jornada, acompanhe o mistério do farol pelo rádio. Bia, Lia, Nilo e Íris aparecem em transmissões de texto com retratos em pixel art e um sinal sonoro curto. A tripulação também reage a manobras, tecnologias e apuros. Em Pontos, há comentários durante a sobrevivência. A Travessia mantém a corrida curta sem interrupções.
@@ -200,7 +227,7 @@ A indicação **Afinidade** aparece quando há um parceiro instalado. **Evolui**
 - **Dificuldade (teclas 1/2/3 no menu):** FÁCIL / NORMAL / DIFÍCIL ajustam o ritmo dos spawns, a vida e a velocidade do chefe, a cadência **e o dano** dos tiros inimigos (6/8/10), o número de torretas, o dano recebido e o dreno do combustível. O menu mostra o resumo do que cada nível muda.
 - **Conquistas (salvas):** ATERRISSAGEM, CACADOR DE UFO, EXTERMINADOR (50 planetas somando todas as partidas), INTACTO (chegar à Terra sem dano), SOBREVIVENTE (1 min em Pontos), EM CHAMA (combo ×3 no 9º abate) e RESISTENCIA (vencer no modo pontos) — a lista aparece no menu e cada nova conquista é anunciada na hora.
 - **Desafio do dia**. Use `?daily=1` ou `--daily`. A data da largada em Brasília (UTC−3) determina o mapa e o registro. A melhor pontuação fica separada por modo e dificuldade para as sete datas mais recentes com partidas. Recordes antigos sem categoria continuam no arquivo.
-- **Semente fixa**. Use `?seed=N` ou `--seed N` com o número exibido no resultado. Para comparar tentativas, mantenha o modo, a dificuldade, o equipamento e as rotas. O gerador mudou nesta versão, então sementes antigas podem criar mapas diferentes. Se ambos os parâmetros forem usados, vale o desafio do dia.
+- **Semente fixa**. Use `?seed=N` ou `--seed N` com o número entre os traços do código de voo. Para comparar tentativas, mantenha o modo, a dificuldade, o equipamento e as rotas. O gerador mudou nesta versão, então sementes antigas podem criar mapas diferentes. Se ambos os parâmetros forem usados, vale o desafio do dia.
 - **Gravidade da Terra**. A gravidade ajuda na aproximação após o portal da Travessia ou quando o pouso é liberado no Sistema Solar.
 - **Recorde por modo e dificuldade:** a pontuação da partida (combo + sobrevivência + bônus de vitória) é salva em `lokuras.rec` no navegador/PC, com contadores acumulados e conquistas; o menu mostra o recorde do modo e dificuldade selecionados.
 - **Câmera**. Antecipa o deslocamento e amplia o campo de visão com a velocidade. O tamanho do painel e dos textos fica fixo. A nave parte com 100 de vida em uma área livre, de frente para o interior do mapa.
@@ -211,6 +238,11 @@ Veja a [análise de game design](docs/game-design.md) com os resultados antes e 
 
 | Entrada | Ação |
 | --- | --- |
+| `P` no menu ou no resultado | Abrir a caderneta de voo |
+| `D` no menu | Ativar ou desativar o desafio diário |
+| `N` no menu | Voltar aos mapas aleatórios |
+| `V` no menu, na caderneta ou na Travessia | Mostrar ou ocultar o fantasma |
+| `R` na web | Abrir o ranking no menu, na caderneta ou no resultado |
 | `G` no menu | Abrir o hangar para comprar, equipar e ler o diário |
 | `ENTER` | Iniciar no menu ou repetir diretamente o mapa na tela final |
 | `1` / `2` / `3` (no menu) | Dificuldade: fácil / normal / difícil (o recorde é salvo por modo e dificuldade) |
@@ -374,7 +406,7 @@ build-web.bat            rem compila -> bin\web\index.html (+ .js/.wasm/.data)
 run-web.bat              rem serve bin\web em http://127.0.0.1:8000\ e abre o navegador
 ```
 
-O build web precisa ser servido por **http** (o navegador bloqueia o fetch do `.wasm`/`.data` em `file://`): o `run-web.*` sobe um `python -m http.server` em `bin/web` — qualquer outro servidor estático também serve. A resolução do Emscripten é `EMXX` (variável de ambiente) → `tools/emsdk` → `PATH`; o link usa o `em++` (e não o `emcc`) para puxar a libc++ do C++.
+Sirva o build web por **HTTP**. O navegador bloqueia a leitura de `.wasm` e `.data` via `file://`. Os scripts `run-web.*` usam Python 3 para servir `bin/web` e a API local do ranking com SQLite. Um servidor estático também permite jogar, com o placar online indisponível. A busca pelo Emscripten segue a ordem `EMXX` (variável de ambiente) → `tools/emsdk` → `PATH`. O link usa `em++` para incluir a libc++.
 
 **Como funciona**
 
@@ -385,6 +417,8 @@ O build web precisa ser servido por **http** (o navegador bloqueia o fetch do `.
 - Para diagnosticar, `index.html?selftest=1` publica no título da página `LOKURAS_SELFTEST_PASS frames=N` depois de ~30 frames desenhados. Esse é o gancho usado pelo smoke test `tools/smoke-web.mjs` (também rodado pelo CI): com o `bin/web` servido por http, ele abre a página em um navegador headless (Edge/Chrome) via DevTools, espera o selftest, testa ENTER, giro, voo livre, impulso, zoom e tiros, confere que o jogo continua desenhando quadros e que o `/save` (IDBFS) montou — ex.: `SMOKE_SCREENSHOT=bin/web-smoke.png node tools/smoke-web.mjs`.
 
 #### Publicação no GitHub Pages
+
+O ranking público depende de uma API HTTPS com armazenamento persistente. Defina a variável de repositório `LOKURAS_RANKING_URL` com o endereço completo da API antes de publicar. Veja o [guia do servidor de ranking](server/README.md) para configurar a origem permitida, o banco e o serviço WSGI.
 
 O job `deploy-web` do CI publica o `bin/web` no **GitHub Pages** a cada push em `master`, mas só depois que o build e o smoke test passam — o artefato publicado é exatamente o que foi testado, e um jogo que não desenha quadros não vai para o ar. O endereço é **<https://victorgmbraga.github.io/lokuras-no-espaco/>**.
 

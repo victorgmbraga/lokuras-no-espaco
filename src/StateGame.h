@@ -112,6 +112,11 @@ class StateGame: public State
 		void renderJump();
 		void renderCues(float cameraX, float cameraY);
 		Expedition run;
+		FlightRecord record;
+		Ghost recording;
+		const Ghost *ghost = nullptr;
+		void finishLog(bool won, int points);
+		void observeFleet();
 		ChoicePanel choices;
 		struct Anchor : GameObject
 		{

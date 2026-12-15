@@ -16,6 +16,24 @@ O impacto final de um chefe congela o voo por 110 ms. As cartas só aceitam entr
 
 A câmera lenta exige uma velocidade de pelo menos 280 px/s e uma folga de até 14 px ao completar uma passagem pela lateral de um planeta móvel ou asteroide. A nave precisa estar sem proteção. Durante 320 ms, o voo avança a 40% da velocidade, inclusive os relógios das missões e o combustível. Há 5,5 s entre ativações. A pausa interrompe os efeitos e a tecla `F` cancela as sequências, a vibração e a câmera lenta. A vibração usa o controle compatível do navegador, a SDL 2 nos pacotes com sdl12-compat e o XInput no Windows.
 
+## Caderneta e desafios
+
+Ao terminar uma partida, o piloto pode rever o resultado, escolher uma montagem e repetir um mapa. A caderneta guarda os dez últimos voos e as cinco melhores montagens da Jornada. Uma montagem é a combinação da nave com os níveis dos 24 módulos. Se a combinação se repetir, fica a maior pontuação. Repetir o mapa preserva a liberdade de escolher outras rotas e instalar outros módulos.
+
+Vitórias e derrotas revelam tecnologias instaladas, evoluções e fichas dos alienígenas encontrados. Voltar ao menu pela pausa descarta a tentativa. Os dados ficam no arquivo local de progresso. Recordes anteriores à caderneta continuam disponíveis, sem inventar detalhes de voos antigos.
+
+A data da largada em Brasília define o mapa diário e uma das três regras. **Propulsores** aumenta a força do motor em 15%. **Retorno rápido** reduz a recarga do impulso em 0,7 s. **Frenesi** encurta o intervalo entre disparos em 25%. O desafio usa equipamento padrão, preserva a pintura e tem recordes próprios de tempo e pontos.
+
+Na segunda-feira, à meia-noite em Brasília, muda o contrato semanal. Os objetivos se alternam entre derrubar cinco UFOs, usar 25 impulsos e vencer três partidas. Todos os modos contam. A recompensa única de oito unidades de sucata entra após o cálculo do bônus do hangar. A semana da largada vale até o fim da tentativa.
+
+Na Travessia, o fantasma reproduz a trajetória do melhor tempo local para aquele mapa, dificuldade e regra diária. O contorno serve de referência visual e não participa das colisões. O jogo amostra posição e rotação a cada 50 ms, reduz a frequência em voos longos e interpola o trajeto entre amostras. O arquivo mantém até oito trajetórias com até 1.024 amostras cada.
+
+## Convites e competição
+
+O código de voo reúne modo, dificuldade, regra diária, semente e dois dígitos de verificação. Um convite pode trazer uma meta de tempo ou pontos. A tela final compara o resultado com essa meta. Abrir o convite deixa intactos o progresso e os recordes de quem o recebeu. Na Jornada comum, equipamentos e escolhas de rota podem mudar o resultado.
+
+Na web, o piloto escolhe se quer publicar a marca com apelido. O ranking exibe até dez pilotos por categoria ou mapa. A Travessia classifica chegadas pelo menor tempo. Pontos e Jornada classificam pela maior pontuação, com desempate pelo menor tempo. O geral exclui desafios diários. O [servidor](../server/README.md) verifica os campos e a coerência básica da marca, sem simular o voo. Por isso, a competição é casual e não concede recompensas.
+
 ## Rádio, narrativa e trilha adaptativa
 
 O desaparecimento do farol da Terra conecta os seis setores. Cada um tem duas transmissões principais, programadas a partir de 4,2 e 12,6 segundos de voo. A partir dos 21 segundos, uma proposta aceita na rota desconhecida também pode gerar um comentário. A cena final retoma o sinal do rádio. A tela de rota aponta o próximo setor e a de resultado mostra até onde o piloto chegou.
@@ -76,7 +94,7 @@ O Aríete exige uma esquiva lateral. A Colmeia cria alvos secundários que dão 
 
 Uma partida concluída rende uma unidade de sucata, mais uma a cada 30 segundos de voo (até 6), uma por UFO abatido (até 8) e três pela vitória. Na Jornada, cada salto vale mais duas e chegar à Terra acrescenta outras cinco. O bônus de 50% do contrato é aplicado uma vez ao total, arredondado para baixo. O Pix soma ou desconta uma unidade depois do bônus. O resultado da aposta se repete na mesma semente e sequência de rotas. Abandonar pelo menu não altera o saldo. Os atributos têm contrapartidas e a dificuldade padrão continua acessível desde o início.
 
-Os sinais equipados substituem uma única carta da rota desconhecida por uma destas propostas. O relé orbital custa 15 de vida por 50% de carga e as docas de resgate cobram 20% do tanque para reparar até 35 de vida. A semente determina a posição da carta. O desafio diário ignora sinais, tecnologias de largada, contratos e atributos das naves.
+Os sinais equipados substituem uma única carta da rota desconhecida por uma destas propostas. O relé orbital custa 15 de vida por 50% de carga e as docas de resgate cobram 20% do tanque para reparar até 35 de vida. A semente determina a posição da carta. O desafio diário ignora sinais, tecnologias de largada, contratos do hangar e atributos das naves. O progresso do objetivo semanal continua valendo.
 
 ### Simulação da Jornada no Normal
 
@@ -110,6 +128,8 @@ O primeiro protótipo do desvio colocava o portal longe demais. Só 6 das 30 ten
 Nenhuma das 174 simulações saiu do mundo. Segurar apenas W em Pontos resultou em derrota nas nove tentativas, incluindo as três no Fácil que antes chegavam ao fim. O mesmo conjunto de números de semente foi usado nas duas versões. A geometria e o gerador mudaram, portanto essa comparação é entre estratégias e regras, sem equivalência exata de cenários.
 
 Os testes isolados cobrem as ofertas em 500 sementes, as cinco fusões, o alerta da frota, a persistência da nave-mãe, ataques dos chefes e drones, bloqueio do pouso, compras, saldo, troca de equipamentos, migração de saves, regras do desafio diário, deriva, freio, rasante, impulso, recarga durante a pausa, zoom, efeitos, navegação do menu, ré e turbo nas quatro bordas, chegada antes do portal, repetição do mapa, proteção, combustível, combo, pontuação do UFO, conquistas, virada do dia e persistência de recordes.
+
+A suíte também verifica o histórico, as coleções, a troca de semana, o pagamento único, os três modificadores, a gravação do fantasma e a validação de convites. As 174 simulações de Travessia e Pontos e as 15 da Jornada sem modificadores produziram os mesmos resultados antes e depois da inclusão da caderneta e do ranking.
 
 ## Diagnóstico original
 

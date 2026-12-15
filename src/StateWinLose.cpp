@@ -77,7 +77,16 @@ void StateWinLose::load(int stack)
 	waveText->setPos(static_cast<int>(SCREEN_W/2 - waveText->getWidth()/2),
 	                 static_cast<int>(SCREEN_H/2 - statsText->getHeight()/2 + statsText->getHeight() + 8));
 
-	std::string record = "Mapa " + std::to_string(PlayStats::runSeed());
+	auto code = FlightCode::current(PlayStats::runSeed());
+	if(int target = code.goal())
+	{
+		int delta = race ? target-PlayStats::lastTimeMs() : PlayStats::lastScore()-target;
+		std::string verdict = race && !victory ? "Conclua a Travessia para comparar" :
+		                      delta > 0 ? "Você superou a marca!" : delta == 0 ? "Empate" : "Tente de novo";
+		duel.reset(new Text(UI_FONT,code.goalLabel()+"   /   "+verdict,16,0,{255,212,126,255}));
+		duel->setPos(int((SCREEN_W-duel->getWidth())/2),575);
+	}
+	std::string record = "Convite   " + code.str();
 	int best = PlayStats::bestTime(PlayStats::runSeed());
 	if(race && best > 0)
 		record += (PlayStats::newTime() ? "   |   Novo melhor tempo " : "   |   Melhor tempo ") +
@@ -89,15 +98,21 @@ void StateWinLose::load(int stack)
 
 	scrapText.reset(new Text(UI_FONT, "+" + std::to_string(PlayStats::lastScrap()) + " sucata    /    Saldo " +
 	                     std::to_string(PlayStats::hangar().scrap) +
-	                     (PlayStats::newLog() ? "    /    Novo registro no diário do hangar!" : "    /    G no menu abre o hangar"),
+	                     (PlayStats::logbook().bonus ? "    /    Contrato semanal concluído! +8 incluídos" : PlayStats::newLog() ? "    /    Novo registro no diário do hangar!" : "    /    G no menu abre o hangar"),
 	                     16, 0, {255,199,121,255}));
 	scrapText->setPos(static_cast<int>((SCREEN_W-scrapText->getWidth())/2),482);
-	pressEnter.reset(new Text(UI_FONT, "ENTER repetir mapa    |    ESC menu", 21, 0, {255, 255, 255, 255}, 0, 0));
+	std::string buttons = "ENTER repetir mapa     /     P caderneta     /     ESC menu";
+#ifdef __EMSCRIPTEN__
+	buttons += "     /     R ranking e convite";
+#endif
+	pressEnter.reset(new Text(UI_FONT, buttons, 18, 0, {255, 255, 255, 255}, 0, 0));
 	pressEnter->setPos(static_cast<int>(SCREEN_W/2 - pressEnter->getWidth()/2), (SCREEN_H/4) * 3);
 }
 
 int StateWinLose::unload()
 {
+	pilot.close();
+	duel.reset();
 	txt.reset();
 	epilogue.reset();
 	resultText.reset();
@@ -115,14 +130,22 @@ int StateWinLose::update(int /*dt*/)
 {
 	InputManager &im = InputManager::getInstance();
 
+	if(im.quitGame()) return STATE_QUIT;
+	if(pilot.active) return pilot.update() ? STATE_GAME : STATE;
+	if(im.isKeyDown(SDLK_p)) { pilot.open(); return STATE; }
+#ifdef __EMSCRIPTEN__
+	if(im.isKeyDown(SDLK_r) || (im.isMouseDown(1) && im.mousePosY() >= 530 && im.mousePosY() <= 580 && im.mousePosX() >= 830))
+	{
+		PilotPanel::ranking(true);
+		return STATE;
+	}
+#endif
 	if(im.isKeyDown(SDLK_RETURN))
 		returnState = STATE_GAME;
 
 	if(im.isKeyDown(SDLK_ESCAPE))
 		returnState = STATE_MENU;
 
-	if(im.quitGame())
-		returnState = STATE_QUIT;
 
 	return returnState;
 }
@@ -130,6 +153,7 @@ int StateWinLose::update(int /*dt*/)
 void StateWinLose::render()
 {
 	SpaceArt::background(250, 350);
+	if(pilot.active) { pilot.render(); return; }
 	bool journey = PlayStats::lastSector() > 0;
 	int top = journey ? 105 : 139;
 	int left = journey ? 112 : 191;
@@ -147,4 +171,5 @@ void StateWinLose::render()
 	scrapText->render();
 	recordText->render();
 	pressEnter->render();
+	if(duel) duel->render();
 }

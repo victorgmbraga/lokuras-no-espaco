@@ -97,7 +97,7 @@ echo "Compilando para WebAssembly: $EMCC_BIN ..."
 	-sUSE_SDL_GFX=2 \
 	-sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sSTACK_SIZE=1MB \
 	-sENVIRONMENT=web -lidbfs.js \
-	--pre-js web/pre.js \
+	--pre-js web/pre.js --pre-js web/ranking.js \
 	--shell-file web/shell.html \
 	--preload-file img/Asteroide.png@img/Asteroide.png \
 	--preload-file img/BoomSheet.png@img/BoomSheet.png \

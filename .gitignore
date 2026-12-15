@@ -22,3 +22,4 @@ lokuras.rec
 tools/web-smoke*.png
 
 .DS_Store
+server/__pycache__/

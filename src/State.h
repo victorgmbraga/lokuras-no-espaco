@@ -27,6 +27,7 @@ class State
 		virtual int unload() = 0;
 		virtual int update(int dt) = 0;
 		virtual void render() = 0;
+		virtual bool typing() const { return false; }
 };
 
 #endif /* STATE_H_ */

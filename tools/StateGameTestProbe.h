@@ -29,6 +29,8 @@ struct StateGameTestProbe
 	const StateGame::Cinema &cinema() { return g.cinema; }
 	void checkNearMiss(float x, float y, int dt) { g.checkNearMiss(x,y,dt); }
 	void updateCamera(int dt) { g.updateCamera(dt); }
+	const Ghost *ghost() const { return g.ghost; }
+	FlightRecord &record() { return g.record; }
 	FlightEffects &effects() { return g.effects; }
 	FlightRadio &radio() { return g.radio; }
 	FlightScore &soundtrack() { return g.soundtrack; }

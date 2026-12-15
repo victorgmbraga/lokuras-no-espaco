@@ -14,6 +14,7 @@
 #include "Text.h"
 #include "Audio.h"
 #include "PlayStats.h"
+#include "PilotPanel.h"
 #include <array>
 #include <memory>
 #include <vector>
@@ -24,8 +25,9 @@
 class StateMenu: public State
 {
 	private:
+		PilotPanel pilot;
 		std::unique_ptr<Sprite> previewShip, hangarShip;
-		std::unique_ptr<Text> hangarButton;
+		std::unique_ptr<Text> hangarButton, pilotButton, extras, friendGoal;
 		std::vector<std::unique_ptr<Text>> hangarText;
 		bool inHangar = false;
 		int section = 0, cursor = 0;
@@ -59,6 +61,7 @@ class StateMenu: public State
 		int unload() override;
 		int update(int dt) override;
 		void render() override;
+		bool typing() const override { return pilot.typing(); }
 		bool isInHangar() const { return inHangar; }
 };
 

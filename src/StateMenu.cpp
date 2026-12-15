@@ -22,7 +22,12 @@ SDL_Rect optionRect(int i)
 	r.h = 45;
 	return r;
 }
-SDL_Rect hangarRect = {61, 529, 590, 39};
+SDL_Rect hangarRect = {61,529,287,39};
+SDL_Rect pilotRect = {360,529,291,39};
+SDL_Rect dailyRect = {60,598,590,34};
+#ifdef __EMSCRIPTEN__
+SDL_Rect rankingRect = {60,635,300,32};
+#endif
 SDL_Rect startRect = {61, 461, 590, 57};
 }
 
@@ -30,6 +35,10 @@ void StateMenu::load(int /*stack*/)
 {
 	PlayStats::load();
 
+	pilotButton.reset(new Text(UI_FONT,"P    /    CADERNETA",16,0,{128,230,254,255},417,538));
+	friendGoal.reset(new Text(UI_FONT,"",17,0,{255,212,126,255}));
+	extras.reset(new Text(UI_FONT,"",14,0,{133,228,234,255},60,639));
+	if(GameSettings::invalidCode()) { pilot.open(true); GameSettings::invalidCode() = false; }
 	hangarButton.reset(new Text(UI_FONT,"",16,0,{128,230,254,255}));
 	title.reset(new Text("ttf/SpaceAge.ttf", "LOKURAS NO ESPAÇO", 54, 0, {229, 249, 255, 255}, 53, 50));
 	pressEnter.reset(new Text(UI_FONT, "ENTER     /     INICIAR VOO", 20, 0, {7, 23, 47, 255}, 0, 477));
@@ -84,8 +93,8 @@ void StateMenu::refreshTexts()
 	const auto &h = PlayStats::hangar();
 	previewShip.reset(new Sprite(SpaceArt::ship(h.active(Hangar::HULL),h.active(Hangar::PAINT))));
 	previewShip->rotoZoom(-48,1.7f,1.7f);
-	hangarButton->setText("G     /     HANGAR         "+std::to_string(h.scrap)+" sucata");
-	hangarButton->setPos(static_cast<int>(356-hangarButton->getWidth()/2),538);
+	hangarButton->setText("G   /   HANGAR    "+std::to_string(h.scrap));
+	hangarButton->setPos(static_cast<int>(204-hangarButton->getWidth()/2),538);
 
 	for(int i = 0; i < 6; ++i)
 	{
@@ -121,23 +130,29 @@ void StateMenu::refreshTexts()
 	                               : "Sem recorde nesta categoria";
 	std::string date = PlayStats::todayKey();
 	unsigned seed = GameSettings::daily() ? static_cast<unsigned>(atoi(date.c_str())) : GameSettings::seed();
+	std::string goal = FlightCode::current(seed).goalLabel();
+	friendGoal->setText(goal.empty() ? "" : "CONVITE    /    "+goal);
+	friendGoal->setPos(int(964-friendGoal->getWidth()/2),385);
 	if(seed && mode == MODE_TRAV && PlayStats::bestTime(seed) > 0)
 		record += "   |   Melhor tempo " + PlayStats::raceTime(PlayStats::bestTime(seed));
 	recordText->setText(record);
 	int today = PlayStats::dailyBestToday();
-	std::string daily = "Desafio de " + PlayStats::dateLabel(date);
+	std::string daily = "D   /   Diário "+PlayStats::dateLabel(date);
+	if(GameSettings::daily()) daily += "   •   "+std::string(FlightCode::rule(1+seed%3));
+	else if(seed) daily += "     /     Mapa "+std::to_string(seed)+"     /     N   Aleatório";
+	else daily += "     /     Ativar desafio de hoje";
 	if(GameSettings::daily())
-		daily += " ativo";
-	else
 	{
-#ifdef __EMSCRIPTEN__
-		daily += "   |   ?daily=1";
-#else
-		daily += "   |   --daily";
-#endif
+		std::string mark = today < 0 ? "Sem marca hoje" : std::to_string(today)+" pts";
+		if(mode == MODE_TRAV && PlayStats::bestTime(seed) > 0)
+			mark = "Melhor tempo   "+PlayStats::raceTime(PlayStats::bestTime(seed));
+		recordText->setText("Desafio ativo   /   "+mark);
 	}
-	if(today >= 0)
-		daily += "   |   Melhor   " + std::to_string(today) + " pts";
+#ifdef __EMSCRIPTEN__
+	extras->setText("R   /   Ranking online                P  →  6   /   Código de amigo");
+#else
+	extras->setText(std::string("P  →  6   /   Código de amigo              V   /   Fantasma ")+(PlayStats::logbook().showGhost ? "ligado" : "desligado"));
+#endif
 	dailyText->setText(daily);
 
 	for(int i = 0; i < MENU_ACH_LINHAS; ++i)
@@ -152,6 +167,10 @@ void StateMenu::refreshTexts()
 
 int StateMenu::unload()
 {
+	pilot.close();
+	pilotButton.reset();
+	extras.reset();
+	friendGoal.reset();
 	previewShip.reset();
 	hangarShip.reset();
 	hangarButton.reset();
@@ -179,10 +198,44 @@ int StateMenu::update(int dt)
 	InputManager &im = InputManager::getInstance();
 
 	if(im.quitGame()) return STATE_QUIT;
+	if(pilot.active)
+	{
+		if(pilot.update()) return STATE_GAME;
+		if(!pilot.active) refreshTexts();
+		return returnState;
+	}
 	if(inHangar)
 	{
 		updateHangar();
 		return returnState;
+	}
+	if(im.isKeyDown(SDLK_p) || (im.isMouseDown(1) && im.isMouseInside(&pilotRect)))
+	{
+		pilot.open();
+		return returnState;
+	}
+#ifdef __EMSCRIPTEN__
+	if(im.isKeyDown(SDLK_r) || (im.isMouseDown(1) && im.isMouseInside(&rankingRect)))
+	{
+		PilotPanel::ranking(false);
+		return returnState;
+	}
+#endif
+	if(im.isKeyDown(SDLK_d) || (im.isMouseDown(1) && im.isMouseInside(&dailyRect)))
+	{
+		GameSettings::daily() = !GameSettings::daily();
+		refreshTexts();
+	}
+	if(im.isKeyDown(SDLK_v))
+	{
+		PlayStats::toggleGhost();
+		refreshTexts();
+	}
+	if(im.isKeyDown(SDLK_n))
+	{
+		GameSettings::daily() = false;
+		GameSettings::seed() = 0;
+		refreshTexts();
 	}
 	if(im.isKeyDown(SDLK_g) || (im.isMouseDown(1) && im.isMouseInside(&hangarRect)))
 	{
@@ -241,6 +294,7 @@ void StateMenu::render()
 {
 	float drift = sinf(menuTime * .0012f);
 	SpaceArt::background(140 + drift*40, 650);
+	if(pilot.active) { pilot.render(); return; }
 	if(inHangar) { renderHangar(); return; }
 	previewShip->render(static_cast<int>(965+drift*9), static_cast<int>(199-drift*11));
 	title->render();
@@ -263,6 +317,15 @@ void StateMenu::render()
 	SDLBase::drawRect(hangarRect.x,hangarRect.y,hangarRect.w,hangarRect.h,
 	                  InputManager::getInstance().isMouseInside(&hangarRect) ? 0x23465F : 0x10304B);
 	hangarButton->render();
+	SDLBase::drawRect(pilotRect.x,pilotRect.y,pilotRect.w,pilotRect.h,
+	                  InputManager::getInstance().isMouseInside(&pilotRect) ? 0x23465F : 0x10304B);
+	pilotButton->render();
+	extras->render();
+	if(!friendGoal->getText().empty())
+	{
+		SDLBase::drawRect(int(950-friendGoal->getWidth()/2),376,int(friendGoal->getWidth())+28,38,0x081429);
+		friendGoal->render();
+	}
 	achTitle->render();
 	itemsTitle->render();
 	modeDescText->render();

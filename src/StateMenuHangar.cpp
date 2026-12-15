@@ -20,7 +20,7 @@ const Entry catalog[][3] = {
 	{{"Glacial","Casco branco e jato azul.","Impulso violeta."},
 	 {"Solar","Casco de cobre e jato laranja.","Impulso dourado."},
 	 {"Aurora","Casco violeta e jato verde.","Impulso rosa."}},
-	{{"Frequência local","As cinco propostas originais.","Escolha a rota desconhecida para ouvi-las."},
+	{{"Frequência local","Encontros e propostas locais.","Escolha a rota desconhecida para ouvi-las."},
 	 {"Relé orbital","Troque 15 de vida por 50% da carga.","Substitui um evento da rota desconhecida."},
 	 {"Docas de resgate","Gaste 20% do tanque para reparar 35 de vida.","Substitui um evento da rota desconhecida."}},
 	{{Hangar::contractName(0),"Perigos e recompensas normais.","Sem condições extras."},

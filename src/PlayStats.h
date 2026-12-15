@@ -24,6 +24,7 @@
 #include <vector>
 #include "GameSettings.h"
 #include "Hangar.h"
+#include "FlightLog.h"
 
 // No build WebAssembly o recorde vai para /save (IDBFS, montado e sincronizado
 // com o IndexedDB pela pagina web/shell.html); no desktop continua sendo um
@@ -75,6 +76,9 @@ class PlayStats
 			radioOn() = !radioOn();
 			writeFile();
 		}
+		static FlightLog& logbook() { static FlightLog book; return book; }
+		static int& runWeek() { static int w; return w; }
+		static void toggleGhost() { logbook().showGhost = !logbook().showGhost; writeFile(); }
 		static Hangar& hangar() { static Hangar h; return h; }
 		static bool& newLog() { static bool v = false; return v; }
 		static int& lastScrap() { static int v = 0; return v; }
@@ -102,7 +106,9 @@ class PlayStats
 		static void beginRun(bool retry)
 		{
 			static std::minstd_rand maps((unsigned)time(NULL));
-			runDate() = todayKey();
+			time_t now = time(NULL);
+			runDate() = todayKey(now);
+			runWeek() = FlightLog::weekKey(now);
 			if(GameSettings::daily())
 				runSeed() = (unsigned)atoi(runDate().c_str());
 			else if(GameSettings::seed())
@@ -182,13 +188,15 @@ class PlayStats
 			if (!f)
 				return;
 
-			char line[64];
+			char line[512];
+			FlightLog book;
 			Hangar profile;
 			bool sawKey = false;
 			int legacy = -1;
 
 			while (fgets(line, sizeof(line), f))
 			{
+				if(!strncmp(line,"log ",4)) { book.readLine(line+4); continue; }
 				char *eq = strchr(line, '=');
 				if (!eq)
 				{
@@ -248,6 +256,8 @@ class PlayStats
 				}
 			}
 			fclose(f);
+			book.validate();
+			logbook() = std::move(book);
 			profile.validate();
 			hangar() = profile;
 
@@ -259,11 +269,11 @@ class PlayStats
 		// Fecha uma partida: acumula contadores, atualiza o recorde do
 		// modo e dificuldade atuais e persiste tudo. Define beatRecord().
 		// No desafio diario (?daily=1) tambem guarda a melhor do dia.
-		static void saveRun(int score, int destroyedThisRun, int ufosKilledThisRun, bool won, int sector = 0, int trade = 0)
+		static void saveRun(int score, int destroyedThisRun, int ufosKilledThisRun, bool won, int sector = 0, int trade = 0, int weekly = 0)
 		{
 			lastSector() = sector;
 			int oldLogs = hangar().logs;
-			lastScrap() = hangar().reward(sector,ufosKilledThisRun,won,lastTimeMs()/1000,trade);
+			lastScrap() = hangar().reward(sector,ufosKilledThisRun,won,lastTimeMs()/1000,trade+weekly);
 			newLog() = oldLogs != hangar().logs;
 			totalPlanets() += destroyedThisRun;
 			totalUfos()    += ufosKilledThisRun;
@@ -273,7 +283,7 @@ class PlayStats
 
 			int mode = GameSettings::gameMode();
 			int diff = GameSettings::difficulty();
-			beatRecord() = (bestScoreM(mode, diff) < 0 || score > bestScoreM(mode, diff));
+			beatRecord() = !GameSettings::daily() && (bestScoreM(mode, diff) < 0 || score > bestScoreM(mode, diff));
 			if (beatRecord())
 				bestScoreM(mode, diff) = score;
 
@@ -331,7 +341,8 @@ class PlayStats
 
 		static std::string timeKey(unsigned seed)
 		{
-			return std::to_string(seed) + "_" + std::to_string(GameSettings::difficulty());
+			bool challenge = GameSettings::daily() && (std::to_string(seed) == runDate() || std::to_string(seed) == todayKey());
+			return (challenge ? "d" : "") + std::to_string(seed) + "_" + std::to_string(GameSettings::difficulty());
 		}
 
 		static std::string dailyKey(const std::string &date)
@@ -375,6 +386,12 @@ class PlayStats
 			return aaaammdd.substr(6, 2) + "/" + aaaammdd.substr(4, 2);
 		}
 
+		static int dailyTimeToday()
+		{
+			auto it = times().find("d"+todayKey()+"_"+std::to_string(GameSettings::difficulty()));
+			return it == times().end() ? -1 : it->second;
+		}
+
 		static int dailyBestToday()
 		{
 			std::map<std::string, int>& dias = dailyMap();
@@ -393,6 +410,7 @@ class PlayStats
 				for(int d = 0; d < 3; ++d)
 					fprintf(f, "best%d_%d=%d\n", m, d, bestScoreM(m, d));
 			hangar().write(f);
+			logbook().write(f);
 			fprintf(f,"radio=%d\n",radioOn() ? 1 : 0);
 			fprintf(f, "planets=%d\n", totalPlanets());
 			fprintf(f, "ufos=%d\n", totalUfos());

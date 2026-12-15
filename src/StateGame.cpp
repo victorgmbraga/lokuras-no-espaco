@@ -147,8 +147,19 @@ void StateGame::load(int stack)
 
 	wave = 1;
 	ufosKilledThisRun = 0;
+	record = FlightRecord();
+	record.code = FlightCode::current(PlayStats::runSeed());
+	recording = Ghost();
+	ghost = nullptr;
 	run.begin(PlayStats::runSeed());
 	createSector(100);
+	if(record.code.mode == MODE_TRAV)
+	{
+		recording.code = record.code.str();
+		recording.sample(0,ship->x+ship->w/2,ship->y+ship->h/2,ship->getRotation());
+		ghost = PlayStats::logbook().findGhost(recording.code);
+		if(ghost && ghost->path.back().ms != PlayStats::bestTime(record.code.seed)) ghost = nullptr;
+	}
 
 	beamLabel.reset(new Text(UI_FONT, "", 13, 0, {140,245,238,255}, 24, 113));
 	bonusLabel.reset(new Text(UI_FONT, "", 14, 0, {251,207,132,255}));
@@ -231,7 +242,8 @@ void StateGame::load(int stack)
 	else if(GameSettings::gameMode() == MODE_PTS)
 		floaters.toast("Sobreviva por 3 minutos!");
 	else
-		floaters.toast("Cruze um dos dois portais e siga para a Terra");
+		floaters.toast(ghost && PlayStats::logbook().showGhost ? "Siga seu fantasma   /   V para ocultar" :
+		               "Cruze um dos dois portais e siga para a Terra");
 
 	updatePanel();
 
@@ -261,6 +273,7 @@ void StateGame::createSector(int health)
 	ufo->setChaseTarget(ship.get());
 	ufo->setChaseSpeed(0.22f);
 	fleet.prepareBoss(run);
+	record.foes |= 1<<fleet.currentAttack().kind;
 	ufo->maxHp = fleet.bossHP(run.sector, wave);
 	ufo->hp = ufo->maxHp;
 
@@ -588,6 +601,7 @@ void StateGame::respawnUfo()
 	ufo->setAutonomous(true);
 	ufo->setChaseTarget(ship.get());
 	fleet.prepareBoss(run);
+	record.foes |= 1<<fleet.currentAttack().kind;
 	ufo->maxHp = fleet.bossHP(run.sector, wave);
 	ufo->hp = ufo->maxHp;
 
@@ -664,6 +678,7 @@ void StateGame::damageShip(int amount, const char *cause)
 		return;
 	effects.burst(ship->x + ship->w/2, ship->y + ship->h/2, 15, 0xFF7752);
 	if(amount > 0) InputManager::getInstance().rumble(65,110);
+	record.damage += (std::min)(ship->hp,amount);
 	ship->hp -= amount;
 	hud->setLife(ship->hp);
 	tookDamage = true;
@@ -1336,6 +1351,48 @@ void StateGame::spawnPowerUp()
 	                                      static_cast<float>(py), kind));
 }
 
+void StateGame::observeFleet()
+{
+	for(const auto &d : fleet.allDrones())
+	{
+		int id = d.role == FleetDirector::PATROL ? (d.gunner ? FlightLog::GUNNER : FlightLog::SEEKER)
+		         : d.role == FleetDirector::INTERCEPTOR ? FlightLog::INTERCEPTOR
+		         : d.role == FleetDirector::HUNTER ? FlightLog::HUNTER : FlightLog::ELITE;
+		record.foes |= 1<<id;
+	}
+	if(run.wanted.motherHP) record.foes |= 1<<FlightLog::MOTHER;
+}
+
+void StateGame::finishLog(bool won, int points)
+{
+	record.won = won;
+	record.ms = gameTimeMs;
+	record.points = points;
+	record.kills = destroyedCount;
+	record.ufos = ufosKilledThisRun;
+	record.combo = bestStreak;
+	record.hull = run.hull;
+	record.sector = run.sector;
+	record.levels = run.level;
+	auto &book = PlayStats::logbook();
+	book.finish(record,PlayStats::runWeek());
+	if(won && record.code.mode == MODE_TRAV && gameTimeMs > 0)
+	{
+		int best = PlayStats::bestTime(record.code.seed);
+		if(best <= 0 || gameTimeMs < best || (best == gameTimeMs && !ghost))
+		{
+			recording.sample(gameTimeMs,ship->x+ship->w/2,ship->y+ship->h/2,ship->getRotation(),true);
+			ghost = nullptr;
+			auto &list = book.ghosts;
+			list.erase(std::remove_if(list.begin(),list.end(),[this](const Ghost &g) {
+				return g.code == recording.code;
+			}),list.end());
+			list.insert(list.begin(),std::move(recording));
+			if(list.size() > 8) list.pop_back();
+		}
+	}
+}
+
 void StateGame::endGame(bool win)
 {
 	if(returnState == STATE_WINLOSE)
@@ -1373,7 +1430,9 @@ void StateGame::endGame(bool win)
 		PlayStats::lastResult() = medal + (tookDamage ? "" : "   |   INTACTO");
 	}
 	if(run.sector && !GameSettings::daily()) PlayStats::hangar().contacts = run.contacts;
-	PlayStats::saveRun(scoreFinal, destroyedCount, ufosKilledThisRun, win, run.sector, run.scrapTrade);
+	finishLog(win,scoreFinal);
+	PlayStats::saveRun(scoreFinal, destroyedCount, ufosKilledThisRun, win, run.sector,
+	                   run.scrapTrade, PlayStats::logbook().bonus);
 
 	if(ship)
 	{
@@ -1429,6 +1488,12 @@ int StateGame::update(int dt)
 		hud->refreshRadio();
 		if(!paused && run.panel == Expedition::FLIGHT)
 			floaters.toast(PlayStats::radioOn() ? "Rádio de bordo ligado" : "Rádio de bordo desligado");
+	}
+
+	if(im.isKeyDown(SDLK_v) && record.code.mode == MODE_TRAV)
+	{
+		PlayStats::toggleGhost();
+		floaters.toast(PlayStats::logbook().showGhost ? "Fantasma ativado" : "Fantasma oculto");
 	}
 
 	if(im.isKeyDown(SDLK_h) && hud)
@@ -1567,6 +1632,7 @@ int StateGame::update(int dt)
 		return returnState;
 	}
 
+	observeFleet();
 	updateTurrets(dt);
 
 	if(im.isKeyDown(SDLK_c))
@@ -1583,10 +1649,14 @@ int StateGame::update(int dt)
 	ship->update(dt);
 	if(ship->consumeDash())
 	{
+		++record.dashes;
+		if(record.code.modifier() == 2) ship->shortenDash(700);
 		im.rumble(33,65);
 		dashModules(oldX, oldY);
 	}
 	keepShipInBounds();
+	if(record.code.mode == MODE_TRAV)
+		recording.sample(gameTimeMs,ship->x+ship->w/2,ship->y+ship->h/2,ship->getRotation());
 	effects.update(dt, *ship);
 	checkGates();
 
@@ -1597,6 +1667,7 @@ int StateGame::update(int dt)
 	if(run.panel == Expedition::FLIGHT && ship && atirando && shootCooldown <= 0)
 	{
 		tutShotDone = true;
+		++record.shots;
 		projectiles.addPlayerShot(*ship);
 		int fury = run.level[Expedition::FURY];
 		if(fury && fuel >= .2f*fury)
@@ -1605,6 +1676,7 @@ int StateGame::update(int dt)
 			projectiles.allBullets().back().damage += fury;
 		}
 		shootCooldown = 220-30*run.level[Expedition::RAPID];
+		if(record.code.modifier() == 3) shootCooldown = shootCooldown*3/4;
 		if(run.warrantyMs) shootCooldown /= 2;
 	}
 	updateBullets(dt);
@@ -1861,6 +1933,7 @@ void StateGame::render()
 		renderBeam(cameraX, cameraY);
 		renderGift(cameraX,cameraY);
 	}
+	if(ghost && PlayStats::logbook().showGhost) ghost->render(gameTimeMs,cameraX,cameraY);
 	effects.render(cameraX, cameraY);
 
 	if(ship)
