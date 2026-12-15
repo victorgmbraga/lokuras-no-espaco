@@ -28,15 +28,15 @@ void StateWinLose::load(int stack)
 	{
 		bg = new Sprite("img/stateWin.jpg");
 		if(GameSettings::gameMode() == MODE_PTS)
-			txt = new Text("ttf/PirataOne-Regular.ttf", "VOCE SOBREVIVEU!", 34, 0, {255, 255, 255}, 0, 0);
+			txt = new Text("ttf/PirataOne-Regular.ttf", "VOCÊ SOBREVIVEU!", 34, 0, {255, 255, 255}, 0, 0);
 		else
-			txt = new Text("ttf/PirataOne-Regular.ttf", "MISSAO CUMPRIDA!", 34, 0, {255, 255, 255}, 0, 0);
+			txt = new Text("ttf/PirataOne-Regular.ttf", "MISSÃO CUMPRIDA!", 34, 0, {255, 255, 255}, 0, 0);
 		music = new Audio("sfx/stateWin.ogg", AUDIOTYPE_MUSIC);
 	}
 	else
 	{
 		bg = new Sprite("img/stateLose.jpg");
-		txt = new Text("ttf/PirataOne-Regular.ttf", "NAVE DESTRUIDA", 34, 0, {255, 255, 255}, 0, 0);
+		txt = new Text("ttf/PirataOne-Regular.ttf", "NAVE DESTRUÍDA", 34, 0, {255, 255, 255}, 0, 0);
 		music = new Audio("sfx/stateLose.ogg", AUDIOTYPE_MUSIC);
 	}
 	bg->resizeCover(SCREEN_W, SCREEN_H);
@@ -47,9 +47,19 @@ void StateWinLose::load(int stack)
 	int textPosY = (SCREEN_H/4) * 1;
 	txt->setPos(textPosX, textPosY);
 
-	// Painel de estatisticas da partida.
+	bool race = GameSettings::gameMode() == MODE_TRAV;
+	std::string result = PlayStats::lastResult();
+	if(!win)
+		result = "Causa da derrota   |   " + result;
+	else if(!race)
+		result = "Resistência   |   +500 pontos";
+	resultText = new Text("ttf/PirataOne-Regular.ttf", result, 30, 0, {128, 228, 255});
+	resultText->setPos((SCREEN_W - resultText->getWidth())/2, 240);
+
+	std::string elapsed = race ? PlayStats::raceTime(PlayStats::lastTimeMs())
+	                           : PlayStats::formatTime(PlayStats::lastTimeMs());
 	statsText = new Text("ttf/PirataOne-Regular.ttf",
-		"Tempo: " + PlayStats::formatTime(PlayStats::lastTimeMs()) +
+		"Tempo: " + elapsed +
 		"   |   Destruidos: " + std::to_string(PlayStats::lastDestroyed()) +
 		"   |   Pontos: " + std::to_string(PlayStats::lastScore()),
 		30, 0, {255, 230, 130}, 0, 0);
@@ -66,18 +76,17 @@ void StateWinLose::load(int stack)
 	textPosY = SCREEN_H/2 - statsText->getHeight()/2 + statsText->getHeight() + 8;
 	waveText->setPos(textPosX, textPosY);
 
-	recordText = NULL;
+	std::string record = "Mapa " + std::to_string(PlayStats::runSeed());
+	int best = PlayStats::bestTime(PlayStats::runSeed());
+	if(race && best > 0)
+		record += (PlayStats::newTime() ? "   |   Novo melhor tempo " : "   |   Melhor tempo ") +
+		          PlayStats::raceTime(best);
 	if(PlayStats::beatRecord())
-	{
-		recordText = new Text("ttf/PirataOne-Regular.ttf",
-			"NOVO RECORDE: " + std::to_string(PlayStats::lastScore()) + " pontos",
-			34, 0, {130, 255, 160}, 0, 0);
-		textPosX = SCREEN_W/2 - recordText->getWidth()/2;
-		textPosY = SCREEN_H/2 + 90;
-		recordText->setPos(textPosX, textPosY);
-	}
+		record += "   |   Recorde de pontos!";
+	recordText = new Text("ttf/PirataOne-Regular.ttf", record, 28, 0, {130, 255, 160});
+	recordText->setPos((SCREEN_W - recordText->getWidth())/2, SCREEN_H/2 + 90);
 
-	pressEnter = new Text("ttf/PirataOne-Regular.ttf", "Pressione ENTER para jogar de novo", 30, 0, {255, 255, 255}, 0, 0);
+	pressEnter = new Text("ttf/PirataOne-Regular.ttf", "ENTER repetir mapa    |    ESC menu", 30, 0, {255, 255, 255}, 0, 0);
 	textPosX = SCREEN_W/2 - pressEnter->getWidth()/2;
 	textPosY = (SCREEN_H/4) * 3;
 	pressEnter->setPos(textPosX, textPosY);
@@ -87,13 +96,14 @@ int StateWinLose::unload()
 {
 	delete(bg);
 	delete(txt);
+	delete(resultText);
 	delete(statsText);
 	delete(waveText);
 	delete(recordText);
 	delete(music);
 	delete(pressEnter);
 
-	return 0;
+	return returnState == STATE_GAME ? RETRY_MAP : 0;
 }
 
 int StateWinLose::update(int dt)
@@ -103,9 +113,8 @@ int StateWinLose::update(int dt)
 	InputManager &im = InputManager::getInstance();
 
 	if(im.isKeyDown(SDLK_RETURN))
-		returnState = STATE_MENU;
+		returnState = STATE_GAME;
 
-	// ESC tambem volta ao menu.
 	if(im.isKeyDown(SDLK_ESCAPE))
 		returnState = STATE_MENU;
 
@@ -119,11 +128,11 @@ void StateWinLose::render()
 {
 	bg->render(0,0);
 	txt->render();
+	resultText->render();
 	statsText->render();
 	waveText->render();
 
-	if(recordText)
-		recordText->render();
+	recordText->render();
 
 	pressEnter->render();
 }

@@ -57,6 +57,9 @@ jobs:
             exit 1
           fi
 
+      - name: Regras dos modos e recordes
+        run: ./tools/simulate-design.sh --test
+
       # Pacote pronto para rodar: binario + assets (o jogo carrega img/, sfx/,
       # map/ e ttf/ por caminhos relativos) + um LEIA-ME com os requisitos.
       # O tar.gz preserva o bit de execucao (o zip de artefato nao preserva).

@@ -1,0 +1,107 @@
+# Game design de Lokuras no Espaço
+
+## Implementação e resultados
+
+A Travessia virou uma corrida com escolha de rota. Em Pontos, o relógio conta de 3:00 até zero, o combo mostra o tempo até expirar e o losango indica combustível na reserva. Nos dois modos, a nave nasce abaixo do painel, a primeira aceleração aponta para o espaço livre e as quatro bordas limitam o voo. Os comandos e as regras atuais estão no [README](../README.md#o-jogo).
+
+No Linux, repetimos os 114 cenários iniciais e acrescentamos 60 voos guiados. Os pilotos guiados conhecem a posição exata do portal e da Terra, ajustam a direção a cada 16 ms e não atiram. Os números medem o que as regras permitem, sem estimar a taxa de sucesso de jogadores.
+
+| Cenário no Normal | Vitórias | Tempo mediano das vitórias | Chegadas sem dano |
+| --- | ---: | ---: | ---: |
+| Direto à Terra, de frente ou de ré, sem portal | 0/60 | — | — |
+| Diagonal fixa, sem consultar a posição da Terra | 0/30 | — | — |
+| Portal Atalho, com torre | 30/30 | 4,91 s | 8 |
+| Portal Escudo, com proteção de 4 s | 30/30 | 5,62 s | 30 |
+
+O primeiro protótipo do desvio colocava o portal longe demais. Só 6 das 30 tentativas guiadas por ele terminaram sem dano. Aproximar a entrada permite que quem vira cedo encadeie o escudo inicial e o do portal. O atalho continuou mais rápido na mediana. O ouro exige até 5,50 s sem dano para incentivar a busca por uma rota eficiente. Vale observar em testes com pessoas se a escolha continua interessante depois de aprender a manobra.
+
+Nenhuma das 174 simulações saiu do mundo. Segurar apenas W em Pontos resultou em derrota nas nove tentativas, incluindo as três no Fácil que antes chegavam ao fim. O mesmo conjunto de números de semente foi usado nas duas versões. A geometria e o gerador mudaram, portanto essa comparação é entre estratégias e regras, sem equivalência exata de cenários.
+
+Os testes isolados também cobrem ré e turbo nas quatro bordas, chegada antes do portal, repetição do mapa, proteção, combustível, combo, pontuação do UFO, conquistas, virada do dia e persistência de recordes.
+
+## Diagnóstico original
+
+Versão `31bf07d`, em 15/12/2026. As observações e propostas a seguir descrevem o jogo antes das mudanças.
+
+### O que vale preservar
+
+- **Pilotar de ré enquanto se mira.** Como a direção do tiro acompanha o bico e a ré alcança a mesma velocidade que o voo à frente, é possível fugir enquanto se enfrenta o perseguidor. Essa habilidade liga movimento, mira e leitura do espaço. O texto “freio” esconde metade da função de `S`.
+- **Escolher quando enfrentar o UFO.** Ferir o chefe libera ataques mais perigosos. Derrubá-lo dá uma folga de 6,5 s e pode render escudo e combustível. Isso oferece um motivo concreto para correr risco quando o tanque está baixo.
+- **Múltiplas pistas visuais.** Os cristais têm símbolos além das cores. Os tiros têm rastros distintos e há uma opção de flash reduzido. Manter essa redundância ao revisar as setas de objetivo e ameaça.
+
+### O que aconteceu em 114 simulações
+
+#### Travessia no Normal
+
+As três rotas usam as mesmas 30 sementes, sem tiros e sem corrigir a trajetória depois do giro inicial. Os tempos abaixo incluem o giro e consideram apenas vitórias.
+
+| Manobra inicial | Vitórias em até 8 s | Mediana | Vitórias sem dano |
+| --- | ---: | ---: | ---: |
+| Girar e voar de ré em direção à Terra | 30/30 | 3,31 s | 22 |
+| Girar e voar de frente em direção à Terra | 30/30 | 4,05 s | 12 |
+| Segurar A por 304 ms e depois S, em qualquer mapa | 19/30 | 3,57 s | 9 |
+
+As duas primeiras rotas usam a posição exata da Terra. A terceira testa quanto o mapa muda a decisão de pilotagem sem essa informação. Nos outros 11 mapas, a nave saiu dos limites e o teste parou aos 8 s. Essas tentativas ficaram em aberto.
+
+O escudo inicial dura 3 s. Nas 30 trajetórias de ré direcionadas, a chegada mais lenta levou 4,19 s e todas renderam os mesmos 500 pontos. O primeiro item programado só aparece por volta dos 15 s. A partida pode terminar sem que o jogador precise mirar, buscar recursos ou escolher entre rotas. Mesmo uma chegada mais rápida e sem dano empata no recorde com uma chegada mais lenta e com dano.
+
+#### Pontos nas três dificuldades
+
+| Entrada | Fácil | Normal | Difícil |
+| --- | ---: | ---: | ---: |
+| Nenhuma, mediana até a derrota, 5 sementes por nível | 9,10 s | 7,60 s | 6,13 s |
+| Apenas W desde a largada, 3 sementes por nível | Vitória em 180 s | Derrota em 152,74 s | Derrota em 107,07 s |
+
+Nas nove tentativas com `W`, a nave saiu completamente do mundo aos 464 ms. No Fácil, as três terminaram com 670 pontos e sem dano. Nas demais, o combustível determinou o fim da partida. No Normal, todas as tentativas sem entrada terminaram antes da dica contextual de giro aos 9 s. O rodapé já mostra os comandos desde o início.
+
+### Mudanças em ordem de prioridade
+
+#### 1. Garantir que o jogador veja e controle a nave desde o primeiro quadro
+
+A nave nasce em (0, 0), sob as barras de vida e combustível, apontada para cima. A câmera respeita os limites do mapa, mas a nave continua avançando além deles. O aviso inicial é criado 130 px acima da nave e fica fora da tela. A sobreposição das barras também apareceu na captura do teste web.
+
+- Reservar uma área de partida livre de obstáculos, afastada do HUD, com o bico voltado para dentro do mapa. Aplicar os limites do mundo ao movimento da nave após a gravidade, preservando o deslocamento paralelo à borda. Manter a passagem pelos painéis internos.
+- Exibir objetivo e dicas importantes em coordenadas fixas da tela. Mostrar “W acelera · S freia e dá ré · A/D giram”. Dar aos indicadores de Terra e UFO silhuetas diferentes e espaço fora do rodapé.
+- **Verificar** se o primeiro impulso sempre move a nave visível, se o escudo inteiro cabe na tela e se nenhuma das quatro bordas permite escapar da partida. Repetir com turbo e ré.
+
+Referências em [StateGame.cpp](../src/StateGame.cpp) nas funções `load`, `toast` e `update`, [AccObject.cpp](../src/AccObject.cpp), [Camera.cpp](../src/Camera.cpp) e [HUD.cpp](../src/HUD.cpp).
+
+#### 2. Fazer cada modo premiar a habilidade que propõe
+
+**Travessia.** Testar um percurso curto com duas opções de aproximação antes da Terra. Por exemplo, uma passagem direta exposta às torres e um desvio com cobertura. Um único portal intermediário, com duas aberturas possíveis, permite testar a escolha sem exigir combate. Mostrar o melhor tempo por mapa e dificuldade, além da chegada sem dano. Se a intenção for manter a corrida de poucos segundos, testar primeiro só o cronômetro com centésimos, o reinício direto e as medalhas. Aumentar a distância por si só prolongaria o voo reto.
+
+**Pontos.** Mostrar o tempo restante até 3:00 e quanto falta para o combo expirar. O tiro atual exige orientar a nave, o que favorece o uso da ré. Reservar a primeira oportunidade de combate para ensinar essa manobra. Ao bloquear um tiro, realçar brevemente a face do painel atingido. A faísca atual é pequena e a nave atravessa a mesma peça.
+
+**Verificar** se jogadores conseguem explicar a escolha de rota e se tentam melhorar o tempo na segunda Travessia. Em Pontos, registrar quando decidiram atacar o UFO e o que esperavam ganhar.
+
+#### 3. Dar ao jogador uma saída previsível quando o combustível acaba
+
+O dano de 3 por segundo começa com o tanque em **5% ou menos**. Sem reposição, isso ocorre perto de 190 s no Fácil, 119 s no Normal e 73 s no Difícil. O Fácil pode terminar antes disso. Para ficar acima de 5% durante os 180 s, o Normal exige pelo menos duas coletas de 40 e o Difícil, quatro, supondo aproveitamento integral e nenhuma outra fonte. Ainda é possível vencer gastando vida.
+
+Os itens programados param de surgir enquanto há dois ou mais itens ativos de qualquer tipo. Com seis itens ativos, até a recompensa do chefe pode faltar. O jogador pode deixar dois itens para trás e perder oportunidades de reabastecimento sem entender por quê.
+
+**Experimento.** Alinhar o aviso de tanque vazio ao nível exibido e indicar a direção de um cristal amarelo quando o tanque entrar na reserva. Se nenhum estiver acessível, substituir um item antigo por combustível ou reservar espaço para a recompensa do UFO. Medir mortes por falta de combustível e quantas ocorreram sem oportunidade visível de coleta.
+
+Referências em [GameSettings.h](../src/GameSettings.h) e [StateGame.cpp](../src/StateGame.cpp) nas funções `updateFuel`, `spawnPowerUp`, `spawnDrop` e `killUfo`.
+
+#### 4. Tornar os recordes comparáveis e os resultados compreensíveis
+
+- O desafio diário inicializa o sorteio uma vez ao abrir o jogo. Repetir a partida consome a sequência seguinte. A semente muda à meia-noite UTC e o recorde usa a data local. Em São Paulo, as datas podem divergir a partir das 21h. Reiniciar o sorteio em cada tentativa diária, adotar uma única referência de data e separar recordes por modo e dificuldade ou fixar uma categoria diária.
+- O combo chega a ×3 no 9º abate, mas a conquista é liberada no 8º, quando vale ×2,75. Usar o multiplicador real como critério. O UFO dá 300 pontos de base por onda, embora a descrição prometa 300 multiplicados pela onda.
+- A conquista de 5 min exige prolongar a Travessia porque Pontos termina aos 3 min. Associá-la a uma meta compatível com um dos modos. Na tela final, mostrar a causa da derrota e fazer `Enter` repetir a partida conforme anunciado. Hoje tanto `Enter` quanto `Esc` voltam ao menu.
+
+Referências em [StateManager.cpp](../src/StateManager.cpp), [PlayStats.h](../src/PlayStats.h), [StateGame.cpp](../src/StateGame.cpp) e [StateWinLose.cpp](../src/StateWinLose.cpp).
+
+## Como reproduzir os testes da versão atual
+
+No Linux com g++ e SDL 1.2 preparados conforme o [README](../README.md#linux), execute na raiz do projeto.
+
+```sh
+mkdir -p dist
+./tools/simulate-design.sh --test
+./tools/simulate-design.sh > dist/simulacoes-atual.csv
+```
+
+O [script](../tools/simulate-design.sh) compila um [simulador](../tools/simulate-design.cpp) separado, com acesso ao estado interno apenas nesse executável. Ele usa os recursos do jogo e um diretório temporário para os recordes. O CSV registra uma linha por tentativa. `fora_ms` é o primeiro instante em que a nave saiu completamente do mundo ou −1 se isso não ocorreu. `limite` indica que o teste atingiu o corte de tempo com a partida em andamento.
+
+O simulador chama `StateGame::update` a cada 16 ms de tempo simulado, com sementes de 1 a 30, 1 a 5 ou 1 a 3, conforme a amostra. Não há renderização contínua, transições de menu ou tempo de reação humano. O tremor de tela não consome números do gerador da partida. O limite é 8 s nas três rotas retas, 20 s nos voos guiados e 180 s em Pontos. Os resultados identificam estratégias possíveis e problemas de regra. Para avaliar diversão e aprendizado, observar primeiras partidas sem explicar os comandos e perguntar qual era o objetivo, o que causou dano e o que a pessoa faria diferente.

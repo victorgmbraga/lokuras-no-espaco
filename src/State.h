@@ -15,6 +15,9 @@
 #define STATE_WINLOSE 3
 #define STATE_QUIT -1
 
+// Parametro de entrada do StateGame ao repetir pela tela final.
+constexpr int RETRY_MAP = 1;
+
 class State
 {
 	public:

@@ -20,6 +20,8 @@
 #define MODE_TRAV 0 // travessia: alcance a Terra (modo classico)
 #define MODE_PTS  1 // pontos: sobreviva 3:00 sem Terra (score attack)
 
+constexpr int SURVIVAL_MS = 180000;
+
 class GameSettings
 {
 	public:

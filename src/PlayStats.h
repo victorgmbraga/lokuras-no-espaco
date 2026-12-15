@@ -14,7 +14,9 @@
 #ifndef PLAYSTATS_H_
 #define PLAYSTATS_H_
 
+#include <cstdlib>
 #include <cstdio>
+#include "GameRandom.h"
 #include <cstring>
 #include <ctime>
 #include <map>
@@ -40,7 +42,7 @@ extern "C" void lokurasWebSincronizarSave(void);
 #define ACH_HUNT   1 // destruir um UFO
 #define ACH_50     2 // 50 planetas destruidos (somando todas as partidas)
 #define ACH_NODMG  3 // vencer sem levar dano
-#define ACH_5MIN   4 // sobreviver 5 minutos em uma partida
+#define ACH_MINUTE   4 // sobreviver ao primeiro minuto de Pontos
 #define ACH_COMBO  5 // emendar combo x3 numa partida
 #define ACH_SURV   6 // sobreviver 3 min no modo pontos
 #define ACH_COUNT  7
@@ -72,6 +74,41 @@ class PlayStats
 		static int& lastCombo()     { static int v = 1; return v; }
 		static bool& beatRecord()   { static bool v = false; return v; }
 
+		static std::string& lastResult() { static std::string v; return v; }
+		static bool& newTime() { static bool v; return v; }
+		static unsigned& runSeed() { static unsigned v; return v; }
+		static std::string& runDate() { static std::string v; return v; }
+
+		// A data e a semente sao fixadas na largada, mesmo se o dia virar
+		// durante a partida. O desafio prevalece sobre um --seed simultaneo.
+		static void beginRun(bool retry)
+		{
+			static std::minstd_rand maps((unsigned)time(NULL));
+			runDate() = todayKey();
+			if(GameSettings::daily())
+				runSeed() = (unsigned)atoi(runDate().c_str());
+			else if(GameSettings::seed())
+				runSeed() = GameSettings::seed();
+			else if(!retry || !runSeed())
+				runSeed() = maps();
+			gameRandom().seed(runSeed());
+			newTime() = false;
+			lastResult().clear();
+		}
+
+		static int bestTime(unsigned seed)
+		{
+			auto it = times().find(timeKey(seed));
+			return it == times().end() ? -1 : it->second;
+		}
+
+		static std::string raceTime(int ms)
+		{
+			char frac[8];
+			snprintf(frac, sizeof(frac), ",%02d", ms / 10 % 100);
+			return formatTime(ms) + frac;
+		}
+
 		static int& totalPlanets()  { static int v = 0; return v; }
 		static int& totalUfos()     { static int v = 0; return v; }
 
@@ -96,7 +133,7 @@ class PlayStats
 				case ACH_HUNT:  return "CACADOR DE UFO";
 				case ACH_50:    return "EXTERMINADOR (50 planetas)";
 				case ACH_NODMG: return "INTACTO";
-				case ACH_5MIN:  return "SOBREVIVENTE (5 MIN)";
+				case ACH_MINUTE:  return "SOBREVIVENTE (1 MIN)";
 				case ACH_COMBO: return "EM CHAMA (COMBO X3)";
 				case ACH_SURV:  return "RESISTENCIA (3 MIN)";
 				default:        return "";
@@ -159,7 +196,9 @@ class PlayStats
 					if(m >= 0 && m <= 1 && d >= 0 && d <= 2)
 						bestScoreM(m, d) = v;
 				}
-				else if (!strncmp(key, "daily:", 6) && strlen(key) == 14)
+				else if (!strncmp(key, "time:", 5) && v > 0)
+					times()[std::string(key + 5)] = v;
+				else if (!strncmp(key, "daily:", 6) && (strlen(key) == 14 || strlen(key) == 18))
 					dailyMap()[std::string(key + 6)] = v;
 				else if (!strcmp(key, "planets"))
 					totalPlanets() = v;
@@ -186,7 +225,7 @@ class PlayStats
 		// Fecha uma partida: acumula contadores, atualiza o recorde do
 		// modo e dificuldade atuais e persiste tudo. Define beatRecord().
 		// No desafio diario (?daily=1) tambem guarda a melhor do dia.
-		static void saveRun(int score, int destroyedThisRun, int ufosKilledThisRun)
+		static void saveRun(int score, int destroyedThisRun, int ufosKilledThisRun, bool won)
 		{
 			totalPlanets() += destroyedThisRun;
 			totalUfos()    += ufosKilledThisRun;
@@ -200,14 +239,34 @@ class PlayStats
 			if (beatRecord())
 				bestScoreM(mode, diff) = score;
 
+			if(won && mode == MODE_TRAV)
+			{
+				int best = bestTime(runSeed());
+				newTime() = best < 0 || lastTimeMs() < best;
+				if(newTime())
+					times()[timeKey(runSeed())] = lastTimeMs();
+			}
+
 			if(GameSettings::daily())
 			{
-				std::string hoje = todayKey();
-				std::map<std::string, int>& dias = dailyMap();
-				if(dias.find(hoje) == dias.end() || score > dias[hoje])
-					dias[hoje] = score;
-				while(dias.size() > 7)
-					dias.erase(dias.begin()); // so a ultima semana
+				auto &days = dailyMap();
+				std::string key = dailyKey(runDate());
+				if(!days.count(key) || score > days[key])
+					days[key] = score;
+
+				// Cada dia pode ter seis categorias e um registro antigo sem categoria.
+				int count = 0;
+				std::string last;
+				for(auto it = days.rbegin(); it != days.rend(); ++it)
+				{
+					std::string day = it->first.substr(0, 8);
+					if(day != last && ++count > 7)
+					{
+						days.erase(days.begin(), it.base());
+						break;
+					}
+					last = day;
+				}
 			}
 
 			writeFile();
@@ -226,7 +285,24 @@ class PlayStats
 		}
 
 	private:
-		// Melhores do desafio diario: data AAAAMMDD -> pontos.
+		static std::map<std::string, int>& times()
+		{
+			static std::map<std::string, int> values;
+			return values;
+		}
+
+		static std::string timeKey(unsigned seed)
+		{
+			return std::to_string(seed) + "_" + std::to_string(GameSettings::difficulty());
+		}
+
+		static std::string dailyKey(const std::string &date)
+		{
+			return date + "_" + std::to_string(GameSettings::gameMode()) +
+			       "_" + std::to_string(GameSettings::difficulty());
+		}
+
+		// AAAAMMDD_m_d -> pontos. Preserva entradas antigas sem categoria.
 		static std::map<std::string, int>& dailyMap()
 		{
 			static std::map<std::string, int> v;
@@ -234,11 +310,11 @@ class PlayStats
 		}
 
 	public:
-		// Dia local atual no formato AAAAMMDD (mesma base do --daily).
-		static std::string todayKey()
+		// Virada do desafio a meia-noite de Brasilia (UTC-3) em toda plataforma.
+		static std::string todayKey(time_t agora = time(NULL))
 		{
-			time_t agora = time(NULL);
-			struct tm *lt = localtime(&agora);
+			agora -= 3 * 3600;
+			struct tm *lt = gmtime(&agora);
 			char buf[16];
 			snprintf(buf, sizeof(buf), "%04d%02d%02d",
 				lt->tm_year + 1900, lt->tm_mon + 1, lt->tm_mday);
@@ -256,20 +332,8 @@ class PlayStats
 		static int dailyBestToday()
 		{
 			std::map<std::string, int>& dias = dailyMap();
-			std::map<std::string, int>::iterator it = dias.find(todayKey());
+			std::map<std::string, int>::iterator it = dias.find(dailyKey(todayKey()));
 			return it == dias.end() ? -1 : it->second;
-		}
-
-		// Datas com recorde (ordenadas), para a linha do desafio no menu.
-		static void recentDaily(std::vector<std::string>& datas, std::vector<int>& pontos)
-		{
-			datas.clear();
-			pontos.clear();
-			for(std::map<std::string, int>::iterator it = dailyMap().begin(); it != dailyMap().end(); ++it)
-			{
-				datas.push_back(it->first);
-				pontos.push_back(it->second);
-			}
 		}
 
 	private:
@@ -287,6 +351,8 @@ class PlayStats
 			fprintf(f, "ach=");
 			for (int i = 0; i < ACH_COUNT; ++i)
 				fprintf(f, "%d%s", achFlags()[i] ? 1 : 0, i + 1 < ACH_COUNT ? "," : "\n");
+			for(const auto &entry : times())
+				fprintf(f, "time:%s=%d\n", entry.first.c_str(), entry.second);
 			for(std::map<std::string, int>::iterator it = dailyMap().begin(); it != dailyMap().end(); ++it)
 				fprintf(f, "daily:%s=%d\n", it->first.c_str(), it->second);
 			fclose(f);

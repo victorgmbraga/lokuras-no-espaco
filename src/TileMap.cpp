@@ -148,9 +148,6 @@ void TileMap::render(float cameraX, float cameraY)
 		int tileWidth = tileSet->getTileWidth();
 		int tileHeight = tileSet->getTileHeight();
 
-		// Número para o cálculo do parallax
-		float parallaxConst = 0.75 / mapLayers;
-
 		for (int i = 0; i < mapLayers; i++)
 			for (int j = 0; j < mapWidth; j++)
 				for (int k = 0; k < mapHeight; k++)
@@ -163,8 +160,8 @@ void TileMap::render(float cameraX, float cameraY)
 						// A constante que multiplica a câmera nunca é maior que 1
 						// Isso garante que os objetos "soltos" no mapa se movam na
 						// mesma velocidade da camada superior do tilemap.
-						posX = j * tileWidth - cameraX * (0.25 + parallaxConst * (i + 1));
-						posY = k * tileHeight - cameraY * (0.25 + parallaxConst * (i + 1));
+						posX = j * tileWidth - cameraX * scrollFactor(i, mapLayers);
+						posY = k * tileHeight - cameraY * scrollFactor(i, mapLayers);
 
 						// Culling: tile inteiramente fora da tela nao vai para a GPU.
 						if(posX > SCREEN_W || posY > SCREEN_H ||

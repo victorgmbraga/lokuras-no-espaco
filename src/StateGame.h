@@ -66,6 +66,14 @@ class StateGame: public State
 		Sprite *earthSprite;
 		Earth *earth;
 
+		// A travessia pede uma de duas passagens antes da chegada.
+		struct Gate { float x, y; Text *label; };
+		Gate gates[2];
+		bool gatePassed, earthWarning;
+		void buildGates();
+		void checkGates();
+		void keepShipInBounds();
+
 		// Lua (perigo em orbita)
 		Sprite *moonSprite;
 		Moon *moon;
@@ -102,6 +110,8 @@ class StateGame: public State
 		};
 		std::vector<Bullet> bulletArray;
 		int shootCooldown;
+		struct Impact { int x, y, w, h, life; };
+		std::vector<Impact> impacts;
 
 		// Pontuacao e combo
 		int score;
@@ -113,7 +123,7 @@ class StateGame: public State
 
 		// Combustivel
 		float fuel;          // 0..100 (%); drena com o tempo de partida
-		int fuelDamageTimer; // 1 s sem combustivel = 4 de vida
+		int fuelDamageTimer; // 1 s sem combustivel = 3 de vida
 		bool fuelAnnounced;  // toast de "sem combustivel" so uma vez
 		bool fuelLowAnnounced; // aviso de "combustivel baixo" (25%) so uma vez
 
@@ -131,12 +141,13 @@ class StateGame: public State
 
 		// Flags de partida (conquistas)
 		bool tookDamage;
+		void damageShip(int amount, const char *cause);
 		bool survWarnShown; // aviso de 30 s no modo pontos (uma vez)
 
-		// Tutorial dos primeiros 30 s: so mostra a dica de quem ainda nao
-		// fez a acao (acelerar, girar, atirar); o objetivo aparece uma vez.
+		// Tutorial dos primeiros 12 s: so mostra a dica de quem ainda nao
+		// fez a acao (acelerar, girar, atirar) e ensina a manobra de re em Pontos.
 		bool tutThrustDone, tutTurnDone, tutShotDone;
-		bool tutThrustShown, tutTurnShown, tutShotShown, tutEarthShown;
+		bool tutThrustShown, tutTurnShown, tutShotShown;
 		void updateTutorial();
 
 		// Contador de disparos inimigos emitidos (torres + chefe) e timer do
@@ -194,6 +205,9 @@ class StateGame: public State
 		void detonateMine(std::vector<Mine*>::iterator vitima);
 		int nextPlanetInterval();
 		void spawnPowerUp();
+		void makeRoomForItem();
+		PowerUp *nearestFuel() const;
+		void supplyReserve();
 		void spawnDrop(float x, float y, int chancePercent);
 		void addKillScore(int base, float x, float y);
 		void killUfo();
@@ -208,8 +222,7 @@ class StateGame: public State
 		void tryAch(int id);
 		void checkAchievements();
 		void endGame(bool win);
-		void renderObjective(float cameraX, float cameraY);
-		void renderThreat(float cameraX, float cameraY);
+		void renderNavigation(float cameraX, float cameraY);
 	public:
 		StateGame() {}
 		virtual ~StateGame() {}

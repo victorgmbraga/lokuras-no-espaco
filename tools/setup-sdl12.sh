@@ -4,7 +4,7 @@
 #
 # Baixa os pacotes do SDL 1.2 (headers + libs) e as dependencias que faltam no
 # sistema, e extrai tudo em tools/sdl12/ - nada e instalado no sistema e nao e
-# preciso sudo. Usa apenas apt-get (modo --print-uris), curl/wget e dpkg-deb.
+# preciso sudo. Usa apenas apt-get (modo --download-only) e dpkg-deb.
 #
 # O build.sh usa esse prefixo automaticamente quando ele existe.
 # Para desfazer: rm -rf tools/sdl12
@@ -42,87 +42,32 @@ tmp="$(mktemp -d "${TMPDIR:-/tmp}/lokuras-sdl12.XXXXXX")" || {
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' INT TERM
 
-baixar()
-{
-	if command -v curl >/dev/null 2>&1; then
-		curl -fsSL --retry 3 --retry-delay 1 -o "$2" "$1"
-	elif command -v wget >/dev/null 2>&1; then
-		wget -q --tries=3 -O "$2" "$1"
-	else
-		echo "Nem curl nem wget estao instalados para baixar os pacotes." >&2
-		return 1
-	fi
-}
-
-verificar_hash()
-{
-	case "$2" in
-		MD5Sum) md5sum "$1" | cut -d' ' -f1 ;;
-		SHA1)   sha1sum "$1" | cut -d' ' -f1 ;;
-		SHA256) sha256sum "$1" | cut -d' ' -f1 ;;
-		SHA512) sha512sum "$1" | cut -d' ' -f1 ;;
-		*)      echo "" ;;
-	esac
-}
-
-# O apt informa, sem instalar nada, quais .deb seriam baixados: sao os pacotes
-# do SDL 1.2 e as dependencias que ainda faltam nesta maquina.
-echo "Consultando os pacotes do SDL 1.2 (apt-get --print-uris)..."
-if ! apt-get install --print-uris -y --no-install-recommends $pacotes > "$tmp/lista.txt" 2> "$tmp/erro.txt"; then
-	echo "apt-get falhou:" >&2
-	sed 's/^/  /' "$tmp/erro.txt" >&2
+# O APT resolve os espelhos (inclusive mirror+file:), baixa e verifica os
+# pacotes. --download-only nao executa o dpkg. O cache privado dispensa o
+# lock de instalacao do sistema, que exigiria root.
+cache=$(cd "$tmp" && pwd) || exit 1
+cache="$cache/debs"
+mkdir -p "$cache/partial" || exit 1
+echo "Baixando os pacotes do SDL 1.2 (apt-get --download-only)..."
+if ! apt-get -o Debug::NoLocking=1 -o Dir::Cache::archives="$cache" \
+	install --download-only -y --no-install-recommends $pacotes > "$tmp/apt.log" 2>&1; then
+	cat "$tmp/apt.log" >&2
 	exit 1
 fi
 
-mkdir -p "$tmp/debs"
-baixados=0
-bytes=0
-
-while read -r uri nome tamanho hash; do
-	case "$uri" in
-		\'*.deb\') ;;
-		*) continue ;;
-	esac
-
-	uri="${uri#\'}"
-	uri="${uri%\'}"
-	tipo="${hash%%:*}"
-	valor="${hash#*:}"
-	destino="$tmp/debs/$nome"
-
-	if ! baixar "$uri" "$destino"; then
-		echo "Falha ao baixar: $uri" >&2
-		exit 1
-	fi
-
-	obtido="$(wc -c < "$destino" | tr -d ' ')"
-	if [ "$obtido" != "$tamanho" ]; then
-		echo "Download incompleto: $nome ($obtido de $tamanho bytes)" >&2
-		exit 1
-	fi
-
-	esperado="$(verificar_hash "$destino" "$tipo")"
-	if [ -n "$esperado" ] && [ "$esperado" != "$valor" ]; then
-		echo "Arquivo corrompido: $nome" >&2
-		exit 1
-	fi
-
-	baixados=$((baixados + 1))
-	bytes=$((bytes + tamanho))
-done < "$tmp/lista.txt"
-
-if [ "$baixados" -eq 0 ]; then
+set -- "$cache"/*.deb
+if [ ! -f "$1" ]; then
 	echo "Nada para baixar: o SDL 1.2 ja deve estar instalado no sistema."
 	echo "Rode ./build.sh (o prefixo tools/sdl12 nao e necessario nesse caso)."
 	exit 1
 fi
 
-echo "Baixados $baixados pacotes ($((bytes / 1024)) KB). Extraindo em tools/sdl12..."
+echo "Baixados $# pacotes. Extraindo em tools/sdl12..."
 
 rm -rf "$prefixo"
 mkdir -p "$prefixo"
 
-for deb in "$tmp/debs"/*.deb; do
+for deb in "$@"; do
 	if ! dpkg-deb -x "$deb" "$prefixo"; then
 		echo "Falha ao extrair $deb" >&2
 		rm -rf "$prefixo"

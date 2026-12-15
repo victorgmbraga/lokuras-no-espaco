@@ -8,10 +8,9 @@
 #ifndef TILEMAP_H_
 #define TILEMAP_H_
 
-// Dimensoes do mundo: cada partida gera um mapa aleatorio entre
-// TILEMAP_MIN_SIZE e TILEMAP_MAX_SIZE tiles de lado (75 px cada). O limite
-// maximo de 22 x 22 tiles resulta em um mundo de 1650 x 1650 px, maior que
-// a tela de 1280 x 720: explorar e seguir a seta voltam a importar.
+// Pontos usa o tamanho base. Na Travessia, a distancia extra permite
+// que o escudo inicial expire antes da aproximacao final.
+constexpr int RACE_EXTRA_TILES = 4;
 #define TILEMAP_MIN_SIZE 18
 #define TILEMAP_MAX_SIZE 22
 #define TILE_SIZE 75
@@ -40,6 +39,10 @@ class TileMap
 		// planetas e linha de visada. A nave atravessa (nao ha colisao com a
 		// nave). Fora do mapa (ou com uma camada so) nao ha obstaculo.
 		bool solidAt(float x, float y) const;
+		static float scrollFactor(int layer, int layers)
+		{
+			return 0.25f + 0.75f * (layer + 1) / layers;
+		}
 		void render(float cameraX = 0.0, float cameraY = 0.0);
 		int width();
 		int height();

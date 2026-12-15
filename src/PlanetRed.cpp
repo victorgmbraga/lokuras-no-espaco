@@ -5,16 +5,17 @@
  *      Author: Victor
  */
 
+#include "GameRandom.h"
 #include "PlanetRed.h"
 
 PlanetRed::PlanetRed(Sprite* sprite, float x, float y, int hp,
                      float mundoW, float mundoH, int valor, int dropChance,
                      float deriva, TileMap* mapa, int dano): Planet(sprite, x, y, hp)
 {
-	// Deriva lenta e aleatoria. srand() precisa ter sido semeado.
+	// Deriva lenta e aleatoria. Usa a semente do mapa.
 	// "deriva" escala a velocidade (planeta roxo e mais pesado/lento).
-	vx = ((rand() % 200) - 100) * 0.0002f * deriva;    // ate +-0.02 px/ms
-	vy = ((rand() % 200) - 100) * 0.0002f * deriva;
+	vx = ((nextRandom() % 200) - 100) * 0.0002f * deriva;    // ate +-0.02 px/ms
+	vy = ((nextRandom() % 200) - 100) * 0.0002f * deriva;
 	this->mundoW = mundoW;
 	this->mundoH = mundoH;
 	this->mapa = mapa;

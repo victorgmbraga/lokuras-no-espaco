@@ -70,6 +70,14 @@ class DevTools {
     this.console = [];
     this.excecoes = [];
 
+    // O Chromium pode sair antes de confirmar Browser.close. Encerra
+    // também as demais chamadas pendentes se a conexão cair durante o teste.
+    ws.addEventListener("close", () => {
+      for (const { rejeitar } of this.pendentes.values()) {
+        rejeitar(new Error("conexão com o navegador encerrada"));
+      }
+      this.pendentes.clear();
+    });
     ws.addEventListener("message", (evento) => {
       const mensagem = JSON.parse(String(evento.data));
       if (mensagem.id && this.pendentes.has(mensagem.id)) {

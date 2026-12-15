@@ -12,6 +12,7 @@
 #ifndef ASTEROID_H_
 #define ASTEROID_H_
 
+#include "GameRandom.h"
 #include <cmath>
 #include <stdlib.h>
 #include "Planet.h"
@@ -30,8 +31,8 @@ class Asteroid: public GameObject
 			mundoW(worldW), mundoH(worldH), sprite(sprite)
 		{
 			// Deriva lenta e aleatoria; o minimo evita asteroide parado.
-			vx = ((rand() % 200) - 100) * 0.0003f;
-			vy = ((rand() % 200) - 100) * 0.0003f;
+			vx = ((nextRandom() % 200) - 100) * 0.0003f;
+			vy = ((nextRandom() % 200) - 100) * 0.0003f;
 			if(fabsf(vx) < 0.008f)
 				vx = vx < 0 ? -0.008f : 0.008f;
 			if(fabsf(vy) < 0.008f)

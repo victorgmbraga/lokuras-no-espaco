@@ -52,8 +52,7 @@ void StateMenu::load(int stack)
 
 	recordText = new Text("ttf/PirataOne-Regular.ttf", "Recorde", 26, 0, {255, 230, 130}, 0, 0);
 
-	hintText = new Text("ttf/PirataOne-Regular.ttf",
-		"?seed=N ou ?daily=1 no navegador: mapa e posicoes iguais para todos",
+	hintText = new Text("ttf/PirataOne-Regular.ttf", "",
 		22, 0, {150, 160, 190}, 0, 0);
 	hintText->setPos(SCREEN_W/2 - hintText->getWidth()/2, SCREEN_H - 30);
 
@@ -97,9 +96,9 @@ void StateMenu::refreshTexts()
 
 	// Objetivo de cada modo (travessia: Terra; pontos: 3 min vivo).
 	if(mode == MODE_PTS)
-		modeDescText->setText("Pontos: sem Terra; sobreviva 3:00 e some o maximo que der");
+		modeDescText->setText("Sobreviva por 3:00. Use a ré para mirar no UFO enquanto foge.");
 	else
-		modeDescText->setText("Travessia: alcance a Terra desviando do UFO e dos asteroides");
+		modeDescText->setText("Cruze um portal e chegue à Terra. Atalho com torre ou desvio com escudo?");
 	modeDescText->setPos(SCREEN_W/2 - modeDescText->getWidth()/2, (SCREEN_H/4) * 3 - 138);
 
 	difficultyText->setText(std::string("Dificuldade: ") + GameSettings::difficultyName(diff) + "   (1 = facil, 2 = normal, 3 = dificil)");
@@ -115,18 +114,35 @@ void StateMenu::refreshTexts()
 	diffDesc->setPos(SCREEN_W/2 - diffDesc->getWidth()/2, (SCREEN_H/4) * 3 - 55);
 
 	int best = PlayStats::bestScoreM(mode, diff);
-	recordText->setText(best >= 0 ? "Recorde nesse modo e dificuldade: " + std::to_string(best) + " pontos"
-	                              : "Sem recorde nesse modo e dificuldade ainda");
-	recordText->setPos(SCREEN_W/2 - recordText->getWidth()/2, (SCREEN_H/4) * 3 + pressEnter->getHeight() + 14);
+	std::string record = best >= 0 ? "Recorde nesta categoria: " + std::to_string(best) + " pontos"
+	                               : "Sem recorde nesta categoria";
+	std::string date = PlayStats::todayKey();
+	unsigned seed = GameSettings::daily() ? (unsigned)atoi(date.c_str()) : GameSettings::seed();
+	if(seed && mode == MODE_TRAV && PlayStats::bestTime(seed) > 0)
+		record += "   |   Melhor tempo " + PlayStats::raceTime(PlayStats::bestTime(seed));
+	recordText->setText(record);
+	recordText->setPos((SCREEN_W - recordText->getWidth())/2, 590);
 
-	// Desafio diario: melhor de hoje (vale com ?daily=1 ou --daily).
-	int hoje = PlayStats::dailyBestToday();
-	if(hoje >= 0)
-		dailyText->setText("Desafio de hoje (" + PlayStats::dateLabel(PlayStats::todayKey()) +
-			"): sua melhor: " + std::to_string(hoje) + " pts");
+	hintText->setText(mode == MODE_TRAV ?
+		"Ouro: até 5,50 s sem dano    |    Prata: até 9 s ou sem dano    |    Bronze: concluir" :
+		"9 abates em sequência dão combo x3    |    Procure o losango amarelo na reserva");
+	hintText->setPos((SCREEN_W - hintText->getWidth())/2, SCREEN_H - 35);
+
+	int today = PlayStats::dailyBestToday();
+	std::string daily = "Desafio de " + PlayStats::dateLabel(date);
+	if(GameSettings::daily())
+		daily += " ativo";
 	else
-		dailyText->setText("Desafio de hoje (" + PlayStats::dateLabel(PlayStats::todayKey()) +
-			"): jogue com ?daily=1");
+	{
+#ifdef __EMSCRIPTEN__
+		daily += "   |   ?daily=1";
+#else
+		daily += "   |   --daily";
+#endif
+	}
+	if(today >= 0)
+		daily += "   |   Melhor nesta categoria: " + std::to_string(today) + " pts";
+	dailyText->setText(daily);
 	dailyText->setPos(SCREEN_W/2 - dailyText->getWidth()/2, 640);
 
 	for(int i = 0; i < MENU_ACH_LINHAS; ++i)

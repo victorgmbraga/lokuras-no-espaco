@@ -13,48 +13,51 @@ Este repositório reconstrói todo o **fluxo de desenvolvimento da disciplina** 
 
 Você pilota a nave **Hyperion**, perdida no espaço e caçada por alienígenas. Sua única esperança é voltar para a **Terra** — mas o caminho é cheio de planetas, torretas automáticas, uma lua indesejável e um UFO teimosamente em seu encalço.
 
-- **Objetivo (modo travessia, `4`):** alcançar a Terra para vencer. A seta amarela na borda da tela aponta a direção dela quando está fora do campo de visão. Chegar à Terra **sem levar nenhum dano** rende a conquista "INTACTO". A nave começa com **100** de vida (barra + contador no HUD).
-- **Modo pontos (`5`):** sem Terra, Lua ou gravidade — **sobreviva 3:00** para vencer ("VOCE SOBREVIVEU!", +500). A 30 s do fim aparece o aviso "FALTAM 30 S!". É o modo score attack: recorde separado por dificuldade.
+- **Travessia (`4`)**. Cruze um dos dois portais e depois alcance a Terra. O **Atalho** laranja passa por uma torre. O desvio **Escudo** azul garante pelo menos 4 s de proteção na saída. O indicador amarelo aponta para a Terra após o portal. Vencer sem dano rende a conquista INTACTO.
+- **Medalhas da Travessia**. Ouro exige até 5,50 s sem dano. Prata exige até 9 s ou uma chegada sem dano. As demais chegadas valem bronze. O jogo salva o melhor tempo de cada mapa por dificuldade e exibe centésimos no cronômetro.
+- **Pontos (`5`)**. Sobreviva por 3 minutos sem Terra, Lua ou gravidade. O relógio mostra quanto falta e há um aviso nos últimos 30 s. Para mirar no UFO enquanto foge, vire o bico para ele e segure `S` e `ESPAÇO`.
 - **UFO (chefe em ondas):** caça a nave **sozinho** e acelera com o tempo (mas nunca passa da velocidade base da nave, para a fuga ser sempre possível). Tem **barra de vida própria** no HUD e muda de fase conforme apanha:
   - **Fase 1** (mais de 2/3 da vida): apenas persegue;
   - **Fase 2** (entre 1/3 e 2/3): passa a **atirar** projéteis na direção da nave (dano 6/8/10 no fácil/normal/difícil);
   - **Fase 3** (menos de 1/3): ainda mais rápido, atira em **leque de 3** e invoca planetas extras.
 
-  Destruí-lo **não encerra a partida**: após ~6,5 s uma **nova onda** chega mais forte (mais vida e +3% de velocidade por onda, com aviso na tela). Uma **seta vermelha** na borda indica a direção do UFO fora da tela. O UFO derrotado sempre larga **combustível + escudo** no ponto da morte — caçá-lo vira decisão de risco/recompensa. Encostar custa **30 de vida** (com i-frames de 0,8 s); o escudo bloqueia.
-- **Tiro:** `ESPAÇO` ou **Mouse 1** disparam na direção do bico da nave (cadência de ~4,5 tiros/s; uma linha curta no bico mostra a direção). Cada planeta vermelho cai com **2 tiros**; os tiros são **bloqueados pelos painéis da estação** — use-os como cobertura (o tiro que morre no painel deixa uma faísca).
-- **Mapa aleatório:** a cada partida o mapa é gerado com **18 a 22 tiles de lado** (máximo de 22×22 = 1650×1650 px, maior que a tela), em duas camadas com parallax. Os painéis da **camada da frente não colidem com a nave** — ela os atravessa —, mas os planetas ricocheteiam neles e os tiros (seus e inimigos) param ali. A câmera persegue a nave com **lookahead** (antecipa a direção do movimento) e nunca mostra fora do mundo.
+  Destruí-lo **não encerra a partida**: após ~6,5 s uma **nova onda** chega mais forte (mais vida e aumento de velocidade até o limite de 330 px/s, com aviso na tela). Um **X vermelho com seta** na borda indica a direção do UFO fora da tela. O UFO derrotado sempre larga **combustível + escudo** no ponto da morte — caçá-lo vira decisão de risco/recompensa. Encostar custa **30 de vida** (com i-frames de 0,8 s); o escudo bloqueia.
+- **Tiro:** `ESPAÇO` ou **Mouse 1** disparam na direção do bico da nave (cadência de ~4,5 tiros/s; uma linha curta no bico mostra a direção). Cada planeta vermelho cai com **2 tiros**; os tiros são **bloqueados pelos painéis da estação** — use-os como cobertura (a face atingida fica em destaque).
+- **Mapa aleatório**. Cada lado tem 22 a 26 blocos de 75 px na Travessia e 18 a 22 em Pontos. A nave desliza nas bordas do mundo e atravessa os painéis internos. Os planetas ricocheteiam nos painéis sólidos. Os tiros dos dois lados param ali e a face atingida ganha um breve destaque.
 - **Início da partida:** a nave começa com **3 s de escudo** (anel visível) para ninguém morrer nos primeiros segundos; o mapa já começa com **2 a 4 planetas** e **14 a 18 asteroides pequenos** espalhados. A **Terra** e o **UFO** surgem em posições aleatórias, sempre longe da nave e um do outro.
-- **Planetas:** os **vermelhos** (2 tiros, dano 5, 10 pts) surgem sozinhos em ritmo crescente (~4 s → ~1,3 s). Os **roxos** (novos: 4 tiros, deriva lenta, dano 8, 25 pts e **drop quase garantido**) aparecem em ~25% dos spawns. Colidir custa vida e destrói o planeta — e o abalroamento também pontua (metade do valor) e conta no combo. A lua orbita a Terra e custa **10**.
+- **Planetas:** os **vermelhos** (2 tiros, dano 5, 10 pts) surgem sozinhos em ritmo crescente (~4 s → ~1,3 s). Os **roxos** (novos: 4 tiros, deriva lenta, dano 8, 25 pts e **60% de chance de item**) aparecem em ~25% dos spawns. Colidir custa vida e destrói o planeta — e o abalroamento também pontua (metade do valor) e conta no combo. A lua orbita a Terra e custa **10**.
 - **Asteroides pequenos:** já nascem com a partida, derivam devagar e quicam nas bordas do mundo. Encostar causa **2 de dano** (bem menos que o planeta vermelho), mas eles são **atravessáveis**: não bloqueiam a nave, não somem e não param tiros.
-- **Torretas:** torres fixas ancoradas nos painéis do mapa (2 a 6, conforme a dificuldade). Giram na direção da nave e **só atiram com linha de visada livre** (painéis bloqueiam; tiro que morre no painel deixa uma faísca); caem com 2 tiros (30 pts, 40% de drop). Tiro inimigo (torres e UFO) causa 6/8/10 de dano no fácil/normal/difícil.
+- **Torretas:** torres fixas ancoradas nos painéis do mapa (2 a 6, conforme a dificuldade). Giram na direção da nave e **só atiram com linha de visada livre** (painéis bloqueiam; o impacto destaca a face atingida); caem com 2 tiros (30 pts, 40% de drop). Tiro inimigo (torres e UFO) causa 6/8/10 de dano no fácil/normal/difícil.
 - **Minas de proximidade:** a partir dos 45 s, 15% dos spawns viram minas (limite de 4 ativas). Derivam devagar e quicam como planetas, mas **armam espoleta de 600 ms** quando a nave chega a 110 px (com "!" de aviso) e **explodem em área** (raio 130, dano 12). Uma explosão **detona as vizinhas** a 140 px — limpe de longe: 1 tiro rende 15 pts.
-- **Pontuação e combo:** abates valem pontos (planeta 10/25, torreta 30, chefe 300×onda, abalroamento metade); abates emendados criam um **combo que multiplica em até ×3** (janela de 4 s no primeiro minuto e 3 s depois, exibido no HUD). Sobreviver rende +10 a cada 10 s; vencer soma +500.
-- **Combustível:** a barra laranja abaixo da vida **drena com o tempo**; aos 25% aparece o aviso "COMBUSTIVEL BAIXO!" e, quando zera, a nave perde **3 de vida por segundo** ("SEM COMBUSTIVEL!"). Cristais **amarelos** reabastecem +40%.
+- **Pontuação e combo:** abates valem pontos (planeta 10/25, torreta 30, chefe 300×onda, abalroamento metade); abates emendados criam um **combo que multiplica em até ×3** (janela de 4 s no primeiro minuto e 3 s depois, com tempo restante no HUD). Sobreviver rende +10 a cada 10 s; vencer soma +500.
+- **Combustível**. Ao entrar na reserva de 25%, siga o losango amarelo até o cristal mais próximo. Se não houver combustível no mapa, surge um cristal na área visível. A nave só perde vida a partir de 0%, à razão de 3 por segundo. Cada coleta devolve 40 pontos percentuais.
 - **Power-ups** surgem a cada 15–25 s e também **caem de abates** (chance por tipo). Cada tipo tem **cor e forma próprias** (marcador branco sobre o cristal; legenda no menu):
   - **Verde (vida, cruz):** recupera 20 de vida (até o limite de 100);
   - **Azul (escudo, anel):** 6 s de invulnerabilidade a planetas, lua, UFO e tiros (anel em volta da nave);
   - **Laranja (turbo, seta):** velocidade e aceleração **×1,6** por 5 s;
   - **Amarelo (combustível, losango):** reabastece +40% do tanque.
 - **Invulnerabilidade:** após levar dano a nave fica **0,8 s intocável** (piscando) — vale para planetas, lua, UFO e tiros inimigos; nesse intervalo ela atravessa planetas sem destruí-los.
-- **Tutorial dos primeiros 30 s:** dicas curtas na tela ensinam só o que falta (impulso, giro, tiro e o objetivo) — quem já fez a ação não recebe a dica.
+- **Primeiros 12 segundos**. O objetivo fica no painel superior. As dicas de manobra aparecem cedo, levando em conta as ações que o jogador já realizou. `H` alterna as instruções do rodapé.
 - **Feedback de combate:** textos flutuantes de **pontos (+25)** e **dano (-30)** nos impactos, "!" sobre a nave quando há **tiro inimigo a menos de 180 px**, avisos grandes na tela ("UFO DESTRUÍDO!", "ONDA 2: o UFO voltou mais forte!", conquistas), barra de vida **fixa ou piscando** conforme o flash reduzido, explosão em **cadeia** ao matar o chefe, tremor de tela e motor da nave com **hum** proporcional à aceleração.
 - **Acessibilidade:** tecla **F** alterna o **flash reduzido** (barras e nave param de piscar); volume de **música (+/-)** e de **efeitos (9/0)** separados (título da janela mostra os dois níveis); **M** continua como mudo geral.
 - **Dificuldade (teclas 1/2/3 no menu):** FÁCIL / NORMAL / DIFÍCIL ajustam o ritmo dos spawns, a vida e a velocidade do chefe, a cadência **e o dano** dos tiros inimigos (6/8/10), o número de torretas, o dano recebido e o dreno do combustível. O menu mostra o resumo do que cada nível muda.
-- **Conquistas (salvas):** ATERRISSAGEM, CACADOR DE UFO, EXTERMINADOR (50 planetas somando todas as partidas), INTACTO (vencer sem dano), SOBREVIVENTE (5 min numa partida), EM CHAMA (combo x3) e RESISTENCIA (vencer no modo pontos) — a lista aparece no menu e cada nova conquista é anunciada na hora.
-- **Desafio do dia:** `?daily=1` no navegador (ou `--daily` no desktop) faz **todos jogarem o mesmo mapa e grava a melhor do dia** no ranking local (melhor por dia, últimos 7 dias); o menu mostra a sua melhor de hoje e convida a jogar.
-- **Semente fixa / desafio do dia:** `?seed=N` no navegador faz **todos jogarem o mesmo mapa e posições**; `?daily=1` usa o dia atual como semente. No desktop: `game.exe --seed N` ou `--daily`.
-- **Gravidade da Terra:** perto do destino, a nave sente uma "corrente" que a puxa — chegue com cuidado.
+- **Conquistas (salvas):** ATERRISSAGEM, CACADOR DE UFO, EXTERMINADOR (50 planetas somando todas as partidas), INTACTO (chegar à Terra sem dano), SOBREVIVENTE (1 min em Pontos), EM CHAMA (combo ×3 no 9º abate) e RESISTENCIA (vencer no modo pontos) — a lista aparece no menu e cada nova conquista é anunciada na hora.
+- **Desafio do dia**. Use `?daily=1` ou `--daily`. A data da largada em Brasília (UTC−3) determina o mapa e o registro. A melhor pontuação fica separada por modo e dificuldade para as sete datas mais recentes com partidas. Recordes antigos sem categoria continuam no arquivo.
+- **Semente fixa**. Use `?seed=N` ou `--seed N` com o número exibido no resultado. Para comparar tentativas, escolha o mesmo modo e dificuldade. O gerador mudou nesta versão, então sementes antigas podem criar mapas diferentes. Se ambos os parâmetros forem usados, vale o desafio do dia.
+- **Gravidade da Terra**. Depois de cruzar um portal, a atração da Terra ajuda na aproximação final.
 - **Recorde por modo e dificuldade:** a pontuação da partida (combo + sobrevivência + bônus de vitória) é salva em `lokuras.rec` no navegador/PC, com contadores acumulados e conquistas; o menu mostra o recorde do modo e dificuldade selecionados.
-- **Câmera** com lookahead na direção do movimento e aproximação suave, presa aos limites do mundo; após o fim da partida ela fica livre (setas).
+- **Câmera**. Antecipa a direção do movimento e acompanha a nave suavemente. A nave parte com 100 de vida em uma área livre, de frente para o interior do mapa.
+
+Veja a [análise de game design](docs/game-design.md) com os resultados antes e depois das mudanças. No Linux, `./tools/simulate-design.sh --test` verifica as regras em um diretório temporário, sem alterar seus recordes.
 
 ### Controles
 
 | Entrada | Ação |
 | --- | --- |
-| `ENTER` | Iniciar o jogo (menu) / jogar de novo (vitória ou derrota) |
+| `ENTER` | Iniciar no menu ou repetir diretamente o mapa na tela final |
 | `1` / `2` / `3` (no menu) | Dificuldade: fácil / normal / difícil (o recorde é salvo por modo e dificuldade) |
-| `4` / `5` (no menu) | Modo: travessia (alcance a Terra) / pontos (sobreviva 3:00) |
-| `W` / `S` | Acelerar / frear a nave (movimento acelerado com atrito) |
+| `4` / `5` (no menu) | Modo: travessia (portal e Terra) / pontos (sobreviva 3:00) |
+| `W` / `S` | Acelerar / frear e, mantendo S, dar ré |
 | `A` / `D` | Rotacionar a nave |
 | `ESPAÇO` ou `Mouse 1` ou botão 0 do gamepad | Atirar na direção do bico da nave |
 | `ESC` | Pausar o jogo; no menu encerra; nas telas finais volta ao menu |
@@ -73,7 +76,7 @@ A janela inicia em **1280×720** (16:9). O `Alt+Enter` alterna para tela cheia e
 
 ### Estados
 
-`StateMenu` (título, escolha de dificuldade com 1/2/3, recorde por dificuldade e lista de conquistas) → `StateGame` (jogabilidade, pausável com ESC) → `StateWinLose` (tela de vitória ou derrota com estatísticas da partida).
+`StateMenu` (título, escolha de dificuldade com 1/2/3, recorde por dificuldade e lista de conquistas) → `StateGame` (jogabilidade, pausável com ESC) → `StateWinLose` (tela com estatísticas, medalha ou causa da derrota).
 
 Cada estado tem música tema; o estado de jogo tem `stateGame.ogg` e o SFX `boom.wav`. As trocas de estado usam **fade** (escurece, troca, clareia), e o loop roda com **dt real** limitado a 50 ms por frame, com alvo de ~60 FPS (sem busy-loop).
 
@@ -121,7 +124,7 @@ As DLLs de runtime necessárias estão versionadas em `bin/` (SDL.dll, SDL_image
 - `g++` (ou `clang++`);
 - **SDL 1.2** (SDL, SDL_image, SDL_gfx, SDL_ttf e SDL_mixer) — do sistema ou de um prefixo local, veja abaixo.
 
-As libs de `lib/` são import libs do MinGW e valem apenas para o build Windows. No Linux o SDL 1.2 pode vir do sistema ou de um prefixo dentro do projeto, criado pelo `tools/setup-sdl12.sh`: ele baixa os pacotes `.deb` do SDL 1.2 (~13 MB de download, ~65 MB extraídos, mais as dependências que faltarem no sistema) e extrai em `tools/sdl12/` usando só `apt-get --print-uris`, `curl`/`wget` e `dpkg-deb` — nada é instalado no sistema e não é preciso `sudo`. Vale para Debian, Ubuntu, Mint e derivados; para desfazer, `rm -rf tools/sdl12`.
+As libs de `lib/` são import libs do MinGW e não valem para o Linux. Use o SDL 1.2 do sistema ou prepare uma cópia local com `tools/setup-sdl12.sh`. O script usa `apt-get --download-only` para baixar e verificar os pacotes e as dependências em um cache temporário. Isso também funciona com espelhos `mirror+file:`. O `dpkg-deb` extrai os arquivos em `tools/sdl12/` sem instalar pacotes no sistema nem exigir `sudo`. Para desfazer, remova `tools/sdl12/`.
 
 ```sh
 ./tools/setup-sdl12.sh   # opcional: SDL 1.2 local, sem root (Debian/Ubuntu/Mint)

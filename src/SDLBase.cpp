@@ -187,12 +187,12 @@ void SDLBase::drawLine(int x1, int y1, int x2, int y2, int rgb, int spacing)
 	{
 		if (spacing == 0)
 		{
-			SDL_Rect pixel = {x,y,1,1};
+			SDL_Rect pixel = {static_cast<Sint16>(x), static_cast<Sint16>(y), 1, 1};
 			SDL_FillRect(screen,&pixel,rgb);
 		}
 		else if (curpixel % spacing >= spacing/2)
 		{
-			SDL_Rect pixel = {x,y,1,1};
+			SDL_Rect pixel = {static_cast<Sint16>(x), static_cast<Sint16>(y), 1, 1};
 			SDL_FillRect(screen,&pixel,rgb);
 		}
 
@@ -243,7 +243,7 @@ void SDLBase::drawCircle(int cx, int cy, int r, int rgb)
 
 	while (x >= y)
 	{
-		SDL_Rect pixel = {cx + x, cy + y, 1, 1};
+		SDL_Rect pixel = {static_cast<Sint16>(cx + x), static_cast<Sint16>(cy + y), 1, 1};
 		SDL_FillRect(screen, &pixel, rgb);
 		pixel.x = cx + y; pixel.y = cy + x;
 		SDL_FillRect(screen, &pixel, rgb);

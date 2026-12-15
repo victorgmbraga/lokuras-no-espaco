@@ -20,6 +20,7 @@ class HUD
 		Text *commandsText3;
 		Text *destroyedText;
 		Text *timerText;
+		Text *objectiveText;
 		Text *pauseText;
 		Text *pauseHint;
 		Text *bossLabel;
@@ -40,8 +41,8 @@ class HUD
 	public:
 		HUD();
 		virtual ~HUD();
-		void update(int timeMs, int destroyed, int score, float comboMult, int comboStreak);
-		void render();
+		void update(int timeMs, int destroyed, int score, float comboMult, int comboStreak, int comboTimer, bool gatePassed);
+		void render(bool roomForHints);
 		void renderPause();
 		void setLife(int life);
 		void setFuel(int fuel);
